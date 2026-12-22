@@ -10,7 +10,7 @@ public final class DesignTest {
         var manifest=Files.readString(Path.of("AndroidManifest.xml"));
         for(var screenName:new String[]{"HomeActivity","PaletteActivity$SearchShortcut","PaletteWidgets$Search","RecommendedWidget","ClockWidget","NoticeListener"})
             check(manifest.contains("."+screenName+"\""),screenName);
-        for(var key:new String[]{"shortcutABC","homeABC.v1","startABC","setShowSoftInputOnFocus","getComposingSpanStart","canScrollVertically(-1)","getRawX()","isInMultiWindowMode()","KeyInput.change","NoticeListener.snapshot","NoticeListener.dismiss","FLAG_SECURE","ACTION_SCREEN_OFF","setRecentsScreenshotEnabled(false)","view.isAttachedToWindow()","!SystemShade.open()","FLAG_GRANT_READ_URI_PERMISSION","ACTION_PACKAGE_REMOVED","KeyInput.belongsTo","query.isBlank()||busy||composing()"})
+        for(var key:new String[]{"shortcutABC","homeABC.v1","startABC","setShowSoftInputOnFocus","getComposingSpanStart","canScrollVertically(-1)","getRawX()","isInMultiWindowMode()","KeyInput.change","NoticeListener.snapshot","NoticeListener.dismiss","FLAG_SECURE","ACTION_SCREEN_OFF","setRecentsScreenshotEnabled(false)","view.isAttachedToWindow()","!SystemShade.open(this)","FLAG_GRANT_READ_URI_PERMISSION","ACTION_PACKAGE_REMOVED","KeyInput.belongsTo","query.isBlank()||busy||composing()"})
             check(screen.contains(key),key);
         for(var legacy:new String[]{"PaletteKeys","NoticeSheet","NoticeUI","Study","Example","Index"})
             check(!Files.exists(dir.resolve(legacy+".java")),legacy);

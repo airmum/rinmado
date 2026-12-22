@@ -1,23 +1,20 @@
 package app.rinmado.palette;
 
-import android.accessibilityservice.AccessibilityService;
-import android.content.Intent;
-import android.view.accessibility.AccessibilityEvent;
+import android.content.Context;
 
-/** Invoked only from an explicit gesture in the foreground activity. No event subscription. */
-public final class SystemShade extends AccessibilityService {
-    private static SystemShade connected;
-    @Override protected void onServiceConnected(){connected=this;}
-    private void detach(){if(connected==this)connected=null;}
-    @Override public boolean onUnbind(Intent intent){detach();return super.onUnbind(intent);}
-    @Override public void onDestroy(){detach();super.onDestroy();}
-    @Override public void onAccessibilityEvent(AccessibilityEvent ignored){}
-    @Override public void onInterrupt(){}
-    static boolean available(){return connected!=null;}
-    static boolean open(){
-        var service=connected;
-        if(service==null)return false;
-        try{return service.performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS);}
-        catch(RuntimeException unavailable){return false;}
+/** Opens the system shade only in response to a user's launcher gesture. */
+final class SystemShade {
+    private SystemShade() {}
+
+    static boolean open(Context context) {
+        try {
+            Object statusBar = context.getSystemService("statusbar");
+            if (statusBar == null) return false;
+            // Android grants EXPAND_STATUS_BAR, but this entry point is outside the public SDK.
+            statusBar.getClass().getMethod("expandNotificationsPanel").invoke(statusBar);
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException unavailable) {
+            return false;
+        }
     }
 }

@@ -2097,9 +2097,7 @@ public class PaletteActivity extends Activity {
    case 4->useDeviceIme();case 5->returnToAbc();
    case 6->scenes();case 7->go(Page.SETTINGS);case 9->perform(prefs.getString("gesture."+i+".app",""));
    case 10->controls.volume();case 11->go(Page.EDIT);
-   case 12->{if(!SystemShade.open())dialog().setTitle("Android の通知パネルを開けません")
-    .setMessage(SystemShade.available()?"端末が操作を受け付けませんでした。":"ユーザー補助が未接続です。通知の読み取り許可とは別の設定です。")
-    .setPositiveButton("ユーザー補助",(d,x)->launch(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))).setNegativeButton("閉じる",null).show();}
+   case 12->{if(!SystemShade.open(this))say("通知パネルは画面の左上端から下にスワイプして開けます");}
   }
   homeSwipeEntry=i<4&&(page==Page.BOARD||i>=2&&(page==Page.APPS||page==Page.NOTICE||page==Page.SETTINGS
       ||page==Page.EDIT||page==Page.HOME&&manual))?i:-1;
@@ -2367,7 +2365,7 @@ public class PaletteActivity extends Activity {
     p.addView(tx(NoticeListener.bodyExplanation(mode),14,dim));
     if(mode==2)option(p,"メッセージの対象","アプリ別に選択",()->permissions(NoticeListener.TEXT));
     option(p,"本文を表示しないアプリ",prefs.getStringSet(NoticeListener.HIDDEN_BODY,Set.of()).size()+"件",()->permissions(NoticeListener.HIDDEN_BODY));
-    toggle(p,"notice.quiet","控えめな通知も表示",false);
+    toggle(p,NoticeListener.QUIET,"控えめな通知も表示",NoticeListener.DEFAULT_QUIET);
    }
    case APPEAR->{
     pick(p,"theme","配色",appearance,2);toggle(p,"statusBarVisible","ステータスバーを表示",true);
@@ -2377,7 +2375,6 @@ public class PaletteActivity extends Activity {
     option(p,"壁紙",HomeBackdrop.STYLES[wall],()->choose("ホームの壁紙",HomeBackdrop.STYLES,wall,backdrop::select));
     if(wall==5)option(p,"写真を解除","端末内のコピーを削除",backdrop::forget);
     option(p,"ホームアプリ","Android の既定アプリ設定",()->launch(new Intent(Settings.ACTION_HOME_SETTINGS)));
-    option(p,"ユーザー補助","下スワイプで Android の通知パネルを開く場合",()->launch(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
    }
    case SOURCES->{
     toggle(p,"events","カレンダーの予定",false);toggle(p,"contacts","連絡先",false);

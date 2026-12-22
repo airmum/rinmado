@@ -1,4 +1,0 @@
-<resources>
-    <string name="shade_name">Rinmado 通知パネル操作</string>
-    <string name="shade_description">ホームで指定したジェスチャーを行ったときだけ、Androidの通知パネルを開きます。このサービスでは画面や通知の内容を取得しません。いつでもオフにできます。</string>
-</resources>

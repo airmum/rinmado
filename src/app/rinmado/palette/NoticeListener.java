@@ -10,6 +10,8 @@ import java.util.*;
 public final class NoticeListener extends NotificationListenerService {
     static final String ENABLED="notice.enabled", APPS="notice.apps", TEXT="notice.text";
     static final String AUTO="notice.auto", KNOWN="notice.known";
+    static final String QUIET="notice.quiet";
+    static final boolean DEFAULT_QUIET=true;
     static boolean includeNew(SharedPreferences p,Set<String> installed){
         if(installed.isEmpty() || !p.getBoolean(ENABLED,true))return false;
         if(PreviewPolicy.defaultsNeeded(p.contains(APPS),p.contains(KNOWN),p.contains(AUTO))){
@@ -98,7 +100,7 @@ public final class NoticeListener extends NotificationListenerService {
         var rank=new Ranking();
         if((info.flags & (Notification.FLAG_GROUP_SUMMARY|Notification.FLAG_FOREGROUND_SERVICE))!=0
             || info.visibility==Notification.VISIBILITY_SECRET || ranks==null || !ranks.getRanking(n.getKey(),rank)
-            || !PreviewPolicy.important(rank.getImportance(),prefs.getBoolean("notice.quiet",false)) || !rank.matchesInterruptionFilter()) return null;
+            || !PreviewPolicy.important(rank.getImportance(),prefs.getBoolean(QUIET,DEFAULT_QUIET)) || !rank.matchesInterruptionFilter()) return null;
         try {
             var pm=getPackageManager();
             var name=pm.getApplicationLabel(pm.getApplicationInfo(pkg,0)).toString();
@@ -153,8 +155,8 @@ public final class NoticeListener extends NotificationListenerService {
             }
             if(shown>0)return "表示 "+shown+"件　本文あり "+bodies+"件";
             if(active.length==0)return "現在、届いている通知はありません";
-            if(selected==0)return "選んだアプリに新しい通知はありません";
-            if(quiet>0 && !p.getBoolean("notice.quiet",false))return "控えめな通知が"+quiet+"件あります。表示設定を確認";
+            if(selected==0)return "表示対象のアプリから届いている通知はありません";
+            if(quiet>0 && !p.getBoolean(QUIET,DEFAULT_QUIET))return "控えめな通知が"+quiet+"件あります。表示設定を確認";
             return "常駐・非公開・通知制限などで表示できません";
         }catch(RuntimeException unavailable){return "通知を読み込めません。接続を確認してください";}
     }
