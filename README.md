@@ -1,19 +1,55 @@
-# Rinmado 1.0.2（80）
+# Rinmado
 
-Android 13以降の検収候補。現行のパッケージIDと設定を引き継ぐ。
+**日本語のアプリ名をローマ字で探せる、キーボード中心のAndroidホーム。** ホームに常時表示される専用ABCで、そのまま入力してアプリや操作を探せます。Foldを開いたときは、情報と検索を左右に分けて使えます。
 
-- 「ジェスチャー」で「Android の通知パネル」を選ぶと、ユーザー補助を使わずにパネルを開く。端末が非公開の呼び出しを受け付けない場合は、画面上端から開く操作を案内する。
-- 通知帯は、Androidに残っている控えめな通知も既定で表示する。設定の「控えめな通知も表示」をオフにしている場合は、その選択を引き継ぐ。
-- 「設定 → 通知 → 通知ミュート中も表示」をオンにすると、Androidの消音を維持したままRinmadoの通知帯で読める。ロック解除後は、通知へのアクセスと端末の解除状態が揃った時点で帯を更新する。
+## 最初に
 
-## ビルド
+- **開発中のソースコードです。** ビルド対象はAndroid 13以降です。APKの一般配布は準備中です。
+- 既定のホームに選ばず、アプリとして開いて試せます。専用ABCはアプリ内のキーボードで、通常の文字入力には端末のIMEを使えます。
+- 検索欄が空のときは、同じ帯で通知を確認できます。通知プレビューはAndroidの「通知へのアクセス」を許可した場合に利用できます。
 
-Android Studio付属JBRを JAVA_HOME、StudioのContentsを STUDIO_ROOT、Android SDKを ANDROID_HOME に設定する。既定は platform android-37.0、build-tools 36.0.0。ソースはJava 17。APKの署名鍵はプロジェクトの外で管理する。テスト用の鍵は本番と別にする。
+## 確認済みの端末
 
-- `bash test.sh` で純粋ロジック、辞書、検索順位、ソース上の制約を検査する。最後の検査は実機の代替にはならない。
-- `python3 preview.py` は一時ディレクトリでアプリID・アクション・表示名を検証用に分離し、build/preview に未署名APKを作る。署名する場合は `python3 preview.py --sign /absolute/path/to/test-signing` を使う。app.rinmado.onepreview は既存の設定やピンを引き継がない。
-- `bash build.sh` は従来のアプリID app.rinmado.palette で build に未署名APKを作る。鍵の管理者のみ `bash build.sh --sign /absolute/path/to/signing` で署名する。外部の署名ディレクトリには alias rinmado の key.p12 と password が必要。配布物に署名ディレクトリを含めない。
-- `tests/abc-enter.sh` と `tests/rapid-enter.sh` は旧画面の座標を含む参考資料。実機で実行しない。
+| 環境 | 確認した範囲 |
+| --- | --- |
+| Galaxy Z Fold8 実機 | ビルド76で内外画面のホーム復帰直後の入力、Fnのライト操作、Tachiyomi J2Kの起動、通知の読み上げ、ウィジェット編集の取消を確認。ビルド78でPayPayの起動を確認。 |
+| Android 15 仮想端末 | ビルド80で標準通知パネル、通知ミュート中の表示設定、PIN解除後の通知復帰、保護対象の本文を伏せる動作を確認。 |
+
+ビルド80以降のFold8実機検収と、他の機種での動作確認はこれからです。ホームから標準通知パネルを開くジェスチャーはAndroidの非公開APIを使用します。端末が呼び出しを受け付けないときは、画面上端から標準パネルを開く操作を案内します。
+
+## 通知アクセスと外部通信
+
+| 機能 | 扱うデータ |
+| --- | --- |
+| 通知プレビュー | Androidが提供する現在の通知を読み、ホームの帯・通知一覧・アプリのバッジに使います。通知を開く・消す操作は表示した通知を対象にします。本文は端末内で処理し、外部送信や履歴保存をしません。 |
+| Web検索 | 検索先を明示的に選ぶと、入力した検索語をそのサービスのアプリまたはブラウザーへ渡します。端末内検索に入力しただけでは送信しません。 |
+| 天気 | 初期状態ではオフです。有効にすると、手動で選んだ都市の座標または地域コードを、[Open-Meteo](https://open-meteo.com/en/terms) または [天気予報API](https://weather.tsukumijima.net/) にHTTPSで送って予報を取得します。GPSは使いません。Open-Meteoの無料APIは非商用向けです。 |
+
+認証コードなど、機微と判定した本文を伏せます。すべての文面を検出できるわけではないため、通知設定でアプリ別に本文を隠すか、アプリ名だけを表示できます。通知ミュート中の表示を許可した場合も、音とバイブは端末の設定に従います。
+
+## 着想と使用素材
+
+- [Key Launcher](https://www.keylauncher.app/) の常時表示キーボードや、Foldで情報と入力を分ける操作を参考にしました。
+- [Quick Search](https://github.com/teja2495/quick-search) と [Kvaesitso](https://github.com/MM2-0/Kvaesitso) は、検索からアプリを開くまでの操作を設計する際に参考にしました。標準通知パネルを開く方式はKvaesitsoと [Lawnchair](https://github.com/LawnchairLauncher/lawnchair) の実装を参照しています。
+- アプリのローマ字検索には、Mozcのオープンソース辞書を加工したデータを同梱しています。出典とライセンスは [NOTICE](NOTICE) と、[Mozcのライセンス](assets/MOZC-LICENSE.txt)・[辞書の利用条件](assets/MOZC-DICTIONARY.txt) に記載しています。
+
+## バグ報告・提案
+
+不具合や使い方の提案は [Issues](https://github.com/airmum/rinmado/issues) へ。端末名、Androidの版、アプリのビルド番号、再現手順があると確認しやすくなります。スクリーンショットやログを添える場合は、通知本文、氏名、メールアドレスなどを伏せてください。プルリクエストの募集は現在行っていません。
+
+## ビルドとライセンス
+
+Android Studio付属JBRのパスを `JAVA_HOME` に、Android SDKのパスを `ANDROID_HOME` に設定します。既定は SDK Platform `android-37.0`、Build Tools `36.0.0`、Java 17です。
+
+- `bash build.sh` で `build/rinmado-unsigned.apk` を生成します。
+- `bash test.sh` は検索・入力・通知本文保護などのホスト側試験です。`STUDIO_ROOT` にAndroid Studioのインストール先を指定します。macOSではアプリの `Contents` です。
+- `python3 preview.py` はアプリIDが異なる検証用の未署名APKを `build/preview` に生成します。既存のホームとは別に導入して試せます。
+- 本体は [Apache License 2.0](LICENSE) です。辞書の条件は [NOTICE](NOTICE) を参照してください。
+
+<details>
+<summary>初期の開発記録</summary>
+
+以下は各ビルド時点の記録です。
 
 ## 実装の境界
 
@@ -81,3 +117,5 @@ versionCode 52。通常版の app.rinmado.palette と、別に試せる app.rinm
 ## 未解決
 
 通常のタスク遷移中、Androidからホームへ届いていない最初の押下を復元できない。座標や文字は診断ログに出さない。実機の日本語変換中の開閉、旧ピンと検索ウィジェットの全経路、アクセシビリティ、電池、全設定の互換性は別途受け入れが必要。復旧用55より先に進む場合は端末と実配布の最大値を確認する。
+
+</details>
