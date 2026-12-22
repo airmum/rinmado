@@ -1,0 +1,8 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="search" android:enabled="true" android:icon="@drawable/rinmado"
+        android:shortcutShortLabel="@string/widget_search">
+        <intent android:action="app.rinmado.palette.widget.SEARCH"
+            android:targetPackage="app.rinmado.palette"
+            android:targetClass="app.rinmado.palette.PaletteActivity$SearchShortcut" />
+    </shortcut>
+</shortcuts>

@@ -1,0 +1,10 @@
+Rinmado
+Copyright 2026 Rinmado contributors
+
+assets/readings.rmd is derived from the Google Mozc open-source dictionary,
+revision 2b9916deb8204f121a91e6ddad7bf88f0567d706.
+https://github.com/google/mozc/tree/2b9916deb8204f121a91e6ddad7bf88f0567d706/src/data/dictionary_oss
+Modified for Rinmado: extracted Japanese headwords and up to two readings,
+then indexed and compressed the entries. Original copyright, license and
+warranty notices are included in assets/MOZC-LICENSE.txt and
+assets/MOZC-DICTIONARY.txt in the source tree and APK.

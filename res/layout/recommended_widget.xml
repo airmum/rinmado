@@ -1,0 +1,5 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:paddingStart="6dp" android:paddingEnd="6dp" android:background="@drawable/widget_surface">
+    <include layout="@layout/recommended_content" />
+</FrameLayout>

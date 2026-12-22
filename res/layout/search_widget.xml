@@ -1,0 +1,13 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_search" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:minHeight="48dp" android:gravity="center_vertical" android:orientation="horizontal"
+    android:background="@drawable/widget_surface" android:foreground="@drawable/widget_press"
+    android:paddingStart="16dp" android:paddingEnd="16dp" android:contentDescription="@string/widget_search_prompt">
+    <ImageView android:layout_width="22dp" android:layout_height="22dp"
+        android:src="@drawable/widget_search_icon" android:importantForAccessibility="no" />
+    <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_weight="1" android:layout_marginStart="10dp" android:ellipsize="end"
+        android:maxLines="1" android:text="@string/widget_search_prompt" android:textSize="15sp"
+        android:textColor="@color/widget_text" android:fontFamily="sans-serif-medium"
+        android:importantForAccessibility="no" />
+</LinearLayout>
