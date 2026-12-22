@@ -81,13 +81,17 @@ public class PaletteActivity extends Activity {
  final BroadcastReceiver screen=new BroadcastReceiver(){
   public void onReceive(Context c,Intent in){
    if(Intent.ACTION_SCREEN_OFF.equals(in.getAction())){
+    noticeUnlockPending=true;ui.removeCallbacks(unlockNotices);
     revision++;notifications=List.of();count=0;music.stop();reading=filter="";fn=upper=symbols=false;
     homeSwipeEntry=-1;homeReturnEligible=false;previewNoticeKey=null;
     if(page==Page.NOTICE)page=Page.HOME;
     noticeDetail=null;
     if(page==Page.HOME){query="";hits=List.of();manual=false;chosenSearchId=null;failedSearchId=null;}
     render();
-   }else if(active){refreshNotices();music.start();}
+   }else{
+    noticeUnlockPending=true;scheduleUnlockNotices();
+    if(active&&Intent.ACTION_USER_PRESENT.equals(in.getAction()))music.start();
+   }
   }
  };
  boolean night(){return !light;}
@@ -205,7 +209,8 @@ public class PaletteActivity extends Activity {
   model=new Catalog(this,prefs);controls=new QuickControls(this);widgets=new WidgetBoard(this,prefs);
   setRecentsScreenshotEnabled(false);
   backdrop=new HomeBackdrop(this,prefs,worker);weather=new Sky(this,prefs);music=new MusicStrip(this,prefs);
-  var screenActions=new IntentFilter(Intent.ACTION_SCREEN_OFF);screenActions.addAction(Intent.ACTION_USER_PRESENT);
+  var screenActions=new IntentFilter(Intent.ACTION_SCREEN_OFF);
+  screenActions.addAction(Intent.ACTION_SCREEN_ON);screenActions.addAction(Intent.ACTION_USER_PRESENT);
   registerReceiver(screen,screenActions,RECEIVER_NOT_EXPORTED);
 
   IntentFilter packages=new IntentFilter();packages.addDataScheme("package");
@@ -387,7 +392,11 @@ public class PaletteActivity extends Activity {
   trace("services");
   widgets.host.listen(true);
   NoticeListener.observers.add(noticesChanged);controls.start();
-  if(prefs.getBoolean(NoticeListener.ENABLED,true))NoticeListener.reconnect(this);
+  if(prefs.getBoolean(NoticeListener.ENABLED,true)){
+   NoticeListener.reconnect(this);
+   if(!NoticeListener.ready(this))noticeUnlockPending=true;
+   scheduleUnlockNotices();
+  }
   refreshNotices();music.start();if(prefs.getInt("sky",0)>0)weather.refresh(false);reload();
  }
  boolean returningHome,enteringHome,webLaunched,homeLaunchComplete;
@@ -409,6 +418,7 @@ public class PaletteActivity extends Activity {
   pressPage=null;homeRefreshPending=libraryRefreshPending=noticeRefreshPending=false;
   homeCardsPending=false;
   active=false;foregroundTurn++;servicesPending=false;clearPendingServices();keyOrigin=null;finishHint();music.stop();generation++;revision++;NoticeListener.observers.remove(noticesChanged);controls.stop();
+  ui.removeCallbacks(unlockNotices);
   boolean clearPrivate=count>0 || prefs.getBoolean("player",false);
   notifications=List.of();count=0;
   if(designB())refreshPlayer();
@@ -432,6 +442,7 @@ public class PaletteActivity extends Activity {
    trace("focus");
    if(drawerComposition!=null)restoreDrawerComposition();
    if(!device&&page==Page.HOME)hide();else finishImeDismissal();
+   scheduleUnlockNotices();
   }
  }
  @Override public void onDestroy(){
@@ -1690,6 +1701,26 @@ public class PaletteActivity extends Activity {
   if(e.icon()==null||!prefs.getBoolean("suggestionBadges",true))return 0;
   int n=0;for(var m:notifications)if(m.pkg().equals(e.icon().getPackageName()))n++;return n;
  }
+ boolean noticeUnlockPending;
+ int unlockNoticeAttempts;
+ final Runnable unlockNotices=this::refreshUnlockedNotices;
+ void scheduleUnlockNotices(){
+  if(!noticeUnlockPending||!active||!hasWindowFocus()||ui.hasCallbacks(unlockNotices))return;
+  unlockNoticeAttempts=0;
+  ui.postDelayed(unlockNotices,100);
+ }
+ void refreshUnlockedNotices(){
+  if(!noticeUnlockPending||!active||!hasWindowFocus()||isDestroyed())return;
+  if(!prefs.getBoolean(NoticeListener.ENABLED,true)||!NoticeListener.permitted(this)){
+   noticeUnlockPending=false;return;
+  }
+  if(NoticeListener.ready(this)){
+   noticeUnlockPending=false;refreshNotices();
+  }else if(++unlockNoticeAttempts<6){
+   // Window focus, keyguard and listener connection can settle in different orders.
+   ui.postDelayed(unlockNotices,150L*unlockNoticeAttempts);
+  }
+ }
  void refreshNotices(){
   if(!active||isDestroyed())return;
   boolean secure=prefs.getBoolean(NoticeListener.ENABLED,true)&&NoticeListener.permitted(this);
@@ -2351,6 +2382,7 @@ public class PaletteActivity extends Activity {
    }
    case NOTIFICATIONS->{
     toggle(p,NoticeListener.ENABLED,"ホームに通知を表示",true);
+    toggle(p,NoticeListener.SHOW_MUTED,"通知ミュート中も表示",false);
     option(p,"通知へのアクセス",NoticeListener.permitted(this)?"許可済み":"未許可",()->launch(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
     String status=!prefs.getBoolean(NoticeListener.ENABLED,true)?"ホーム表示オフ":
         !NoticeListener.permitted(this)?"Androidの設定で通知アクセスを許可":NoticeListener.status(this);

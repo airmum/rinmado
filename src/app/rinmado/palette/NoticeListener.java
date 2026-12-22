@@ -12,6 +12,7 @@ public final class NoticeListener extends NotificationListenerService {
     static final String AUTO="notice.auto", KNOWN="notice.known";
     static final String QUIET="notice.quiet";
     static final boolean DEFAULT_QUIET=true;
+    static final String SHOW_MUTED="notice.showDuringMute";
     static boolean includeNew(SharedPreferences p,Set<String> installed){
         if(installed.isEmpty() || !p.getBoolean(ENABLED,true))return false;
         if(PreviewPolicy.defaultsNeeded(p.contains(APPS),p.contains(KNOWN),p.contains(AUTO))){
@@ -79,6 +80,7 @@ public final class NoticeListener extends NotificationListenerService {
     @Override public void onNotificationPosted(StatusBarNotification n){changed();}
     @Override public void onNotificationRemoved(StatusBarNotification n){changed();}
     @Override public void onNotificationRankingUpdate(RankingMap ranks){changed();}
+    @Override public void onInterruptionFilterChanged(int filter){changed();}
     static void changed() {
         for(var observer:List.copyOf(observers)) observer.run();
     }
@@ -100,7 +102,8 @@ public final class NoticeListener extends NotificationListenerService {
         var rank=new Ranking();
         if((info.flags & (Notification.FLAG_GROUP_SUMMARY|Notification.FLAG_FOREGROUND_SERVICE))!=0
             || info.visibility==Notification.VISIBILITY_SECRET || ranks==null || !ranks.getRanking(n.getKey(),rank)
-            || !PreviewPolicy.important(rank.getImportance(),prefs.getBoolean(QUIET,DEFAULT_QUIET)) || !rank.matchesInterruptionFilter()) return null;
+            || !PreviewPolicy.important(rank.getImportance(),prefs.getBoolean(QUIET,DEFAULT_QUIET))
+            || (!rank.matchesInterruptionFilter() && !prefs.getBoolean(SHOW_MUTED,false))) return null;
         try {
             var pm=getPackageManager();
             var name=pm.getApplicationLabel(pm.getApplicationInfo(pkg,0)).toString();
@@ -141,7 +144,7 @@ public final class NoticeListener extends NotificationListenerService {
         try{
             var active=live.getActiveNotifications();
             var ranks=live.getCurrentRanking();
-            int selected=0,shown=0,bodies=0,quiet=0;
+            int selected=0,shown=0,bodies=0,quiet=0,muted=0;
             for(var n:active){
                 if(!android.os.Process.myUserHandle().equals(n.getUser())
                     || !p.getStringSet(APPS,Set.of()).contains(n.getPackageName()))continue;
@@ -150,12 +153,16 @@ public final class NoticeListener extends NotificationListenerService {
                 if(item!=null){shown++;if(!item.text.isEmpty())bodies++;}
                 else{
                     var rank=new Ranking();
-                    if(ranks!=null && ranks.getRanking(n.getKey(),rank) && rank.getImportance()==NotificationManager.IMPORTANCE_LOW)quiet++;
+                    if(ranks!=null && ranks.getRanking(n.getKey(),rank)){
+                        if(rank.getImportance()==NotificationManager.IMPORTANCE_LOW)quiet++;
+                        if(!rank.matchesInterruptionFilter())muted++;
+                    }
                 }
             }
             if(shown>0)return "表示 "+shown+"件　本文あり "+bodies+"件";
             if(active.length==0)return "現在、届いている通知はありません";
             if(selected==0)return "表示対象のアプリから届いている通知はありません";
+            if(muted>0 && !p.getBoolean(SHOW_MUTED,false))return "端末の通知ミュートで制限中の通知があります";
             if(quiet>0 && !p.getBoolean(QUIET,DEFAULT_QUIET))return "控えめな通知が"+quiet+"件あります。表示設定を確認";
             return "常駐・非公開・通知制限などで表示できません";
         }catch(RuntimeException unavailable){return "通知を読み込めません。接続を確認してください";}
