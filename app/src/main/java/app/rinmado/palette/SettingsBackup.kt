@@ -26,8 +26,9 @@ internal object SettingsBackup {
     private val gestures = Regex("gesture\\.[0-4]")
     private val strings = Regex("fn\\.[A-Z]|gesture\\.[0-4]\\.app|(?:alias|scene\\.bt|scene\\.wifi):.+")
     private val stringSets = Regex("(?:pin|hide):.+")
+    private val selfAuto = Regex("selfAuto:.+")
     private val levels = Regex("notice\\.level:[A-Za-z0-9_.]+")
-    private fun portable(key: String): Boolean = key in switches || key in ranges ||
+    private fun portable(key: String): Boolean = key in switches || selfAuto.matches(key) || key in ranges ||
         gestures.matches(key) || key.endsWith(".system") && gestures.matches(key.removeSuffix(".system")) ||
         key in listOf("clockApp", "activeScene", "scenes", "sites", "webEngine") ||
         strings.matches(key) || stringSets.matches(key) || levels.matches(key)
@@ -47,7 +48,7 @@ internal object SettingsBackup {
     private fun validated(key: String, value: Any): Any {
         require(key.length <= 1024 && portable(key))
         when {
-            key in switches || key.endsWith(".system") && gestures.matches(key.removeSuffix(".system")) ->
+            key in switches || selfAuto.matches(key) || key.endsWith(".system") && gestures.matches(key.removeSuffix(".system")) ->
                 require(value is Boolean)
             key in ranges -> require(value is Int && value in ranges.getValue(key))
             levels.matches(key) -> require(value is Int && value in 0..2)

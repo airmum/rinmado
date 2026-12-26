@@ -1,6 +1,7 @@
 package app.rinmado.palette;
 
 import android.content.Context;
+import android.content.ComponentName;
 import android.content.SharedPreferences;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,10 +17,12 @@ final class Personalization {
     private String historySource;
     private List<Habits.Use> recent = List.of();
     final Context context;
+    final String launcherId;
     private final SharedPreferences prefs;
 
     Personalization(Context context, SharedPreferences prefs) {
         this.context = context;
+        launcherId = "app:" + new ComponentName(context, PaletteActivity.class).flattenToShortString();
         this.prefs = prefs;
     }
 
@@ -122,7 +125,7 @@ final class Personalization {
         var scenes = scenes();
         scenes.removeIf(scene -> scene.id().equals(id));
         if (prefs.getString("activeScene", "auto").equals(id)) prefs.edit().remove("activeScene").apply();
-        prefs.edit().remove("pin:" + id).remove("hide:" + id)
+        prefs.edit().remove("pin:" + id).remove("hide:" + id).remove("selfAuto:" + id)
             .remove("scene.bt:" + id).remove("scene.wifi:" + id).apply();
         writeScenes(scenes);
     }
@@ -140,17 +143,30 @@ final class Personalization {
     }
 
     Set<String> hidden(String scene) {
-        return prefs.getStringSet("hide:" + scene, Set.of());
+        var excluded = prefs.getStringSet("hide:" + scene, Set.of());
+        // An absent rule means automatic for other apps, but excluded for this launcher.
+        if (excluded.contains(launcherId) || pinned(scene).contains(launcherId)
+                || prefs.getBoolean("selfAuto:" + scene, false)) return excluded;
+        var withDefault = new java.util.HashSet<>(excluded);
+        withDefault.add(launcherId);
+        return withDefault;
+    }
+
+    int ruleMode(String scene, String entry) {
+        if (pinned(scene).contains(entry)) return PIN;
+        return hidden(scene).contains(entry) ? HIDE : AUTOMATIC;
     }
 
     void rule(String scene, String entry, int mode) {
         var pins = new java.util.HashSet<>(pinned(scene));
-        var hidden = new java.util.HashSet<>(hidden(scene));
+        var hidden = new java.util.HashSet<>(prefs.getStringSet("hide:" + scene, Set.of()));
         pins.remove(entry);
         hidden.remove(entry);
         if (mode == PIN) pins.add(entry);
         if (mode == HIDE) hidden.add(entry);
-        prefs.edit().putStringSet("pin:" + scene, pins).putStringSet("hide:" + scene, hidden).apply();
+        var edit = prefs.edit().putStringSet("pin:" + scene, pins).putStringSet("hide:" + scene, hidden);
+        if (entry.equals(launcherId)) edit.putBoolean("selfAuto:" + scene, mode == AUTOMATIC);
+        edit.apply();
     }
 
     private JSONArray array(String key) {

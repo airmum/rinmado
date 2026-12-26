@@ -39,7 +39,7 @@ internal fun SettingsScreen(
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             revision++
             if (key?.startsWith("recommendedWidget") == true || key?.startsWith("pin:") == true ||
-                key?.startsWith("hide:") == true || key in listOf("habitMode", "activeScene", "scenes", "habitHistory")) {
+                key?.startsWith("selfAuto:") == true || key?.startsWith("hide:") == true || key in listOf("habitMode", "activeScene", "scenes", "habitHistory")) {
                 RecommendedWidget.refresh(a)
             }
         }

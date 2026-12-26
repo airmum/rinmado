@@ -24,10 +24,21 @@ internal fun SettingsState.SuggestionSettings(board: () -> Unit, scenes: () -> U
         Toggle("suggestionNames", "アプリ名を表示", "アイコンの下に名前が出ます", true)
         Toggle("suggestionBadges", "通知件数を表示", "アイコンの上にバッジが出ます", true)
     }
+    val habits = a.model.habits
+    val current = HabitSettings.activeScene(habits, prefs, ZonedDateTime.now())
+    val title = "Rinmado のおすすめ表示"
+    if (matches(title, "固定 除外 自動 場面")) {
+        key(current.id()) {
+            SettingsChoice(title, "「${current.name()}」での表示。初期設定は除外です",
+                listOf("自動", "固定", "除外"), habits.ruleMode(current.id(), habits.launcherId)) {
+                habits.rule(current.id(), habits.launcherId, it)
+                a.changed()
+            }
+        }
+    }
     Toggle("home.showScene", "ホームに場面と並び順を表示", "非表示でも場面の自動切替と並べ替えは続きます", false)
     Choice("habitMode", "おすすめの順序", "履歴や名前でアプリを並べ替えます", 0,
         listOf("時間・場面に合わせる", "最近使った順", "よく開く順", "名前順"), listOf(0, 1, 2, 4))
-    val current = HabitSettings.activeScene(a.model.habits, prefs, ZonedDateTime.now())
     Action("activeScene scenes pin: hide: scene.bt: scene.wifi: Bluetooth Wi-Fi 曜日 時間", "場面を選ぶ・編集する",
         "自動切替の条件と固定・除外を設定できます", current.name(), scenes)
     Toggle("rememberLaunches", "起動履歴を記録", "開いたアプリと短い検索語を端末に保存します", true)

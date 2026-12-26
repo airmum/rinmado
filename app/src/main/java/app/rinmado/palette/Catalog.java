@@ -25,8 +25,6 @@ final class Catalog {
   local=prefs.getBoolean("rememberLaunches",true)?habits.historySnapshot(now):List.of();
   version++;
   var q=engine.find(core,"",false,prefs.getInt("habitMode",Habits.CONTEXT),local,version);
-  // Keep the launcher searchable, but don't recommend returning to this same screen.
-  q.entries().removeIf(e -> e.icon().getPackageName().equals(app.getPackageName()) && !q.pins().contains(e.id()));
   var list=engine.find(core,"",true,AppOrder.NAME,local,version);
   DeviceIndex sources=new DeviceIndex(app,prefs);
   var extra=new ArrayList<Entry>();

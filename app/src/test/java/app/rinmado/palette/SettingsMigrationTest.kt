@@ -27,6 +27,33 @@ class SettingsMigrationTest {
         }
     }
 
+    @Test fun launcherRecommendationFollowsSceneRulesAndSurvivesRestore() {
+        val app = RuntimeEnvironment.getApplication()
+        prefs.edit().clear().apply()
+        val catalog = Catalog(app, prefs)
+        val rules = catalog.habits
+        val own = rules.launcherId
+        val scene = catalog.load().scene()
+        rules.rule(scene, "app:other/.Main", Personalization.HIDE)
+        assertEquals(Personalization.HIDE, rules.ruleMode(scene, own))
+        rules.rule(scene, own, Personalization.AUTOMATIC)
+        assertTrue(Catalog(app, prefs).load().quick().any { it.id() == own })
+        assertEquals(Personalization.AUTOMATIC, rules.ruleMode(scene, own))
+        assertEquals(Personalization.HIDE, rules.ruleMode("other", own))
+        val backup = SettingsBackup.encode(prefs.all)
+        rules.rule(scene, own, Personalization.PIN)
+        assertEquals(own, catalog.load().quick().first().id())
+        rules.rule(scene, own, Personalization.HIDE)
+        assertFalse(catalog.load().quick().any { it.id() == own })
+        assertTrue(catalog.find("rinmado").any { it.id() == own })
+        SettingsBackup.restore(prefs, SettingsBackup.decode(backup.inputStream()))
+        assertTrue(catalog.load().quick().any { it.id() == own })
+        assertTrue(rules.hidden(scene).contains("app:other/.Main"))
+        rules.rule("other", own, Personalization.AUTOMATIC)
+        rules.deleteScene("other")
+        assertEquals(Personalization.HIDE, rules.ruleMode("other", own))
+    }
+
     @Test fun migrateLegacyDisplayAndOrderingOnlyOnce() {
         for (hints in listOf(false, true)) for (icons in listOf(false, true)) {
             for (face in 0..3) for (wall in 0..5) for (mode in 0..4) {

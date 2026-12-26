@@ -42,11 +42,7 @@ internal fun SettingsState.SceneEditor() {
                     OutlinedTextField(search, { search = it }, label = { Text("アプリを検索") }, singleLine = true)
                     LazyColumn(Modifier.heightIn(max = Size.dialogContentHeight)) {
                         items(apps.filter { it.title().contains(search, true) }, key = { it.id() }) { app ->
-                            val mode = when (app.id()) {
-                                in habits.pinned(scene.id()) -> 1
-                                in habits.hidden(scene.id()) -> 2
-                                else -> 0
-                            }
+                            val mode = habits.ruleMode(scene.id(), app.id())
                             SettingsChoice(app.title(), "", listOf("自動", "固定", "除外"), mode) {
                                 habits.rule(scene.id(), app.id(), it)
                                 a.changed()
