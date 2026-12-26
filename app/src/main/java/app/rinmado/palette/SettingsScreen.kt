@@ -187,6 +187,7 @@ internal class SettingsState(
 
 @Composable
 internal fun SettingsChoice(title: String, detail: String, labels: List<String>, current: Int,
+                            swatch: (@Composable (Int) -> Unit)? = null,
                             choose: (Int) -> Unit) {
     var selecting by remember { mutableStateOf<Int?>(null) }
     SettingRow(SettingItem(title, detail, SettingRowKind.Choice, labels.getOrNull(current).orEmpty()),
@@ -194,7 +195,8 @@ internal fun SettingsChoice(title: String, detail: String, labels: List<String>,
     selecting?.let { index ->
         ChoiceDialog(title, labels.mapIndexed { i, label -> ChoiceOption(i.toString(), label) },
             setOf(index.toString()), ChoiceMode.Single, { selecting = it.first().toInt() },
-            { selecting = null; choose(index) }, { selecting = null }, confirmEnabled = index in labels.indices)
+            { selecting = null; choose(index) }, { selecting = null }, confirmEnabled = index in labels.indices,
+            trailing = { option -> swatch?.invoke(option.id.toInt()) })
     }
 }
 

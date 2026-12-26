@@ -227,6 +227,11 @@ open class PaletteActivity : ComponentActivity() {
             return
         }
         if (entry.kind() == Kind.APP) {
+            // Selecting our own launcher inside HOME must not start a second task.
+            if (!layer && entry.icon()?.packageName == packageName) {
+                reset()
+                return
+            }
             if (!DeviceIndex.launchApp(this, entry.icon())) {
                 say("起動できませんでした。アプリ情報で状態を確認してください")
                 AppCatalog.invalidate()

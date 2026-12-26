@@ -1,6 +1,7 @@
 package app.rinmado.palette.ui.theme
 
 import android.content.Context
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -11,6 +12,8 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
@@ -23,14 +26,17 @@ enum class Appearance(val pref: Int) {
     }
 }
 
-/** 設定「配色の元」。SharedPreferences キー "palette"（新規）。0 = 端末の色, 1 = Rinmado ブルー, 2 = 生成り・墨黒。 */
-enum class Palette(val pref: Int) {
-    Dynamic(0), Brand(1), Paper(2);
+/** 保存済みの「配色」は表示順と独立した pref で識別する。 */
+enum class Palette(val pref: Int, val label: String) {
+    Dynamic(0, "端末の色"), Brand(1, "Rinmado ブルー"), Paper(2, "生成り・墨黒"),
+    Celadon(3, "青磁と杏"), Signal(4, "点と線");
 
     companion object {
         fun from(pref: Int): Palette = entries.firstOrNull { it.pref == pref } ?: Dynamic
     }
 }
+
+internal val LocalPalette = staticCompositionLocalOf { Palette.Dynamic }
 
 /**
  * アプリ全体のテーマ。画面コードは MaterialTheme.colorScheme のロール名だけを使う（指示書 §6.1）。
@@ -49,16 +55,20 @@ fun RinmadoTheme(
     }
     val context = LocalContext.current
     val scheme = when (palette) {
+        Palette.Signal -> if (dark) SignalDark else SignalLight
+        Palette.Celadon -> if (dark) CeladonDark else CeladonLight
         Palette.Paper -> if (dark) Ink else Paper
         Palette.Dynamic -> dynamicScheme(context, dark)
         Palette.Brand -> if (dark) BrandDark else BrandLight
     }
-    MaterialTheme(
-        colorScheme = scheme,
-        typography = RinmadoTypography,
-        shapes = RinmadoShapes,
-        content = content,
-    )
+    CompositionLocalProvider(LocalPalette provides palette) {
+        MaterialTheme(
+            colorScheme = scheme,
+            typography = RinmadoTypography,
+            shapes = RinmadoShapes,
+            content = content,
+        )
+    }
 }
 
 private fun dynamicScheme(context: Context, dark: Boolean): ColorScheme =
@@ -172,4 +182,87 @@ private val Ink = BrandDark.copy(
     surfaceContainer = Color(0xFF272827), surfaceContainerHigh = Color(0xFF303130),
     surfaceContainerHighest = Color(0xFF383937), onSurfaceVariant = Color(0xFFBEBDB6),
     outlineVariant = Color(0xFF434541), outline = Color(0xFF928F88),
+)
+
+// 青磁と杏。文字キーを小さな窓に、決定キーを杏の実に見立てる。
+internal val WindowKey = RoundedCornerShape(50, 50, 14, 14)
+internal val ApricotKey = RoundedCornerShape(50, 14, 50, 50)
+internal val CeladonLight = lightColorScheme(
+    primary = Color(0xFF00675D), onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFBFEDE0), onPrimaryContainer = Color(0xFF003D36),
+    secondary = Color(0xFF3F655F), onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFCDE8E1), onSecondaryContainer = Color(0xFF143D37),
+    tertiary = Color(0xFFA44219), onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFFFAE73), onTertiaryContainer = Color(0xFF532008),
+    background = Color(0xFFF7F9F3), onBackground = Color(0xFF122E2D),
+    surface = Color(0xFFF7F9F3), onSurface = Color(0xFF122E2D),
+    surfaceVariant = Color(0xFFDCE8E0), onSurfaceVariant = Color(0xFF455F59),
+    surfaceBright = Color(0xFFFDFEF9), surfaceDim = Color(0xFFD3E0D9),
+    surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFE3F1E9),
+    surfaceContainer = Color(0xFFDDECE4), surfaceContainerHigh = Color(0xFFD6E8DF),
+    surfaceContainerHighest = Color(0xFFCEE1D8), surfaceTint = Color(0xFF00675D),
+    outline = Color(0xFF627C75), outlineVariant = Color(0xFFB9D1C7),
+    inverseSurface = Color(0xFF183532), inverseOnSurface = Color(0xFFE8F5EE),
+    inversePrimary = Color(0xFF88E1CB),
+)
+
+internal val CeladonDark = darkColorScheme(
+    primary = Color(0xFF88E1CB), onPrimary = Color(0xFF00382F),
+    primaryContainer = Color(0xFF104F47), onPrimaryContainer = Color(0xFFBBF8E7),
+    secondary = Color(0xFFACCDC2), onSecondary = Color(0xFF153732),
+    secondaryContainer = Color(0xFF264C46), onSecondaryContainer = Color(0xFFD2F1E7),
+    tertiary = Color(0xFFFFB784), onTertiary = Color(0xFF522000),
+    tertiaryContainer = Color(0xFF663619), onTertiaryContainer = Color(0xFFFFDFC8),
+    background = Color(0xFF0B191B), onBackground = Color(0xFFE6F3EC),
+    surface = Color(0xFF0B191B), onSurface = Color(0xFFE6F3EC),
+    surfaceVariant = Color(0xFF354C49), onSurfaceVariant = Color(0xFFB1CAC1),
+    surfaceBright = Color(0xFF334947), surfaceDim = Color(0xFF0B191B),
+    surfaceContainerLowest = Color(0xFF061112), surfaceContainerLow = Color(0xFF13292A),
+    surfaceContainer = Color(0xFF193032), surfaceContainerHigh = Color(0xFF20393A),
+    surfaceContainerHighest = Color(0xFF294443), surfaceTint = Color(0xFF88E1CB),
+    outline = Color(0xFF86A59B), outlineVariant = Color(0xFF31504E),
+    inverseSurface = Color(0xFFDCECE3), inverseOnSurface = Color(0xFF163332),
+    inversePrimary = Color(0xFF00675D),
+)
+
+// 点と線。赤は実行、選択位置、時刻の区切り。通常のテキストには無彩色を使う。
+internal val SignalRed = Color(0xFFD82B1D)
+internal val SignalDarkKey = Color(0xFF343537)
+internal val SignalDarkFunction = Color(0xFF46474A)
+internal val SignalOnRed = Color(0xFFFFFFFF)
+internal val SignalLight = lightColorScheme(
+    primary = Color(0xFFAC1B13), onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFFFDAD4), onPrimaryContainer = Color(0xFF73120D),
+    secondary = Color(0xFF414244), onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFE3E3DF), onSecondaryContainer = Color(0xFF121315),
+    tertiary = Color(0xFF191A1C), onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFD6D7D8), onTertiaryContainer = Color(0xFF171819),
+    background = Color(0xFFF8F8F6), onBackground = Color(0xFF121315),
+    surface = Color(0xFFF8F8F6), onSurface = Color(0xFF121315),
+    surfaceVariant = Color(0xFFE3E3E1), onSurfaceVariant = Color(0xFF48494B),
+    surfaceBright = Color(0xFFFFFFFF), surfaceDim = Color(0xFFD7D7D5),
+    surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFE5E5E3),
+    surfaceContainer = Color(0xFFE1E1DF), surfaceContainerHigh = Color(0xFFDDDDDB),
+    surfaceContainerHighest = Color(0xFFD7D7D4), surfaceTint = Color(0xFF494949),
+    outline = Color(0xFF717174), outlineVariant = Color(0xFFB8B8B6),
+    inverseSurface = Color(0xFF191A1C), inverseOnSurface = Color(0xFFF8F8F6),
+    inversePrimary = Color(0xFFFF8179),
+)
+internal val SignalDark = darkColorScheme(
+    primary = Color(0xFFFF8179), onPrimary = Color(0xFF350300),
+    primaryContainer = Color(0xFF86170F), onPrimaryContainer = Color(0xFFFFE5E0),
+    secondary = Color(0xFFC7C8CA), onSecondary = Color(0xFF121315),
+    secondaryContainer = Color(0xFF303134), onSecondaryContainer = Color(0xFFF6F6F4),
+    tertiary = Color(0xFFF6F6F3), onTertiary = Color(0xFF101113),
+    tertiaryContainer = Color(0xFF37383A), onTertiaryContainer = Color(0xFFF6F6F4),
+    background = Color(0xFF08090A), onBackground = Color(0xFFF5F5F2),
+    surface = Color(0xFF08090A), onSurface = Color(0xFFF5F5F2),
+    surfaceVariant = Color(0xFF343537), onSurfaceVariant = Color(0xFFC2C2BE),
+    surfaceBright = Color(0xFF3A3B3D), surfaceDim = Color(0xFF08090A),
+    surfaceContainerLowest = Color(0xFF000000), surfaceContainerLow = Color(0xFF121315),
+    surfaceContainer = Color(0xFF1B1C1E), surfaceContainerHigh = Color(0xFF252629),
+    surfaceContainerHighest = Color(0xFF303134), surfaceTint = Color(0xFFC7C8CA),
+    outline = Color(0xFF949598), outlineVariant = Color(0xFF404144),
+    inverseSurface = Color(0xFFF6F6F3), inverseOnSurface = Color(0xFF17181A),
+    inversePrimary = Color(0xFFAC1B13),
 )

@@ -1,0 +1,35 @@
+package app.rinmado.palette
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import app.rinmado.palette.ui.theme.*
+import org.junit.Test
+
+class PaletteTest {
+    @Test fun savedIdsStayCompatible() {
+        check(listOf(0, 1, 2, 3, 4).map { Palette.from(it) } ==
+            listOf(Palette.Dynamic, Palette.Brand, Palette.Paper, Palette.Celadon, Palette.Signal))
+        check(Palette.from(-1) == Palette.Dynamic)
+    }
+
+    @Test fun themeTextContrast() {
+        fun readable(ink: Color, paper: Color) {
+            val a = ink.luminance()
+            val b = paper.luminance()
+            val ratio = (maxOf(a, b) + .05f) / (minOf(a, b) + .05f)
+            check(ratio >= 4.5f) { "$ink on $paper = $ratio" }
+        }
+        readable(SignalOnRed, SignalRed)
+        for (scheme in listOf(CeladonLight, CeladonDark, SignalLight, SignalDark)) with(scheme) {
+            for (surfaceColor in listOf(surface, surfaceContainerLow, surfaceContainerHighest)) {
+                readable(onSurface, surfaceColor)
+                readable(primary, surfaceColor)
+                readable(onSurfaceVariant, surfaceColor)
+            }
+            readable(onPrimary, primary)
+            readable(onPrimaryContainer, primaryContainer)
+            readable(onSecondaryContainer, secondaryContainer)
+            readable(onTertiaryContainer, tertiaryContainer)
+        }
+    }
+}

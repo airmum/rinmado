@@ -25,6 +25,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import app.rinmado.palette.ui.theme.LocalPalette
+import app.rinmado.palette.ui.theme.Palette
+import app.rinmado.palette.ui.theme.SignalRed
+import app.rinmado.palette.ui.theme.SignalOnRed
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.Role
@@ -46,15 +51,19 @@ fun ResultRow(
     icon: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val signal = LocalPalette.current == Palette.Signal
+    val rounded = signal || LocalPalette.current == Palette.Celadon
     val foreground = if (state.selected) colors.onSecondaryContainer else colors.onSurface
     Row(
         modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = Size.resultRow)
+            .then(if (rounded) Modifier.padding(horizontal = Space.xs, vertical = Space.xxs)
+                .clip(if (signal) androidx.compose.foundation.shape.CircleShape else MaterialTheme.shapes.large) else Modifier)
             .background(if (state.selected) colors.secondaryContainer else colors.surface)
             .semantics(mergeDescendants = true) { selected = state.selected }
             .clickable(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.width(Size.indicator).fillMaxHeight().background(if (state.selected) colors.primary else colors.surface))
+        if (!rounded) Box(Modifier.width(Size.indicator).fillMaxHeight().background(if (state.selected) colors.primary else colors.surface))
         Box(Modifier.padding(start = Space.s, end = Space.m).size(Size.cardIcon), contentAlignment = Alignment.Center) { icon() }
         Column(Modifier.weight(1f).padding(vertical = Space.xs)) {
             Text(state.label, style = MaterialTheme.typography.titleMedium, color = foreground, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -74,7 +83,11 @@ fun ResultRow(
             }
         }
         if (state.selected) {
-            Text("開く ↵", color = colors.primary, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = Space.s))
+            val action = if (rounded) Modifier.padding(end = Space.xs)
+                .background(if (signal) SignalRed else colors.primary, androidx.compose.foundation.shape.CircleShape)
+                .padding(horizontal = Space.s, vertical = Space.xs) else Modifier.padding(horizontal = Space.s)
+            Text("開く ↵", color = if (signal) SignalOnRed else if (rounded) colors.onPrimary else colors.primary,
+                style = MaterialTheme.typography.labelLarge, modifier = action)
         } else {
             Box(Modifier.width(Space.m))
         }

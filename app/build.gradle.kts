@@ -15,8 +15,9 @@ android {
         applicationId = "app.rinmado.palette"
         minSdk = 33
         targetSdk = 36
-        versionCode = 84
-        versionName = "0.1.0"
+        versionCode = 85
+        versionName = "0.1.1"
+        resValue("string", "app_name", "Rinmado")
         resValue("string", "notice_listener_label", "Rinmado 通知プレビュー")
     }
 
@@ -25,7 +26,6 @@ android {
         create("standard") {
             dimension = "variant"
             isDefault = true
-            resValue("string", "app_name", "Rinmado")
         }
         // 旧 preview.py 相当。既存ホームと並行導入できる検証用（旧名 designb は紛らわしいため trial に）。
         create("trial") {
@@ -35,7 +35,6 @@ android {
             if (providers.gradleProperty("signTrialForTesting").orNull == "true") {
                 signingConfig = signingConfigs.getByName("debug")
             }
-            resValue("string", "app_name", "Rinmado 検証")
         }
     }
 

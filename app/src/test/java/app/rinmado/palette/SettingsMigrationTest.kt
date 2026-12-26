@@ -12,6 +12,21 @@ import org.robolectric.annotation.Config
 class SettingsMigrationTest {
     private val prefs get() = RuntimeEnvironment.getApplication().getSharedPreferences("test-settings", 0)
 
+    @Test fun launcherIsListedAndSearchableWithoutRecommendingItself() {
+        val app = RuntimeEnvironment.getApplication()
+        AppCatalog.invalidate()
+        try {
+            val catalog = Catalog(app, prefs)
+            val data = catalog.load()
+            val own = data.all().single { it.icon()?.packageName == app.packageName }
+            assertEquals("Rinmado", own.title())
+            assertTrue(catalog.find("rinmado").contains(own))
+            assertFalse(data.quick().contains(own))
+        } finally {
+            AppCatalog.invalidate()
+        }
+    }
+
     @Test fun migrateLegacyDisplayAndOrderingOnlyOnce() {
         for (hints in listOf(false, true)) for (icons in listOf(false, true)) {
             for (face in 0..3) for (wall in 0..5) for (mode in 0..4) {
@@ -35,7 +50,7 @@ class SettingsMigrationTest {
 
     @Test fun backupRoundTripDoesNotTransferHistoryOrHostState() {
         val keep = mapOf(
-            "theme" to 1, "notice.level:com.example" to 2, "fn.C" to "camera", "sites" to "",
+            "theme" to 1, "palette" to 3, "notice.level:com.example" to 2, "fn.C" to "camera", "sites" to "",
             "gesture.1.system" to true, "alias:app:a/b" to "時計", "pin:default" to setOf("app:a/b"),
             "scenes" to """[["s","朝",1,420,540]]""", "activeScene" to "auto",
             "scene.bt:s" to "Device", "scene.wifi:s" to "TestSSID"

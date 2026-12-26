@@ -1,10 +1,13 @@
 # リリース記録
 
-公開した試用版の記録。標準版は所有者が署名し、検収後に別途記録する。
+標準版は所有者が署名する。配布時には署名済み APK の SHA-256 を記録する。
 
 | versionName | versionCode | 日付 | SHA-256 | 備考 |
 |--|--|--|--|--|
+| 0.1.1 | 85 | 署名待ち | 署名後に記録 | 標準版。点と線・青磁と杏を追加。内画面の仕切り線を廃止し、一覧と検索に Rinmado を表示。 |
 | 0.1.0 | 84 | 2026-12-26 | 0387683e9c2e66b40a9ea14a1d76571f62395d6c035c75e8bd51b89d3d4d32a3 | [試用版](https://github.com/airmum/rinmado/releases/tag/v0.1.0)（開発用署名） |
+
+正式版は `app.rinmado.palette`。タグは `v0.1.1`、公開ファイルは `Rinmado-0.1.1.apk` と `SHA256SUMS.txt`。Obtainium の正式版ではプレリリースを除外する。署名済み APK の検証、タグの照合、配布後の再取得とハッシュ照合を行う。
 
 ## 試用版の更新
 
@@ -19,7 +22,7 @@
 配布用の署名は鍵の所有者がローカルで行う。ローカルの検証スクリプトでは未署名の標準版とデバッグ用の検証版を扱う。
 
 1. リポジトリのルートで `git status --short` と `git rev-parse HEAD` を確認し、対象コミットを記録する。JDK 17、Android SDK Platform 36 と Build Tools 35.0.0、36.0.0 を用意して `JAVA_HOME` と `ANDROID_HOME` を設定する。
-2. `bash tools/ci.sh` を実行する。出力された未署名 APK の ID は `app.rinmado.palette`、versionName は `0.1.0`、versionCode は `84`。既に導入した端末のコードを確認する。既存ビルドとの衝突があれば公開前に番号を見直す。
+2. `bash tools/ci.sh` を実行する。出力された未署名 APK の ID は `app.rinmado.palette`、versionName は `0.1.1`、versionCode は `85`。既に導入した端末のコードを確認する。既存ビルドとの衝突があれば公開前に番号を見直す。
 3. 旧標準版と同じ署名用ディレクトリを使う。リポジトリ外に置いた通常ファイル `key.p12`（エイリアス `rinmado`）と `password` が必要。鍵とパスワードは共有せず、パスワードの値はコマンドに書かない。次のパスだけを置き換える。
 
 ```sh

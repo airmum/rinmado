@@ -53,7 +53,6 @@ final class DeviceIndex {
         var launch = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
         for (var activity : pm.queryIntentActivities(launch, PackageManager.ResolveInfoFlags.of(0))) {
             var component = new ComponentName(activity.activityInfo.packageName, activity.activityInfo.name);
-            if (component.getPackageName().equals(context.getPackageName())) continue;
             String id = "app:" + component.flattenToShortString();
             Intent open = appIntent(component);
             result.add(new Entry(id, activity.loadLabel(pm).toString(),

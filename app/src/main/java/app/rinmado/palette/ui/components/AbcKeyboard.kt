@@ -7,6 +7,8 @@
 package app.rinmado.palette.ui.components
 
 import android.content.res.Configuration
+import app.rinmado.palette.ui.theme.LocalPalette
+import app.rinmado.palette.ui.theme.Palette
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -48,6 +50,7 @@ fun AbcKeyboard(
     // Swap in place. Keeping an outgoing Fn composition alive exposes stale shortcuts.
     val mode = state.mode
     val rim = MaterialTheme.colorScheme.outlineVariant
+    val ruled = LocalPalette.current != Palette.Signal && LocalPalette.current != Palette.Celadon
     Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)
         .semantics { isTraversalGroup = true }) {
         val letters = listOf("QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM")
@@ -61,7 +64,7 @@ fun AbcKeyboard(
                 Modifier.fillMaxWidth().height(IntrinsicSize.Min)
                     .zIndex((rows.size - rowIndex).toFloat())
                     .drawBehind {
-                        if (rowIndex > 0) {
+                        if (ruled && rowIndex > 0) {
                             val pad = Space.xs.toPx()
                             drawLine(rim, Offset(pad, 0f), Offset(size.width - pad, 0f), Size.outline.toPx())
                         }
@@ -124,7 +127,7 @@ fun AbcKeyboard(
                             functionKey -> LayoutRatio.functionKey
                             else -> LayoutRatio.letterKey
                         }).fillMaxHeight().drawBehind {
-                            if (rowIndex == 3 && key != "Fn") {
+                            if (ruled && rowIndex == 3 && key != "Fn") {
                                 val dy = Space.s.toPx()
                                 drawLine(rim, Offset(0f, center.y - dy), Offset(0f, center.y + dy), Size.outline.toPx())
                             }

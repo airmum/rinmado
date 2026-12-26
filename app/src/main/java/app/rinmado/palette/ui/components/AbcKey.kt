@@ -7,6 +7,17 @@
 package app.rinmado.palette.ui.components
 
 import android.content.res.Configuration
+import app.rinmado.palette.ui.theme.LocalPalette
+import app.rinmado.palette.ui.theme.Palette
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.graphics.luminance
+import app.rinmado.palette.ui.theme.WindowKey
+import app.rinmado.palette.ui.theme.ApricotKey
+import app.rinmado.palette.ui.theme.SignalDarkKey
+import app.rinmado.palette.ui.theme.SignalDarkFunction
+import app.rinmado.palette.ui.theme.SignalRed
+import app.rinmado.palette.ui.theme.SignalOnRed
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.height
@@ -47,6 +58,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.graphics.graphicsLayer
 import app.rinmado.palette.ui.theme.TypeMetric
 import app.rinmado.palette.ui.theme.keyDepth
@@ -132,17 +145,46 @@ fun AbcKey(
     val colors = MaterialTheme.colorScheme
     val down = state.enabled && (state.pressed || touched)
     val assignment = state.assignmentLabel.takeIf { state.fnVisible }
+    val celadon = LocalPalette.current == Palette.Celadon
+    val signal = LocalPalette.current == Palette.Signal
+    val darkSignal = signal && colors.surface.luminance() < 0.5f
+    val signalLetter = signal && !state.functionKey && !state.fnVisible
+    val round = signalLetter && LocalDensity.current.fontScale <= 1.3f
+    val keyShape = when {
+        signal && (state.enterKey || state.label == "空白" || signalLetter) -> androidx.compose.foundation.shape.CircleShape
+        !celadon -> MaterialTheme.shapes.small
+        state.enterKey -> ApricotKey
+        state.functionKey -> androidx.compose.foundation.shape.CircleShape
+        state.fnVisible -> MaterialTheme.shapes.small
+        else -> WindowKey
+    }
     val accent = down || state.toggled || state.enterKey
     val background = when {
+        signal && state.enterKey && !down -> SignalRed
+        signal && down -> colors.onSurface
+        celadon && state.enterKey && !down -> if (colors.surface.luminance() < 0.5f) colors.tertiary else colors.tertiaryContainer
         accent -> colors.primary
         assignment != null -> colors.secondaryContainer
+        signal && state.label == "Fn" -> colors.onSurface
+        darkSignal && state.functionKey -> SignalDarkFunction
+        darkSignal -> SignalDarkKey
+        signal && state.functionKey -> colors.surfaceContainerHighest
+        signal -> colors.surfaceContainerLowest
+        celadon && state.functionKey -> colors.surfaceContainerHighest
+        celadon -> colors.surface
         else -> colors.surfaceContainerLow.copy(alpha = 0f)
     }
     val foreground = when {
+        signal && state.enterKey && !down -> SignalOnRed
+        signal && down -> colors.surface
+        celadon && state.enterKey && !down -> if (colors.surface.luminance() < 0.5f) colors.onTertiary else colors.onTertiaryContainer
         accent -> colors.onPrimary
+        signal && state.label == "Fn" -> colors.surface
         assignment != null -> colors.onSecondaryContainer
+        celadon && state.functionKey -> colors.primary
         else -> colors.onSurface
     }
+    val ripple = celadon && state.label == "空白" && LocalDensity.current.fontScale <= 1.3f
     val depth by animateFloatAsState(
         targetValue = if (down && android.animation.ValueAnimator.areAnimatorsEnabled()) keyDepth(feel) else 1f,
         animationSpec = if (down) snap() else keyReturn(feel), label = "Key return",
@@ -178,10 +220,23 @@ fun AbcKey(
         Box(
             Modifier.padding(Size.keyInset)
                 .graphicsLayer { scaleX = depth; scaleY = depth }
-                .clip(MaterialTheme.shapes.small).background(background),
+                .then(if (round) Modifier.drawBehind { drawCircle(background) }
+                    else Modifier.clip(keyShape).background(background)),
             contentAlignment = Alignment.Center,
         ) {
-            if (state.enabled && (state.pressed || touched)) {
+            if (ripple) {
+                // Echo the lake on the clock. The middle of the key stays clear for the label.
+                Box(Modifier.matchParentSize().drawBehind {
+                    val gap = size.width * .04f
+                    for (ring in 1..3) {
+                        val r = ring * gap
+                        for (x in listOf(0f, size.width)) drawCircle(
+                            foreground.copy(alpha = .45f), r, androidx.compose.ui.geometry.Offset(x, center.y),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(Size.outline.toPx()))
+                    }
+                })
+            }
+            if (!signal && state.enabled && (state.pressed || touched)) {
                 Box(Modifier.matchParentSize().background(colors.onSurface.copy(alpha = Alpha.pressed)))
             }
             Column(
@@ -204,8 +259,15 @@ fun AbcKey(
                         else -> null
                     }
                     if (symbol != null) Icon(painterResource(symbol), null, Modifier.size(Size.icon), tint = foreground)
-                    else Text(state.label, style = when {
+                    else if ((signal || celadon) && state.functionKey && state.label.length == 3) {
+                        val style = MaterialTheme.typography.titleMedium
+                        BasicText(state.label, maxLines = 1, style = style.copy(color = foreground,
+                            fontFamily = if (signal) FontFamily.Monospace else style.fontFamily),
+                            autoSize = TextAutoSize.StepBased(minFontSize = TypeMetric.keyHint, maxFontSize = style.fontSize))
+                    } else Text(state.label, style = when {
                         state.fnVisible -> MaterialTheme.typography.labelSmall
+                        signal && state.functionKey -> MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace)
+                        signal -> MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace, fontSize = TypeMetric.key)
                         state.functionKey -> MaterialTheme.typography.titleMedium
                         else -> MaterialTheme.typography.titleLarge.copy(fontSize = TypeMetric.key)
                     }, color = foreground, textAlign = TextAlign.Center)
@@ -217,7 +279,7 @@ fun AbcKey(
             Box(Modifier.matchParentSize().clearAndSetSemantics {}
                 .wrapContentHeight(Alignment.Top, unbounded = true).offset(y = -Size.touch)
                 .height(Size.touch).alpha(opacity)
-                .background(colors.primary, MaterialTheme.shapes.small),
+                .background(colors.primary, keyShape),
                 contentAlignment = Alignment.Center) {
                 Text(
                     state.label,

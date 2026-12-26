@@ -53,6 +53,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import app.rinmado.palette.ui.theme.Duration
+import app.rinmado.palette.ui.theme.LocalPalette
+import app.rinmado.palette.ui.theme.Palette
+import app.rinmado.palette.ui.theme.SignalOnRed
+import app.rinmado.palette.ui.theme.SignalRed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
 import app.rinmado.palette.ui.theme.Ease
 import app.rinmado.palette.ui.theme.Size
 import app.rinmado.palette.ui.theme.Space
@@ -203,8 +209,11 @@ fun NoticeStrip(
                     TextButton(onClick = { interaction(false); onShowAll() },
                         modifier = Modifier.height(Size.touch).widthIn(min = Size.touch, max = Size.touch * 2),
                         contentPadding = PaddingValues(horizontal = Space.xxs)) {
+                        val signal = LocalPalette.current == Palette.Signal
                         Text("${notices.size}件", maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.clearAndSetSemantics { contentDescription = "全${notices.size}件の通知" })
+                            color = if (signal) SignalOnRed else MaterialTheme.colorScheme.primary,
+                            modifier = (if (signal) Modifier.background(SignalRed, CircleShape)
+                                .padding(horizontal = Space.xs, vertical = Space.xxs) else Modifier).clearAndSetSemantics { contentDescription = "全${notices.size}件の通知" })
                     }
                 }
             }

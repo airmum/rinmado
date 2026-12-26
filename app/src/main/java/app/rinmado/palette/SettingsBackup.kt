@@ -1,6 +1,7 @@
 package app.rinmado.palette
 
 import android.content.SharedPreferences
+import app.rinmado.palette.ui.theme.Palette
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -15,7 +16,7 @@ internal object SettingsBackup {
         "one.homeExternalWidgets", "recommendedWidgetLabels", "recommendedWidgetCompact",
         "recommendedWidgetBackground")
     private val ranges: Map<String, Iterable<Int>> = mapOf(
-        "theme" to 0..2, "palette" to 0..2, "keyFeel" to 0..2, "wall" to 3..4, "face" to listOf(0, 1, 3),
+        "theme" to 0..2, "palette" to Palette.entries.map { it.pref }, "keyFeel" to 0..2, "wall" to 3..4, "face" to listOf(0, 1, 3),
         "innerLibrary" to 0..2, "outerLibrary" to 0..2, "innerDensity" to 0..2, "outerDensity" to 0..2,
         "innerColumns" to 0..10, "outerColumns" to 0..10, "home.abcSize.v2" to listOf(48, 56),
         "suggestionCount" to 0..24, "suggestionColumns" to 3..6,

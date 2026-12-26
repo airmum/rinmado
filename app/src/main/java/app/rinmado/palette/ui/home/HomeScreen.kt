@@ -175,7 +175,12 @@ private fun ClockHeader(a: PaletteActivity, layout: LayoutOptions, wide: Boolean
         info.agenda?.let { item ->
             Row(Modifier.fillMaxWidth().heightIn(min = Size.touch).clickable { a.open(item) },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                Box(Modifier.width(Space.xxs).height(Size.iconSmall).background(MaterialTheme.colorScheme.tertiary))
+                val colors = MaterialTheme.colorScheme
+                when (LocalPalette.current) {
+                    Palette.Signal -> Box(Modifier.size(Space.s).background(SignalRed, androidx.compose.foundation.shape.CircleShape))
+                    Palette.Celadon -> Box(Modifier.size(Space.s).background(colors.tertiary, androidx.compose.foundation.shape.CircleShape))
+                    else -> Box(Modifier.width(Space.xxs).height(Size.iconSmall).background(colors.tertiary))
+                }
                 Text(listOf(item.detail().orEmpty(), item.title()).filter { it.isNotBlank() }.joinToString("　"),
                     style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -222,7 +227,6 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
         }
         Row(Modifier.fillMaxSize()) {
             if (wide && left) infoPane()
-            if (wide && left) VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Column(Modifier.weight(1f).fillMaxHeight().semantics { isTraversalGroup = true }) {
                 AnimatedContent(home.editing || compact, modifier = Modifier.weight(1f).fillMaxWidth(),
                     transitionSpec = {
@@ -276,9 +280,22 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                     }
                 }
                 val colors = MaterialTheme.colorScheme
-                Surface(color = colors.surfaceContainerLow) {
+                val celadon = LocalPalette.current == Palette.Celadon
+                val signal = LocalPalette.current == Palette.Signal
+                val dock = if (celadon) MaterialTheme.shapes.extraLarge.copy(
+                    bottomStart = androidx.compose.foundation.shape.CornerSize(Size.zero),
+                    bottomEnd = androidx.compose.foundation.shape.CornerSize(Size.zero))
+                else androidx.compose.ui.graphics.RectangleShape
+                Surface(color = colors.surfaceContainerLow, shape = dock) {
                     Column(Modifier.windowInsetsPadding(insets.only(WindowInsetsSides.Bottom))) {
-                        Crossfade(home.editing, modifier = Modifier.fillMaxWidth().background(colors.surface)
+                        val band = if (signal) {
+                            Modifier.padding(horizontal = Space.xxs, vertical = Space.xs)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(colors.surface).padding(horizontal = Space.xs)
+                        } else if (celadon) {
+                            Modifier.padding(Space.xs).clip(MaterialTheme.shapes.large)
+                                .background(colors.surface).padding(horizontal = Space.xxs)
+                        } else Modifier.background(colors.surface)
                             .drawWithContent {
                                 drawContent()
                                 val edge = Size.outline.toPx()
@@ -286,7 +303,8 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                                 drawRect(colors.outlineVariant, androidx.compose.ui.geometry.Offset(0f, size.height - edge),
                                     size.copy(height = edge))
                                 drawRect(colors.primary, size = size.copy(width = Space.xxs.toPx()))
-                            }.padding(start = Space.xxs),
+                            }.padding(start = Space.xxs)
+                        Crossfade(home.editing, modifier = Modifier.fillMaxWidth().then(band),
                             animationSpec = motionTween(Duration.short2, Ease.standard), label = "入力帯") {
                             if (it) Field(a, home)
                             else Row(verticalAlignment = Alignment.CenterVertically) {
@@ -300,10 +318,7 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                     }
                 }
             }
-            if (wide && !left) {
-                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                infoPane()
-            }
+            if (wide && !left) infoPane()
         }
     }
 }

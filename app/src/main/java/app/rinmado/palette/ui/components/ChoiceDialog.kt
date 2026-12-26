@@ -50,6 +50,7 @@ fun ChoiceDialog(
     modifier: Modifier = Modifier,
     confirmEnabled: Boolean = true,
     properties: DialogProperties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+    trailing: (@Composable (ChoiceOption) -> Unit)? = null,
 ) {
     val feedback = LocalHapticFeedback.current
     AlertDialog(
@@ -108,6 +109,7 @@ fun ChoiceDialog(
                                 )
                             }
                         }
+                        trailing?.invoke(option)
                     }
                 }
             }

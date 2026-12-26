@@ -140,8 +140,18 @@ class ScreenMatrixTest {
     @Test fun shortLight() = render(780, 360, false)
     @Test fun shortDark() = render(780, 360, true)
 
+    @Test fun celadonHomes() = themedHomes(Palette.Celadon)
+    @Test fun signalHomes() = themedHomes(Palette.Signal)
+
+    private fun themedHomes(palette: Palette) {
+        for (dark in listOf(false, true)) {
+            render(360, 800, dark, palette)
+            render(820, 760, dark, palette)
+        }
+    }
+
     @OptIn(ExperimentalRoborazziApi::class)
-    private fun render(width: Int, height: Int, dark: Boolean) {
+    private fun render(width: Int, height: Int, dark: Boolean, palette: Palette = Palette.Paper) {
         val mode = if (dark) "night" else "notnight"
         val orientation = if (width > height) "land" else "port"
         val clock = ZonedDateTime.of(2026, 12, 22, 7, 42, 0, 0, java.time.ZoneId.systemDefault())
@@ -154,7 +164,7 @@ class ScreenMatrixTest {
             "お届け予定", "本日お届けします", "本日お届けします", "", true, true, true)
         val idle = HomeState()
         val result = HomeState(TextFieldValue("ka"), entries.take(2))
-        for (scale in if (height < 480) listOf(1f, 2f) else listOf(1f, 1.3f, 2f)) {
+        for (scale in if (palette != Palette.Paper || height < 480) listOf(1f, 2f) else listOf(1f, 1.3f, 2f)) {
             RuntimeEnvironment.setQualifiers("ja-rJP-w${width}dp-h${height}dp-$orientation-$mode-mdpi")
             RuntimeEnvironment.setFontScale(scale)
             val folder = File("src/test/screenshots/screens/${width}-$mode-$scale")
@@ -170,7 +180,7 @@ class ScreenMatrixTest {
                 var screen by mutableStateOf<(@Composable () -> Unit)?>(null)
                 a.setContent {
                     check(LocalDensity.current.fontScale == scale && LocalConfiguration.current.screenWidthDp == width)
-                    RinmadoTheme(if (dark) Appearance.Dark else Appearance.Light, Palette.Paper) {
+                    RinmadoTheme(if (dark) Appearance.Dark else Appearance.Light, palette) {
                         Surface(Modifier.fillMaxSize()) { Box { screen?.invoke() } }
                     }
                 }
@@ -182,6 +192,22 @@ class ScreenMatrixTest {
                     main.idle()
                 }
                 @Composable fun home(state: HomeState) = HomeScreen(a, state, layout, data, Modifier, 0)
+                if (palette != Palette.Paper) {
+                    capture(palette.name) { home(idle) }
+                    if (width == 360 && scale == 1f) capture("${palette.name}Search") { home(result) }
+                    if (width == 360 && scale == 1f && palette == Palette.Signal)
+                        capture("SignalFn") { home(idle.copy(mode = app.rinmado.palette.ui.components.AbcKeyboardMode.Fn)) }
+                    if (width == 820 && scale == 1f) {
+                        a.prefs.edit().putBoolean("boardLeft", false).apply()
+                        capture("${palette.name}WallpaperRight") {
+                            Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer) {
+                                HomeScreen(a, idle, layout.copy(wall = 4), data, Modifier, 0)
+                            }
+                        }
+                        a.prefs.edit().remove("boardLeft").apply()
+                    }
+                    continue
+                }
                 capture("Home") { home(idle) }
                 if (height >= 480) capture("Wallpaper") {
                     Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.tertiaryContainer) {

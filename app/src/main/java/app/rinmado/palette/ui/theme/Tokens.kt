@@ -43,6 +43,8 @@ object Size {
     val handle: Dp = 12.dp        // ウィジェット選択時のハンドル
     val indicator: Dp = 3.dp      // 選択中の結果行のインジケータ
     val selectionStroke: Dp = 2.dp
+    val signalClock: Dp = 248.dp
+    val lakeMark: Dp = 60.dp
     val clockDial: Dp = 160.dp
     val widgetMinimum: Dp = 144.dp // 8方向の48dpタッチ領域が重ならない最小辺
     val dialogContentHeight: Dp = 360.dp

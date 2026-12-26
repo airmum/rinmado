@@ -2,6 +2,9 @@ package app.rinmado.palette
 
 import android.app.WallpaperManager
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,17 +26,45 @@ internal fun SettingsState.AppearanceSettings() {
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
                 .padding(Space.s), horizontalAlignment = Alignment.CenterHorizontally) {
                 Surface(shape = MaterialTheme.shapes.medium) {
-                    Text("7:42", Modifier.padding(Space.xs), style = MaterialTheme.typography.headlineMedium)
+                    if (LocalPalette.current == Palette.Signal || LocalPalette.current == Palette.Celadon)
+                        ClockDisplay(ClockDisplayState(), Modifier.padding(Space.xs))
+                    else Text("7:42", Modifier.padding(Space.xs), style = MaterialTheme.typography.headlineMedium)
                 }
                 Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium) {
                     Text("アプリを検索", Modifier.fillMaxWidth().padding(Space.s))
                 }
-                Row { "ABC".forEach { AbcKey(AbcKeyState(it.toString()), {}, Modifier.weight(1f)) } }
+                Row(Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+                    "ABCDE".forEach { AbcKey(AbcKeyState(it.toString()), {}, Modifier.weight(1f)) }
+                    AbcKey(AbcKeyState("↵", functionKey = true, enterKey = true), {}, Modifier.weight(1f))
+                }
             }
         }
     }) {
         Choice("theme", "明暗", "画面全体の明るさを選びます", 1, listOf("端末に合わせる", "ライト", "ダーク"))
-        Choice("palette", "配色", "キーやボタンの色を選びます", 2, listOf("端末の色", "Rinmado ブルー", "生成り・墨黒"))
+        val palettes = Palette.entries
+        val labels = palettes.map { it.label }
+        val detail = "時計とキーボードのデザインを選びます"
+        if (matches("palette", "テーマと配色", detail, *labels.toTypedArray())) {
+            val current = Palette.from(int("palette", Palette.Paper.pref))
+            SettingsChoice("テーマと配色", detail, labels, palettes.indexOf(current), swatch = { index ->
+                val edge = MaterialTheme.colorScheme.outlineVariant
+                RinmadoTheme(Appearance.from(int("theme", 1)), palettes[index]) {
+                    val colors = MaterialTheme.colorScheme
+                    Row(Modifier.size(Size.touch, Size.iconSmall).clip(CircleShape)
+                        .border(Size.outline, edge, CircleShape)) {
+                        val accent = when (palettes[index]) {
+                            Palette.Signal -> SignalRed
+                            Palette.Celadon -> if (colors.surface == CeladonLight.surface) colors.tertiaryContainer else colors.tertiary
+                            else -> colors.tertiary
+                        }
+                        val key = if (palettes[index] == Palette.Signal) colors.onSurface else colors.primary
+                        for (color in listOf(colors.surfaceContainerLow, key, accent)) {
+                            Spacer(Modifier.weight(1f).fillMaxHeight().background(color))
+                        }
+                    }
+                }
+            }) { index -> update { putInt("palette", palettes[index].pref) } }
+        }
     }
     Preview(setOf("wall"), "壁紙 ホームの背景", {
         val wallpaper = int("wall", 3) == 4

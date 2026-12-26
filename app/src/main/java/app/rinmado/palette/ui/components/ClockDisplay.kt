@@ -7,7 +7,21 @@
 package app.rinmado.palette.ui.components
 
 import android.content.res.Configuration
+import app.rinmado.palette.ui.theme.LocalPalette
+import app.rinmado.palette.ui.theme.Palette
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.luminance
+import app.rinmado.palette.ui.theme.Size
+import app.rinmado.palette.ui.theme.Space
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
@@ -33,7 +47,23 @@ fun ClockDisplay(state: ClockDisplayState, modifier: Modifier = Modifier, tile: 
             letterSpacing = TypeMetric.clockLetterSpacing,
             textAlign = if (tile) androidx.compose.ui.text.style.TextAlign.Center else typography.displayLarge.textAlign,
         )
-        BasicText(
+        val celadon = !tile && LocalPalette.current == Palette.Celadon
+        val signal = !tile && LocalPalette.current == Palette.Signal &&
+            state.timeText.length in 4..5 && state.timeText[state.timeText.length - 3] == ':' &&
+            state.timeText.count { it.isDigit() } == state.timeText.length - 1
+        if (signal) {
+            SignalClock(state.timeText, state.style == ClockStyle.Bold)
+        } else if (celadon) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+                LakeMark()
+                BasicText(state.timeText, Modifier.weight(1f), style = style.copy(
+                    fontFeatureSettings = "tnum"),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    autoSize = TextAutoSize.StepBased(minFontSize = typography.headlineSmall.fontSize,
+                        maxFontSize = style.fontSize))
+            }
+        } else BasicText(
             text = state.timeText,
             modifier = Modifier.fillMaxWidth(),
             style = style,
@@ -46,8 +76,29 @@ fun ClockDisplay(state: ClockDisplayState, modifier: Modifier = Modifier, tile: 
         )
         if (state.showDate || state.showWeekday) {
             Text(listOfNotNull(state.dateText.takeIf { state.showDate }, state.weekdayText.takeIf { state.showWeekday })
-                .joinToString("　"), style = typography.titleMedium.copy(fontSize = TypeMetric.date), color = colors.onSurface)
+                .joinToString(if (signal) "  /  " else "　"),
+                modifier = if (signal) Modifier.padding(top = Space.s) else Modifier,
+                style = if (signal) typography.titleMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                    else typography.titleMedium.copy(fontSize = TypeMetric.date),
+                color = if (celadon) colors.primary else colors.onSurface)
         }
+    }
+}
+
+// The decorative landscape has no input or semantics of its own. It changes only with the theme.
+@Composable
+private fun LakeMark() {
+    val colors = MaterialTheme.colorScheme
+    val night = colors.surface.luminance() < 0.5f
+    Canvas(Modifier.size(Size.lakeMark).clip(CircleShape)) {
+        val u = size.minDimension
+        drawRect(colors.primaryContainer)
+        val sun = Offset(u * .63f, u * .35f)
+        drawCircle(if (night) colors.tertiary else colors.tertiaryContainer, u * .18f, sun)
+        if (night) drawCircle(colors.primaryContainer, u * .16f, Offset(u * .70f, u * .29f))
+        drawCircle(colors.secondary, u * .62f, Offset(u * .05f, u * 1.01f))
+        drawCircle(colors.primary, u * .67f, Offset(u * .94f, u * 1.18f))
+        drawCircle(colors.onSurface, u * .88f, Offset(u * .28f, u * 1.62f))
     }
 }
 
