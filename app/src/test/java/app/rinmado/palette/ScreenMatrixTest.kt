@@ -1,0 +1,222 @@
+package app.rinmado.palette
+
+import android.os.Looper
+import androidx.core.view.descendants
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.input.TextFieldValue
+import app.rinmado.palette.DeviceIndex.Entry
+import app.rinmado.palette.DeviceIndex.Kind
+import app.rinmado.palette.ui.theme.*
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import java.io.File
+import java.time.ZonedDateTime
+import java.util.concurrent.TimeUnit
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Provisional logical sizes from the QA emulator. No live apps or notifications. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ScreenMatrixTest {
+    @Test fun wallpaperThemeForLauncherAndHomeOnly() {
+        val c = RuntimeEnvironment.getApplication()
+        for (type in listOf(PaletteActivity::class.java, HomeActivity::class.java, PaletteActivity.SearchShortcut::class.java)) {
+            val activity = c.packageManager.getActivityInfo(android.content.ComponentName(c, type), 0)
+            val theme = c.resources.newTheme().apply { applyStyle(activity.themeResource, true) }
+            val attrs = theme.obtainStyledAttributes(intArrayOf(android.R.attr.windowShowWallpaper))
+            try {
+                check(attrs.getBoolean(0, false) == (type != PaletteActivity.SearchShortcut::class.java))
+            } finally {
+                attrs.recycle()
+            }
+        }
+    }
+
+    @Test fun previewCanBeCancelledBeforeAConfirmedBack() {
+        val controller = Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup()
+        val a = controller.get()
+        val dispatcher = a.onBackPressedDispatcher
+        val main = shadowOf(Looper.getMainLooper())
+        var visible = false
+        var commits = 0
+        try {
+            a.setContent {
+                RinmadoTheme(Appearance.Light, Palette.Brand) {
+                    PredictivePage(true, { commits++ }, destination = {
+                        DisposableEffect(Unit) {
+                            visible = true
+                            onDispose { visible = false }
+                        }
+                    }) { Box(Modifier.fillMaxSize()) }
+                }
+            }
+            main.idleFor(350, TimeUnit.MILLISECONDS)
+            for (cancel in listOf(true, false)) {
+                val edge = if (cancel) androidx.activity.BackEventCompat.EDGE_LEFT else androidx.activity.BackEventCompat.EDGE_RIGHT
+                dispatcher.dispatchOnBackStarted(androidx.activity.BackEventCompat(0f, 0f, 0f, edge))
+                dispatcher.dispatchOnBackProgressed(androidx.activity.BackEventCompat(0f, 0f, 0.6f, edge))
+                main.idleFor(250, TimeUnit.MILLISECONDS)
+                check(visible && commits == 0)
+                if (cancel) dispatcher.dispatchOnBackCancelled() else dispatcher.onBackPressed()
+                main.idleFor(250, TimeUnit.MILLISECONDS)
+                check(!visible && commits == if (cancel) 0 else 1)
+            }
+        } finally {
+            controller.pause().stop().destroy()
+            main.idle()
+        }
+    }
+
+    @Test fun settingsBackUsesTheCurrentParentAfterEnteringAGroup() {
+        RuntimeEnvironment.setQualifiers("ja-rJP-w360dp-h800dp-port-notnight-mdpi")
+        val controller = Robolectric.buildActivity(PaletteActivity::class.java).create().start().visible()
+        val a = controller.get()
+        val main = shadowOf(Looper.getMainLooper())
+        var exits = 0
+        try {
+            a.page = Page.Settings
+            a.setContent {
+                RinmadoTheme(Appearance.Light, Palette.Brand) {
+                    PredictivePage(true, { exits++ }, destination = {}) {
+                        SettingsScreen(a, emptyList(), "", { exits++ }, {})
+                    }
+                }
+            }
+            fun settle() = main.idleFor(350, TimeUnit.MILLISECONDS)
+            settle()
+            val root = (a.window.decorView as android.view.ViewGroup).descendants
+                .filterIsInstance<androidx.compose.ui.node.RootForTest>().first()
+            fun find(text: String): SemanticsNode? {
+                fun visit(n: SemanticsNode): SemanticsNode? {
+                    if (n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true) return n
+                    return n.children.firstNotNullOfOrNull { visit(it) }
+                }
+                return visit(root.semanticsOwner.rootSemanticsNode)
+            }
+            val row = checkNotNull(find("通知"))
+            check(row.config[SemanticsActions.OnClick].action!!.invoke())
+            settle()
+            check(find("アプリ別の通知表示") != null)
+            a.onBackPressedDispatcher.onBackPressed()
+            settle()
+            check(exits == 0 && find("おすすめと学習") != null) { "Back skipped the settings index" }
+            a.onBackPressedDispatcher.onBackPressed()
+            settle()
+            check(exits == 1)
+        } finally {
+            controller.stop().destroy()
+            main.idle()
+        }
+    }
+
+    @Test fun reducedMotionSnaps() {
+        val spec = motionTween<Float>(Duration.long4, Ease.standard, 0f)
+        check(spec is androidx.compose.animation.core.SnapSpec<*>)
+    }
+
+    @Test fun coverLight() = render(360, 800, false)
+    @Test fun coverDark() = render(360, 800, true)
+    @Test fun insideLight() = render(820, 760, false)
+    @Test fun insideDark() = render(820, 760, true)
+    @Test fun shortLight() = render(780, 360, false)
+    @Test fun shortDark() = render(780, 360, true)
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    private fun render(width: Int, height: Int, dark: Boolean) {
+        val mode = if (dark) "night" else "notnight"
+        val orientation = if (width > height) "land" else "port"
+        val clock = ZonedDateTime.of(2026, 12, 22, 7, 42, 0, 0, java.time.ZoneId.systemDefault())
+        val entries = listOf("カレンダー", "カメラ", "時計", "電卓", "連絡先", "地図").map {
+            Entry(it, it, "", Kind.APP, null, null)
+        }
+        val calendar = Entry("event", "10時　打ち合わせ", "", Kind.EVENT, null, null)
+        val data = Catalog.Data(entries, entries.take(4), calendar, "default", false)
+        val sample = NoticeListener.Item("demo", "app.sample", clock.toInstant().toEpochMilli(), "配送",
+            "お届け予定", "本日お届けします", "本日お届けします", "", true, true, true)
+        val idle = HomeState()
+        val result = HomeState(TextFieldValue("ka"), entries.take(2))
+        for (scale in if (height < 480) listOf(1f, 2f) else listOf(1f, 1.3f, 2f)) {
+            RuntimeEnvironment.setQualifiers("ja-rJP-w${width}dp-h${height}dp-$orientation-$mode-mdpi")
+            RuntimeEnvironment.setFontScale(scale)
+            val folder = File("src/test/screenshots/screens/${width}-$mode-$scale")
+            val controller = Robolectric.buildActivity(PaletteActivity::class.java).create().start().visible()
+            val a = controller.get()
+            val main = shadowOf(Looper.getMainLooper())
+            try {
+                a.prefs.edit().putInt("theme", if (dark) 2 else 1).apply()
+                a.info.update(sceneChip(Habits.DEFAULT_SCENE, "通常", "よく開く順"), calendar, clock)
+                a.notices.accept(listOf(sample), autoAdvance = false)
+                a.notices.select(sample.identity)
+                val layout = LayoutOptions(a)
+                var screen by mutableStateOf<(@Composable () -> Unit)?>(null)
+                a.setContent {
+                    check(LocalDensity.current.fontScale == scale && LocalConfiguration.current.screenWidthDp == width)
+                    RinmadoTheme(if (dark) Appearance.Dark else Appearance.Light, Palette.Paper) {
+                        Surface(Modifier.fillMaxSize()) { Box { screen?.invoke() } }
+                    }
+                }
+                fun capture(name: String, content: @Composable () -> Unit) {
+                    screen = content
+                    main.idleFor(850, TimeUnit.MILLISECONDS)
+                    captureScreenRoboImage(File(folder, "$name.png"))
+                    screen = null
+                    main.idle()
+                }
+                @Composable fun home(state: HomeState) = HomeScreen(a, state, layout, data, Modifier, 0)
+                capture("Home") { home(idle) }
+                if (height >= 480) capture("Wallpaper") {
+                    Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.tertiaryContainer) {
+                        HomeScreen(a, idle, layout.copy(wall = 4), data, Modifier, 0)
+                    }
+                }
+                capture("Results") { home(result) }
+                if (height < 480) continue
+                capture("Apps") { Library(a, entries) }
+                capture("Settings") { SettingsScreen(a, entries, "", {}, {}) }
+                capture("Detail") { NoticePage(a, {}, {}) }
+                capture("Fn") { home(idle.copy(mode = app.rinmado.palette.ui.components.AbcKeyboardMode.Fn)) }
+                capture("Empty") { home(HomeState(TextFieldValue("zzz"))) }
+                capture("DeviceIme") { home(result.copy(ime = true)) }
+                capture("Notices") { home(idle); NoticeSheet(a, true, {}, {}) }
+                capture("Edit") { home(idle); EditHome(a, layout, {}) }
+                capture("Scenes") { SettingsScreen(a, entries, "scenes", {}, {}) }
+                capture("NoticeSettings") { SettingsScreen(a, entries, "notifications", {}, {}) }
+                capture("Hint") { SearchLayer(a, HomeState(), entries, 0) }
+                capture("SearchLayer") { SearchLayer(a, result, entries, 0) }
+                a.page = Page.Board
+                capture("Parts") {
+                    androidx.compose.foundation.layout.Column {
+                        BoardPart("clock", "07:42", null, 0)
+                        BoardPart("agenda", "打ち合わせ", "10:00", 0)
+                        BoardPart("camera", "カメラ", null, 0)
+                        BoardPart("notices", "通知", null, 7)
+                    }
+                }
+                capture("Board") { BoardScreen(a.widgets) {} }
+                a.widgets.discard()
+            } finally {
+                controller.stop().destroy()
+                main.idle()
+            }
+        }
+    }
+}

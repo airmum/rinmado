@@ -1,0 +1,226 @@
+package app.rinmado.palette;
+
+import android.app.Activity;
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.net.Uri;
+import android.os.Bundle;
+import android.util.Log;
+import android.util.SizeF;
+import android.util.TypedValue;
+import android.view.View;
+import android.widget.RemoteViews;
+import android.widget.Toast;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Executors;
+import java.util.stream.Collectors;
+
+public final class RecommendedWidget extends AppWidgetProvider {
+    static final String SETTINGS = "app.rinmado.palette.widget.RECOMMENDED_SETTINGS";
+    static final String MODE = "recommendedWidgetMode", SHAPE = "recommendedWidgetShape", COMPACT = "recommendedWidgetCompact",
+        LABELS = "recommendedWidgetLabels", BACKGROUND = "recommendedWidgetBackground";
+    private static final int MAX_HOST_SIZES = 16;
+    private static final String APP_LINK = "rinmado-widget";
+    private static final java.util.concurrent.Executor WORKER = Executors.newSingleThreadExecutor();
+
+    @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
+        updateAsync(context, manager, ids, goAsync());
+    }
+
+    @Override public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, Bundle options) {
+        updateAsync(context, manager, new int[]{id}, goAsync());
+    }
+
+    static void refresh(Context context) {
+        var app = context.getApplicationContext();
+        var manager = AppWidgetManager.getInstance(app);
+        updateAsync(app, manager, null, null);
+    }
+
+    private static void updateAsync(Context context, AppWidgetManager manager, int[] ids, PendingResult pending) {
+        var app = context.getApplicationContext();
+        WORKER.execute(() -> {
+            try {
+                int[] targets = ids != null ? ids : manager.getAppWidgetIds(new ComponentName(app, RecommendedWidget.class));
+                if (targets.length > 0) update(app, manager, targets);
+            } catch (RuntimeException failure) {
+                Log.w("Rinmado", "Could not update recommended apps widget");
+            } finally {
+                if (pending != null) pending.finish();
+            }
+        });
+    }
+
+    private static void update(Context context, AppWidgetManager manager, int[] ids) {
+        var prefs = context.getSharedPreferences("rinmado", Context.MODE_PRIVATE);
+        var apps = recommendedApps(context, prefs);
+        boolean compact = prefs.getBoolean(COMPACT, false);
+        boolean labels = prefs.getBoolean(LABELS, false);
+        boolean background = prefs.getBoolean(BACKGROUND, false);
+        var shape = WidgetLayout.Shape.fromPreference(prefs.getInt(SHAPE, 0));
+        var sizesById = new LinkedHashMap<Integer, List<SizeF>>();
+        var fits = new LinkedHashMap<SizeF, WidgetLayout>();
+        for (int id : ids) {
+            var sizes = supportedSizes(manager.getAppWidgetOptions(id));
+            sizesById.put(id, sizes);
+            for (var size : sizes) {
+                fits.computeIfAbsent(size, key -> WidgetLayout.fit(key.getWidth(), key.getHeight(), compact, labels, shape));
+            }
+        }
+        int maxCards = fits.values().stream().mapToInt(WidgetLayout::capacity).max().orElse(0);
+        int iconDp = compact ? 32 : 40;
+        var cards = new ArrayList<AppCard>();
+        var pm = context.getPackageManager();
+        int size = Math.round(iconDp * context.getResources().getDisplayMetrics().density);
+        for (var app : apps) {
+            if (cards.size() == maxCards) break;
+            try {
+                var drawable = pm.getActivityIcon(app.icon());
+                var bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+                drawable.setBounds(0, 0, size, size);
+                drawable.draw(new Canvas(bitmap));
+                cards.add(new AppCard(app, bitmap));
+            } catch (PackageManager.NameNotFoundException removed) {
+                // This app was removed while the widget was being updated.
+            }
+        }
+        for (var entry : sizesById.entrySet()) {
+            var layouts = new LinkedHashMap<SizeF, RemoteViews>();
+            for (var hostSize : entry.getValue()) {
+                // Android attaches the size to the RemoteViews instance.
+                layouts.put(hostSize, render(context, cards, fits.get(hostSize), background));
+            }
+            manager.updateAppWidget(entry.getKey(), new RemoteViews(layouts));
+        }
+    }
+
+    private static List<SizeF> supportedSizes(Bundle options) {
+        var sizes = options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF.class);
+        if (sizes != null) {
+            var valid = sizes.stream().filter(size -> size != null && size.getWidth() > 0 && size.getHeight() > 0)
+                .distinct().limit(MAX_HOST_SIZES).collect(Collectors.toList());
+            if (!valid.isEmpty()) return valid;
+        }
+        int minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
+        int minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT);
+        int maxWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH);
+        int maxHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
+        if (minWidth <= 0) minWidth = maxWidth > 0 ? maxWidth : 256;
+        if (minHeight <= 0) minHeight = maxHeight > 0 ? maxHeight : 52;
+        maxWidth = Math.max(minWidth, maxWidth);
+        maxHeight = Math.max(minHeight, maxHeight);
+        // Older launchers report a range. The host can choose the best fitting corner.
+        return List.of(new SizeF(minWidth, minHeight), new SizeF(maxWidth, minHeight),
+            new SizeF(minWidth, maxHeight), new SizeF(maxWidth, maxHeight)).stream().distinct().collect(Collectors.toList());
+    }
+
+    private static List<DeviceIndex.Entry> recommendedApps(Context context, SharedPreferences prefs) {
+        var habits = new Personalization(context, prefs);
+        long now = System.currentTimeMillis();
+        var time = ZonedDateTime.now();
+        var scene = HabitSettings.activeScene(habits, prefs, time);
+        var pins = habits.pinned(scene.id());
+        var hidden = habits.hidden(scene.id());
+        var apps = new DeviceIndex(context, prefs).apps();
+        boolean remember = prefs.getBoolean("rememberLaunches", true);
+        var local = remember ? habits.historySnapshot(now) : List.<Habits.Use>of();
+        int mode = prefs.getInt(MODE, -1);
+        if (mode < 0) mode = prefs.getInt("habitMode", Habits.CONTEXT);
+        var scores = AppOrder.scores(local, time, scene, mode);
+        return AppOrder.arrange(apps, pins, hidden, scores, prefs, mode);
+    }
+
+    private record AppCard(DeviceIndex.Entry app, Bitmap icon) {}
+
+    private static void wallpaperLabel(Context context, RemoteViews views, int id) {
+        views.setTextColor(id, context.getColor(R.color.widget_on_scrim));
+        views.setInt(id, "setBackgroundColor", context.getColor(R.color.widget_scrim));
+    }
+
+    private static RemoteViews render(Context context, List<AppCard> cards, WidgetLayout fit, boolean background) {
+        String pkg = context.getPackageName();
+        var views = new RemoteViews(pkg, background ? R.layout.recommended_widget : R.layout.recommended_clear_widget);
+        views.removeAllViews(R.id.recommended_grid);
+        views.setViewVisibility(R.id.recommended_empty, cards.isEmpty() ? View.VISIBLE : View.GONE);
+        if (cards.isEmpty()) {
+            views.setTextViewText(R.id.recommended_empty, context.getString(R.string.widget_recommended_empty));
+            if (!background) wallpaperLabel(context, views, R.id.recommended_empty);
+            views.setOnClickPendingIntent(R.id.recommended_empty, PaletteWidgets.paletteLink(context, SETTINGS));
+            return views;
+        }
+        int count = Math.min(fit.capacity(), cards.size());
+        for (int r = 0; r < fit.rows() && r * fit.columns() < count; r++) {
+            var row = new RemoteViews(pkg, R.layout.recommended_row);
+            for (int c = 0; c < fit.columns(); c++) {
+                var item = new RemoteViews(pkg, R.layout.recommended_cell);
+                item.setViewLayoutHeight(R.id.recommended_cell, fit.rowHeight(), TypedValue.COMPLEX_UNIT_DIP);
+                int i = r * fit.columns() + c;
+                if (i >= count) {
+                    item.setViewVisibility(R.id.recommended_cell, View.INVISIBLE);
+                } else {
+                    var card = cards.get(i);
+                    item.setViewLayoutWidth(R.id.recommended_icon, fit.iconSize(), TypedValue.COMPLEX_UNIT_DIP);
+                    item.setViewLayoutHeight(R.id.recommended_icon, fit.iconSize(), TypedValue.COMPLEX_UNIT_DIP);
+                    item.setImageViewBitmap(R.id.recommended_icon, card.icon());
+                    item.setViewVisibility(R.id.recommended_app_label, fit.labels() ? View.VISIBLE : View.GONE);
+                    item.setTextViewText(R.id.recommended_app_label, card.app().title());
+                    if (!background) wallpaperLabel(context, item, R.id.recommended_app_label);
+                    item.setContentDescription(R.id.recommended_cell, card.app().title() + " を開く");
+                    item.setOnClickPendingIntent(R.id.recommended_cell, appLink(context, card.app().icon()));
+                }
+                row.addView(R.id.recommended_row, item);
+            }
+            views.addView(R.id.recommended_grid, row);
+        }
+        return views;
+    }
+
+    static PendingIntent appLink(Context context, ComponentName component) {
+        var launch = new Intent(context, Launch.class)
+            .setData(Uri.fromParts(APP_LINK, component.flattenToShortString(), null))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS);
+        return PendingIntent.getActivity(context, 0, launch, PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    public static final class Launch extends Activity {
+        @Override protected void onCreate(Bundle state) {
+            super.onCreate(state);
+            try {
+                var data = getIntent().getData();
+                var component = data == null || !APP_LINK.equals(data.getScheme())
+                    ? null : ComponentName.unflattenFromString(data.getSchemeSpecificPart());
+                if (component == null || component.getPackageName().equals(getPackageName())) return;
+                if(!DeviceIndex.launchApp(this,component)){
+                    Toast.makeText(this,R.string.widget_app_unavailable,Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                var prefs = getSharedPreferences("rinmado", MODE_PRIVATE);
+                if (prefs.getBoolean("rememberLaunches", true)) {
+                    var habits = new Personalization(this, prefs);
+                    var time = ZonedDateTime.now();
+                    var scene = HabitSettings.activeScene(habits, prefs, time);
+                    habits.record("app:" + component.flattenToShortString(), component.getPackageName(),
+                        time.toInstant().toEpochMilli(), scene.id(), "");
+                }
+            } catch (ActivityNotFoundException | SecurityException unavailable) {
+                Toast.makeText(this, R.string.widget_app_unavailable, Toast.LENGTH_SHORT).show();
+            } finally {
+                refresh(this);
+                finish();
+            }
+        }
+    }
+}

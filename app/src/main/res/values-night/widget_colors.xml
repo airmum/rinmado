@@ -1,0 +1,8 @@
+<resources>
+    <!-- BrandDark – surfaceContainer, outlineVariant, onSurface, primary, primary 12% -->
+    <color name="widget_surface">#1D2024</color>
+    <color name="widget_stroke">#44474E</color>
+    <color name="widget_text">#E2E2E9</color>
+    <color name="widget_accent">#AAC7FF</color>
+    <color name="widget_ripple">#1FAAC7FF</color>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <issue id="all" severity="ignore" />
+    <issue id="Security" severity="error" />
+    <issue id="LintError" severity="error" />
+</lint>

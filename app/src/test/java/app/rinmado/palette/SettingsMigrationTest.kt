@@ -1,0 +1,70 @@
+package app.rinmado.palette
+
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class SettingsMigrationTest {
+    private val prefs get() = RuntimeEnvironment.getApplication().getSharedPreferences("test-settings", 0)
+
+    @Test fun migrateLegacyDisplayAndOrderingOnlyOnce() {
+        for (hints in listOf(false, true)) for (icons in listOf(false, true)) {
+            for (face in 0..3) for (wall in 0..5) for (mode in 0..4) {
+                val values = mapOf("fnHints" to hints, "fnIcons" to icons, "face" to face,
+                    "wall" to wall, "habitMode" to mode)
+                val after = values + SettingsMigration.replacements(values)
+                assertEquals(hints, after["fnHints"])
+                assertEquals(if (face == 2) 0 else face, after["face"])
+                assertEquals(if (wall == 3) 3 else 4, after["wall"])
+                assertEquals(if (mode == 3) 2 else mode, after["habitMode"])
+                assertTrue(SettingsMigration.replacements(after).isEmpty())
+            }
+        }
+        prefs.edit().clear().putBoolean("fnIcons", true).putBoolean("fnHints", true).apply()
+        SettingsMigration.upgrade(prefs)
+        assertTrue(prefs.getBoolean("fnHints", false))
+        prefs.edit().putInt("fnHints", 0).apply()
+        SettingsMigration.upgrade(prefs)
+        assertEquals(0, prefs.getInt("fnHints", -1))
+    }
+
+    @Test fun backupRoundTripDoesNotTransferHistoryOrHostState() {
+        val keep = mapOf(
+            "theme" to 1, "notice.level:com.example" to 2, "fn.C" to "camera", "sites" to "",
+            "gesture.1.system" to true, "alias:app:a/b" to "時計", "pin:default" to setOf("app:a/b"),
+            "scenes" to """[["s","朝",1,420,540]]""", "activeScene" to "auto",
+            "scene.bt:s" to "Device", "scene.wifi:s" to "TestSSID"
+        )
+        val drop = mapOf("habitHistory" to "private", "usage:app:a/b" to 49, "board.owned" to setOf("12"),
+            "folder" to "content://test", "fnIcons" to true, "notice.hiddenBody" to setOf("com.example"))
+        val bytes = SettingsBackup.encode(keep + drop)
+        val decoded = SettingsBackup.decode(bytes.inputStream())
+        assertEquals(keep, decoded)
+        prefs.edit().clear().putString("habitHistory", "local").putStringSet("board.owned", setOf("3")).apply()
+        SettingsBackup.restore(prefs, decoded)
+        assertEquals("local", prefs.getString("habitHistory", ""))
+        assertEquals(setOf("3"), prefs.getStringSet("board.owned", null))
+        assertTrue(prefs.getBoolean("notice.levelsMigrated", false))
+        keep.forEach { (key, value) -> assertEquals(value, prefs.all[key]) }
+    }
+
+    @Test fun malformedImportsDoNotChangePreferences() {
+        prefs.edit().clear().putInt("theme", 2).apply()
+        listOf(
+            """"theme":false""", """"fnHints":true""", """"habitHistory":"x"""",
+            """"notice.level:com.example":3""", """"board.owned":["1"]""",
+            """"suggestionColumns":0""", """"scenes":"[[]]"""", """"sites":"0,0""""
+        ).forEach { field ->
+            val invalid = """{"rinmado":1,"settings":{"palette":1,$field}}"""
+            assertTrue(runCatching {
+                SettingsBackup.restore(prefs, SettingsBackup.decode(invalid.byteInputStream()))
+            }.isFailure)
+            assertEquals(mapOf("theme" to 2), prefs.all)
+        }
+    }
+}

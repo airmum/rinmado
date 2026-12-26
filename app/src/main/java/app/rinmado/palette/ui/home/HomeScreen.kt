@@ -1,0 +1,309 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+
+package app.rinmado.palette
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.*
+import app.rinmado.palette.DeviceIndex.Entry
+import app.rinmado.palette.ui.components.*
+import app.rinmado.palette.ui.theme.*
+import android.app.WallpaperManager
+import android.app.WallpaperColors
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.core.view.WindowCompat
+import java.time.format.DateTimeFormatter
+import kotlin.math.abs
+
+internal data class LayoutOptions(
+    val face: Int, val low: Boolean, val wall: Int, val count: Int, val columns: Int
+) {
+    constructor(a: PaletteActivity) : this(a.prefs.getInt("face", 0), a.prefs.getBoolean("one.clockLow", false),
+        a.prefs.getInt("wall", 3), a.prefs.getInt("suggestionCount", 4), a.prefs.getInt("suggestionColumns", 4))
+    fun save(a: PaletteActivity) {
+        a.prefs.edit().putInt("face", face).putBoolean("one.clockLow", low)
+            .putInt("wall", wall).putInt("suggestionCount", count).putInt("suggestionColumns", columns).apply()
+        a.changed()
+    }
+}
+
+@Composable
+internal fun RinmadoApp(a: PaletteActivity, version: Int) {
+    val data by a.home.apps.collectAsState()
+    val apps = data?.all().orEmpty()
+    val home by a.home.state.collectAsState()
+    val left = a.prefs.getBoolean("boardLeft", true)
+    val colors = MaterialTheme.colorScheme
+    var layout by remember(a.session, version) { mutableStateOf(LayoutOptions(a)) }
+    val paper = layout.wall == 4 && a.page == Page.Home && !a.layer
+    if (!a.layer) SceneMonitor(a, a::changed)
+    LaunchedEffect(data, version) {
+        val id = data?.scene() ?: "default"
+        val scene = a.model.habits.scenes().find { it.id() == id } ?: Habits.DEFAULT_SCENE
+        val reason = SceneConnections.reason(a, a.prefs, id)
+        val order = when (a.prefs.getInt("habitMode", 0)) {
+            1 -> "最近使った順"
+            4 -> "名前順"
+            else -> "よく開く順"
+        }
+        a.info.update(sceneChip(scene, reason, order), data?.event())
+        if (!a.layer) a.notices.refresh(a)
+    }
+    val visible = a.prefs.getBoolean("statusBarVisible", true)
+    val light = colors.surface.luminance() > 0.5f
+    LaunchedEffect(paper, visible, light, version) {
+        val status = if (!paper) light else runCatching {
+            val hints = WallpaperManager.getInstance(a).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)?.colorHints ?: 0
+            hints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0
+        }.getOrDefault(light)
+        WindowCompat.getInsetsController(a.window, a.window.decorView).apply {
+            isAppearanceLightStatusBars = status
+            isAppearanceLightNavigationBars = light
+            val bars = androidx.core.view.WindowInsetsCompat.Type.statusBars()
+            if (visible || a.layer) show(bars) else hide(bars)
+        }
+    }
+    BackHandler(enabled = a.overlay != null) { a.back() }
+    val returnHome = a.page != Page.Home || (!a.layer && home.editing)
+    val fnActive = a.page == Page.Home && home.mode == AbcKeyboardMode.Fn
+    BackHandler(enabled = fnActive && a.overlay == null) { a.back() }
+    Box(Modifier.fillMaxSize().then(when {
+        a.layer && a.page == Page.Home -> Modifier
+        paper -> Modifier.background(Brush.verticalGradient(
+            0f to colors.scrim.copy(alpha = Alpha.scrim), 0.4f to colors.scrim.copy(alpha = 0f)))
+        else -> Modifier.background(colors.surface)
+    })) {
+        CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
+            PredictivePage(returnHome && !fnActive && a.overlay == null, a::back, destination = {
+                if (a.layer) SearchLayer(a, HomeState(), apps, version, preview = true)
+                else HomeScreen(a, if (a.learning.isNotEmpty()) home else HomeState(),
+                    layout, data, Modifier, version, preview = true)
+            }) {
+                SharedTransitionLayout {
+                    AnimatedContent(a.page, transitionSpec = {
+                        if (targetState == Page.Apps) {
+                            slideInVertically(motionTween(Duration.medium2, Ease.emphasizedDecelerate)) { it } togetherWith
+                                fadeOut(motionTween(Duration.short3, Ease.standard))
+                        } else if (initialState == Page.Apps) {
+                            fadeIn(motionTween(Duration.short3, Ease.standard)) togetherWith
+                                slideOutVertically(motionTween(Duration.short4, Ease.emphasizedAccelerate)) { it }
+                        } else fadeIn(motionTween(Duration.medium3, Ease.emphasizedDecelerate)) togetherWith
+                            fadeOut(motionTween(Duration.short4, Ease.standard))
+                    }, label = "画面") { target ->
+                        val transform = if (target == Page.Home || target == Page.Detail)
+                            Modifier.sharedBounds(rememberSharedContentState("notice"), this,
+                                boundsTransform = { _, _ -> motionTween(Duration.medium3, Ease.emphasizedDecelerate) })
+                            else Modifier
+                        when (target) {
+                            Page.Home -> if (a.layer) SearchLayer(a, home, apps, version)
+                                else HomeScreen(a, home, layout, data, transform, version)
+                            Page.Apps -> Library(a, apps)
+                            Page.Board -> BoardScreen(a.widgets, onClose = { a.reset() })
+                            Page.Detail -> NoticePage(a, a::back, { a.settings("notifications") }, transform)
+                            Page.Settings -> SettingsScreen(a, apps, a.group, a::back, { a.go(Page.Board) })
+                        }
+                    }
+                }
+            }
+            InlineMessage(a.message, { if (a.message?.id == it) a.message = null },
+                Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(Space.m))
+            when (a.overlay) {
+                Overlay.Notices -> NoticeSheet(a, left, { a.overlay = null }, { a.settings("notifications") })
+                Overlay.Torch -> SettingsConfirm("ライトを使う",
+                    "背面ライトの操作にカメラ権限を使います。撮影はしません。許可した後にもう一度ライトを押してください。",
+                    "許可を確認", { a.overlay = null }) {
+                    a.requestPermissions(arrayOf(android.Manifest.permission.CAMERA), QuickControls.CAMERA)
+                }
+                Overlay.Fn -> SettingsFnDialog(a, apps, a.fnKey) { a.overlay = null }
+                Overlay.Edit -> EditHome(a, layout, { layout = it })
+                else -> Options(a)
+            }
+        }
+    }
+}
+
+// Ignore touches consumed by tiles, the keyboard, scrollable lists and widgets.
+private fun Modifier.gestures(a: PaletteActivity, clock: Boolean = false) =
+    pointerInput(a, clock) {
+        detectTapGestures(onTap = { if (clock) a.perform("clock") },
+            onDoubleTap = { a.gesture(4) }, onLongPress = { a.overlay = Overlay.Edit })
+    }.pointerInput(a) {
+        var delta = androidx.compose.ui.geometry.Offset.Zero
+        detectDragGestures(onDragStart = { delta = androidx.compose.ui.geometry.Offset.Zero },
+            onDragEnd = {
+                val (x, y) = delta
+                if (maxOf(abs(x), abs(y)) > Size.touch.toPx())
+                    a.gesture(if (abs(y) > abs(x)) { if (y < 0) 0 else 1 } else if (x < 0) 2 else 3)
+            }) { _, change -> delta += change }
+    }
+
+@Composable
+private fun ClockHeader(a: PaletteActivity, layout: LayoutOptions, wide: Boolean) {
+    val info by a.info.state.collectAsState()
+    // A wallpaper may be bright at the clock even when its overall colour is dark.
+    // Keep the contrast surface local to the text, including the optional event.
+    val plate = if (layout.wall == 4 && (layout.face != 3 || info.agenda != null)) {
+        Modifier.width(IntrinsicSize.Max)
+            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = Alpha.wallpaperPill),
+                MaterialTheme.shapes.large)
+            .padding(horizontal = Space.s, vertical = Space.xs)
+    } else Modifier.fillMaxWidth()
+    Column(Modifier.padding(horizontal = Space.m).then(plate)) {
+        if (layout.face != 3) {
+            ClockDisplay(ClockDisplayState(info.now.format(DateTimeFormatter.ofPattern("H:mm")),
+                if (layout.face == 1) ClockStyle.Bold else ClockStyle.Light, wide, true, true,
+                info.now.format(DateTimeFormatter.ofPattern("M月d日")),
+                info.now.format(DateTimeFormatter.ofPattern("EEEE", java.util.Locale.JAPAN))),
+                Modifier.gestures(a, true).semantics { onClick("時計を開く") { a.perform("clock"); true } })
+        }
+        info.agenda?.let { item ->
+            Row(Modifier.fillMaxWidth().heightIn(min = Size.touch).clickable { a.open(item) },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                Box(Modifier.width(Space.xxs).height(Size.iconSmall).background(MaterialTheme.colorScheme.tertiary))
+                Text(listOf(item.detail().orEmpty(), item.title()).filter { it.isNotBlank() }.joinToString("　"),
+                    style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptions,
+                       data: Catalog.Data?, transform: Modifier, version: Int, preview: Boolean = false) {
+    val notices by a.notices.state.collectAsState()
+    val info by a.info.state.collectAsState()
+    val p = a.prefs
+    val left = p.getBoolean("boardLeft", true)
+    val config = LocalConfiguration.current
+    val compact = config.screenHeightDp < Size.compactHeight.value
+    val wide = !compact && config.screenWidthDp >= Size.wide.value && p.getBoolean("pair", true)
+    val placement = remember(a.session, wide, config.screenWidthDp, config.screenHeightDp, a.widgets.generation) {
+        HomePlacement(externalOnly = !wide)
+    }
+    BackHandler(!preview && a.page == Page.Home && placement.selected >= 0) { placement.select(-1) }
+    LaunchedEffect(home.editing, a.page, a.overlay) { placement.select(-1) }
+    val insets = WindowInsets.safeDrawing
+    BoxWithConstraints(Modifier.fillMaxSize().pointerInput(placement) {
+        awaitEachGesture {
+            val down = awaitFirstDown(false, androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            if (placement.selected >= 0 && !placement.bounds.contains(down.position)) placement.select(-1)
+        }
+    }.windowInsetsPadding(insets.only(
+        WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+        val width = minOf(maxWidth / 2, maxWidth - Size.inputPaneMinimum)
+        val infoPane: @Composable () -> Unit = {
+            val paneScroll = rememberScrollState()
+            Column(Modifier.width(width).fillMaxHeight().semantics { isTraversalGroup = true }.gestures(a)
+                .verticalScroll(paneScroll, enabled = paneScroll.maxValue > 0).heightIn(min = maxHeight)
+                .padding(horizontal = Space.xs, vertical = Space.l).navigationBarsPadding(),
+                verticalArrangement = Arrangement.spacedBy(Space.l)) {
+                Box { if (!layout.low) ClockHeader(a, layout, true) }
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    HomeWidgets(placement, a.widgets, data?.event(), notices.items.size, a::perform)
+                    if (layout.low) ClockHeader(a, layout, true)
+                }
+            }
+        }
+        Row(Modifier.fillMaxSize()) {
+            if (wide && left) infoPane()
+            if (wide && left) VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Column(Modifier.weight(1f).fillMaxHeight().semantics { isTraversalGroup = true }) {
+                AnimatedContent(home.editing || compact, modifier = Modifier.weight(1f).fillMaxWidth(),
+                    transitionSpec = {
+                        (slideInVertically(motionTween(Duration.short3, Ease.emphasizedDecelerate)) { it / 24 } +
+                            fadeIn(motionTween(Duration.short3, Ease.standard))) togetherWith
+                            fadeOut(motionTween(Duration.short4, Ease.standard))
+                    }, label = "候補") { editing ->
+                    if (editing) Results(a, home, false)
+                    else BoxWithConstraints(Modifier.fillMaxSize().gestures(a)) {
+                        val columns = layout.columns.coerceIn(1, (maxWidth / Size.touch).toInt().coerceAtLeast(1))
+                        val items = data?.quick().orEmpty().take(layout.count.coerceIn(0, 100))
+                        // Large Fn labels grow the key rows. Leave room for two-line app names.
+                        val expandedFn = !wide && home.mode == AbcKeyboardMode.Fn && LocalDensity.current.fontScale > 1.3f
+                        // An empty scroll range must not intercept home swipes.
+                        val homeScroll = rememberScrollState()
+                        // Apply the minimum to the scroll content, keeping overflow reachable.
+                        Column(
+                            Modifier.fillMaxWidth().verticalScroll(homeScroll, enabled = homeScroll.maxValue > 0)
+                                .heightIn(min = maxHeight).padding(top = if (expandedFn) Space.xxs else Space.xl, bottom = Space.xs),
+                            verticalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(Modifier.fillMaxWidth()) {
+                                if (!wide && !layout.low) ClockHeader(a, layout, false)
+                                if (!wide && p.getBoolean("one.homeExternalWidgets", false))
+                                    HomeWidgets(placement, a.widgets, data?.event(), notices.items.size, a::perform)
+                                if (!wide && layout.low) { Spacer(Modifier.height(Space.xl)); ClockHeader(a, layout, false) }
+                            }
+                            Column(Modifier.fillMaxWidth()) {
+                                if (p.getBoolean("home.showScene", false)) SuggestionChip(onClick = { a.settings("scenes") },
+                                    colors = if (layout.wall == 4) SuggestionChipDefaults.suggestionChipColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = Alpha.wallpaperPill)
+                                    ) else SuggestionChipDefaults.suggestionChipColors(),
+                                    label = { Text(info.scene, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                                    modifier = Modifier.padding(horizontal = Space.m))
+                                if (items.isEmpty() && layout.count > 0) Text("おすすめはまだありません", Modifier.padding(Space.m))
+                                items.chunked(columns).forEach { row ->
+                                    Row(Modifier.fillMaxWidth().padding(horizontal = Space.xxs)) {
+                                        row.forEach { entry ->
+                                            val count = if (p.getBoolean("suggestionBadges", true))
+                                                notices.items.count { it.pkg() == entry.icon()?.packageName } else 0
+                                            AppTile(AppTileState(entry.title(), count), { a.open(entry) }, Modifier.weight(1f),
+                                                { a.options(entry) }, layout.wall == 4, p.getBoolean("suggestionNames", true)) {
+                                                EntryIcon(entry)
+                                            }
+                                        }
+                                        if (row.size < columns) Spacer(Modifier.weight((columns - row.size).toFloat()))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                val colors = MaterialTheme.colorScheme
+                Surface(color = colors.surfaceContainerLow) {
+                    Column(Modifier.windowInsetsPadding(insets.only(WindowInsetsSides.Bottom))) {
+                        Crossfade(home.editing, modifier = Modifier.fillMaxWidth().background(colors.surface)
+                            .drawWithContent {
+                                drawContent()
+                                val edge = Size.outline.toPx()
+                                drawRect(colors.outlineVariant, size = size.copy(height = edge))
+                                drawRect(colors.outlineVariant, androidx.compose.ui.geometry.Offset(0f, size.height - edge),
+                                    size.copy(height = edge))
+                                drawRect(colors.primary, size = size.copy(width = Space.xxs.toPx()))
+                            }.padding(start = Space.xxs),
+                            animationSpec = motionTween(Duration.short2, Ease.standard), label = "入力帯") {
+                            if (it) Field(a, home)
+                            else Row(verticalAlignment = Alignment.CenterVertically) {
+                                NoticeBand(a, { a.perform("notices") }, { a.go(Page.Detail) },
+                                    Modifier.weight(1f).then(transform), !preview && a.overlay == null)
+                                LibraryButton(a)
+                                MoreButton(a)
+                            }
+                        }
+                        Keys(a, home, data?.all().orEmpty(), version)
+                    }
+                }
+            }
+            if (wide && !left) {
+                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                infoPane()
+            }
+        }
+    }
+}

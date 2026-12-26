@@ -1,0 +1,19 @@
+<resources>
+    <string name="widget_search">Rinmado 検索</string>
+    <string name="widget_search_prompt">Rinmadoで検索</string>
+    <string name="widget_search_description">キーボードを開いて、端末内やWebを検索</string>
+    <string name="widget_recommended">Rinmado おすすめアプリ</string>
+    <string name="widget_recommended_description">場面や使い方に合わせて、よく開くアプリを並べます</string>
+    <string name="widget_recommended_loading">おすすめを準備中…</string>
+    <string name="widget_recommended_empty">候補がありません · おすすめを調整</string>
+    <string name="widget_app_unavailable">アプリを開けませんでした</string>
+    <!-- BrandLight – surfaceContainer, outlineVariant, onSurface, primary, primary 12% -->
+    <color name="widget_surface">#EDEDF4</color>
+    <color name="widget_stroke">#C4C6D0</color>
+    <color name="widget_text">#191C20</color>
+    <color name="widget_accent">#405F90</color>
+    <color name="widget_ripple">#1F405F90</color>
+    <!-- Transparent tile labels use the same dark scrim on any wallpaper. -->
+    <color name="widget_scrim">#B3000000</color>
+    <color name="widget_on_scrim">#FFFFFF</color>
+</resources>

@@ -1,0 +1,2 @@
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@layout/search_widget,@layout/recommended_widget,@layout/recommended_clear_widget,@layout/recommended_content,@layout/recommended_row,@layout/recommended_cell,@layout/recommended_preview" />

@@ -1,0 +1,162 @@
+package app.rinmado.palette
+
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.lifecycle.ViewModel
+import app.rinmado.palette.DeviceIndex.Entry
+import app.rinmado.palette.ui.components.AbcKeyboardMode
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.time.ZonedDateTime
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+
+internal data class HomeState(
+    val value: TextFieldValue = TextFieldValue(),
+    val hits: List<Entry> = emptyList(),
+    val selection: Int = 0,
+    val mode: AbcKeyboardMode = AbcKeyboardMode.Letters,
+    val shift: Boolean = false,
+    val ime: Boolean = false,
+    val manual: Boolean = false,
+    val busy: Boolean = false,
+    val failure: String? = null,
+) {
+    val editing get() = manual || ime || value.text.isNotEmpty()
+    val selected get() = hits.getOrNull(selection)
+}
+
+internal fun interface Finder { fun find(query: String): List<Entry> }
+
+// Publish on the UI thread only. A queued index refresh must finish before a new search.
+internal class HomeViewModel(private val injected: Finder? = null) : ViewModel() {
+    private val worker = Executors.newSingleThreadExecutor()
+    private val main by lazy { Handler(Looper.getMainLooper()) }
+    private var lookup: Future<*>? = null
+    private var generation = 0L
+    private var loadId = 0L
+    private val mutable = MutableStateFlow(HomeState())
+    val state = mutable.asStateFlow()
+    private var current: HomeState
+        get() = mutable.value
+        set(value) { mutable.value = value }
+    private val catalog = MutableStateFlow<Catalog.Data?>(null)
+    val apps = catalog.asStateFlow()
+    private var source: Catalog? = null
+    private var pending: Pair<Long, () -> Unit>? = null
+    fun bind(model: Catalog): Catalog = source ?: model.also { source = it }
+    fun reload() {
+        val model = source ?: return
+        val job = ++loadId
+        lookup?.cancel(true)
+        worker.execute {
+            try {
+                val data = model.load()
+                val packages = data.all().mapNotNull { it.icon()?.packageName }.toSet()
+                main.post {
+                    if (job == loadId) {
+                        if (NoticeListener.includeNew(model.prefs, packages)) NoticeListener.changed()
+                        catalog.value = data
+                    }
+                }
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            } catch (_: RuntimeException) {
+                main.post { if (job == loadId) current = current.copy(failure = "アプリ一覧を読み込めませんでした") }
+            }
+        }
+        change(current.value, true)
+    }
+    fun record(entry: Entry, query: String) {
+        val model = source ?: return
+        val scene = catalog.value?.scene() ?: "default"
+        val time = System.currentTimeMillis()
+        worker.execute {
+            if (model.prefs.getBoolean("rememberLaunches", true))
+                model.habits.record(entry.id(), entry.icon().packageName, time, scene, Habits.shortQuery(query))
+        }
+    }
+    fun reset(ime: Boolean = false) {
+        generation++
+        pending = null
+        lookup?.cancel(true)
+        current = HomeState(ime = ime)
+    }
+    fun keyboard(mode: AbcKeyboardMode, shift: Boolean = false) {
+        current = current.copy(mode = mode, shift = shift)
+    }
+    fun input(ime: Boolean, manual: Boolean = false) {
+        pending = null
+        current = current.copy(ime = ime, mode = AbcKeyboardMode.Letters, shift = false, manual = manual, value = current.value.copy(composition = null))
+    }
+    fun type(insert: String) {
+        val v = current.value
+        val change = KeyInput.change(v.text, v.selection.start, v.selection.end, insert) ?: return
+        change(TextFieldValue(v.text.replaceRange(change.start(), change.end(), insert),
+            TextRange(change.start() + insert.length)))
+        current = current.copy(shift = false)
+    }
+    fun change(v: TextFieldValue, force: Boolean = false) {
+        if (current.value.text == v.text && !force) {
+            current = current.copy(value = v)
+            return
+        }
+        lookup?.cancel(true)
+        val id = begin(v)
+        if (v.text.isBlank()) return
+        val finder = injected ?: source?.let { Finder(it::find) } ?: return
+        lookup = worker.submit {
+            try {
+                val found = finder.find(v.text)
+                main.post { publish(id, found) }
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            } catch (_: RuntimeException) {
+                main.post { if (generation == id) {
+                    pending = null
+                    current = current.copy(busy = false, failure = "検索できませんでした")
+                } }
+            }
+        }
+    }
+    fun begin(v: TextFieldValue): Long {
+        pending = null
+        current = current.copy(value = v, hits = emptyList(), selection = 0,
+            busy = v.text.isNotBlank(), failure = null)
+        return ++generation
+    }
+    fun publish(id: Long, results: List<Entry>) {
+        if (generation != id) return
+        current = current.copy(hits = results, busy = false)
+        val deferred = pending
+        pending = null
+        if (deferred != null && deferred.first >= System.nanoTime() && current.value.composition == null)
+            deferred.second()
+    }
+    fun select(delta: Int) {
+        pending = null
+        if (current.hits.isNotEmpty())
+            current = current.copy(selection = (current.selection + delta).coerceIn(current.hits.indices))
+    }
+    fun enter(action: (Entry?) -> Unit) {
+        if (current.value.composition != null || current.value.text.isBlank() || current.failure != null) return
+        if (!current.busy) action(current.selected)
+        else pending = (System.nanoTime() + SearchSession.ENTER_WINDOW_MS * 1_000_000L) to { action(current.selected) }
+    }
+    fun cancelEnter() { pending = null }
+    override fun onCleared() {
+        reset()
+        loadId++
+        worker.shutdownNow()
+    }
+}
+
+internal data class Info(val now: ZonedDateTime, val scene: String = "通常・よく開く順", val agenda: Entry? = null)
+internal class InfoViewModel : ViewModel() {
+    private val mutable = MutableStateFlow(Info(ZonedDateTime.now()))
+    val state = mutable.asStateFlow()
+    fun tick() { mutable.value = mutable.value.copy(now = ZonedDateTime.now()) }
+    fun update(scene: String, agenda: Entry?, now: ZonedDateTime = ZonedDateTime.now()) { mutable.value = Info(now, scene, agenda) }
+}

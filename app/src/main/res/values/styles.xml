@@ -1,0 +1,21 @@
+<resources>
+    <style name="RinmadoTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">#12161D</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:colorAccent">#759DDB</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#12161D</item>
+    </style>
+    <style name="RinmadoTheme.Home" parent="RinmadoTheme">
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowBackground">@null</item>
+    </style>
+    <style name="RinmadoTheme.Layer" parent="RinmadoTheme">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+</resources>

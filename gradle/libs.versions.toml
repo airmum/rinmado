@@ -1,0 +1,27 @@
+# バージョンは docs/versions.md の方針に従う。ここを変えたら docs/versions.md も更新する。
+[versions]
+agp = "8.13.0"
+kotlin = "2.2.21"
+composeBom = "2026.04.01"   # Compose 1.11。2026.08.00（1.12）は compileSdk 37 + AGP 9 が必須のため見送り
+activityCompose = "1.10.1"
+lifecycle = "2.9.0"
+junit = "4.13.2"
+robolectric = "4.15.1"
+
+roborazzi = "1.46.1"
+
+[libraries]
+roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = "roborazzi" }
+androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
+androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycle" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

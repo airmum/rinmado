@@ -1,0 +1,280 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+
+package app.rinmado.palette
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.*
+import app.rinmado.palette.DeviceIndex.Entry
+import app.rinmado.palette.ui.components.*
+import app.rinmado.palette.ui.theme.*
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import kotlin.math.abs
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import kotlinx.coroutines.launch
+import java.net.URI
+
+internal fun PaletteActivity.options(entry: Entry) {
+    selectedApp = entry
+    overlay = Overlay.Options
+}
+
+@Composable
+internal fun Library(a: PaletteActivity, apps: List<Entry>) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var filtering by rememberSaveable { mutableStateOf(false) }
+    var indexOpen by remember { mutableStateOf(false) }
+    val counts = remember(apps, a.revision) {
+        if (a.prefs.getBoolean("rememberLaunches", true))
+            apps.associate { it.id() to a.prefs.getInt("usage:" + it.id(), 0) }
+        else emptyMap()
+    }
+    val rows = remember(apps, query, counts) {
+        val key = Match.normalized(query)
+        if (key.isBlank()) return@remember apps
+        apps.filter { Match.normalized(it.title()).contains(key) ||
+            Match.normalized(it.alias()).contains(key) || AppCatalog.key(it).drop(1).contains(key, true) }
+            .sortedWith(compareBy<DeviceIndex.Entry> { Match.normalized(it.title()) != key }
+                .thenByDescending { counts[it.id()] ?: 0 })
+    }
+    fun choose(e: Entry) {
+        if (a.learning.isEmpty()) a.open(e)
+        else {
+            val alias = (e.alias().orEmpty().split(" ") + a.learning).filter { it.isNotBlank() }.distinct().joinToString(" ")
+            a.alias(e, alias)
+            a.learning = ""
+            a.go(Page.Home)
+            a.say("${e.title()} の読みを覚えました")
+        }
+    }
+    val config = LocalConfiguration.current
+    val prefix = if (config.screenWidthDp >= Size.wide.value) "inner" else "outer"
+    val mode = a.prefs.getInt(prefix + "Library", AppLayout.AUTO)
+    val count = a.prefs.getInt(prefix + "Columns", 0)
+    val columns = if (mode == AppLayout.LIST) 1 else if (count == 0)
+        AppLayout.libraryColumns(mode, a.prefs.getInt(prefix + "Density", 1), config.screenWidthDp - Size.touch.value.toInt(), config.fontScale)
+        else count.coerceIn(1, ((config.screenWidthDp - Size.touch.value) / Size.appIconLarge.value).toInt().coerceAtLeast(1))
+    // Keep a letter and its icons inside the same lazy item, including variable-height labels.
+    val initials = remember(rows, query) {
+        if (query.isNotBlank()) return@remember List(rows.size) { "" }
+        rows.map { AppReadings.section(AppCatalog.key(it)).uppercase().replace("その他", "#") }
+    }
+    val sections = remember(initials, columns) {
+        buildMap<String, Int> {
+            initials.forEachIndexed { i, letter -> if (letter !in this) put(letter, i / columns) }
+        }
+    }
+    val lines = remember(rows, columns, initials) {
+        rows.chunked(columns).mapIndexed { index, chunk ->
+            val start = index * columns
+            val first = initials[start]
+            val last = initials[start + chunk.lastIndex]
+            val label = when {
+                first != last -> "$first–$last"
+                start > 0 && initials[start - 1] == first -> ""
+                else -> first
+            }
+            label to chunk
+        }
+    }
+    val grid = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(query) { if (lines.isNotEmpty()) grid.scrollToItem(0) }
+    LaunchedEffect(filtering) { if (filtering) focus.requestFocus() }
+    BackHandler(enabled = filtering && a.overlay == null) { filtering = false; query = "" }
+    var offset by remember { mutableFloatStateOf(0f) }
+    val slide by animateFloatAsState(offset, if (offset > 0f) snap() else dragSpring(), label = "drawer pull")
+    val motion = rememberMotionScale()
+    Column(Modifier.fillMaxSize().safeDrawingPadding().graphicsLayer {
+        translationY = if (motion > 0f) slide else 0f
+    }) {
+        Column(Modifier.fillMaxWidth().pointerInput(a) {
+            detectVerticalDragGestures(
+                onDragCancel = { offset = 0f },
+                onDragEnd = { if (offset >= Size.touch.toPx()) a.back(); offset = 0f },
+            ) { change, delta -> change.consume(); offset = (offset + delta).coerceAtLeast(0f) }
+        }) {
+            Box(Modifier.align(Alignment.CenterHorizontally).padding(top = Space.xs)
+                .width(Size.cardIcon).height(Space.xxs).background(MaterialTheme.colorScheme.outlineVariant,
+                    MaterialTheme.shapes.extraSmall))
+            Row(Modifier.padding(Space.xs), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = a::back, modifier = Modifier.semantics { contentDescription = "戻る" }) {
+                    Text("←", style = MaterialTheme.typography.titleLarge)
+                }
+                if (filtering) {
+                    OutlinedTextField(query, { query = it }, Modifier.weight(1f).focusRequester(focus),
+                        singleLine = true, label = { Text("アプリを検索") })
+                    IconButton(onClick = { filtering = false; query = "" },
+                        modifier = Modifier.semantics { contentDescription = "検索を閉じる" }) { Text("×") }
+                } else {
+                    Text("アプリ一覧", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    TextButton(onClick = { filtering = true }) { Text("検索") }
+                }
+            }
+            HorizontalDivider()
+        }
+        if (a.learning.isNotBlank()) Text("「${a.learning}」で開くアプリを選択", Modifier.padding(Space.m))
+        if (rows.isEmpty()) Text("該当するアプリはありません", Modifier.padding(Space.m))
+        LazyColumn(Modifier.fillMaxSize().pointerInput(grid, filtering) {
+            // Decide at the start of the swipe. Returning to row zero never dismisses in mid-scroll.
+            awaitEachGesture {
+                val down = awaitFirstDown(false, PointerEventPass.Initial)
+                if (grid.canScrollBackward || grid.isScrollInProgress) return@awaitEachGesture
+                var pulling = false
+                try {
+                    while (true) {
+                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.singleOrNull() ?: break
+                        if (change.id != down.id || change.isConsumed) break
+                        if (!change.pressed) {
+                            if (pulling) {
+                                change.consume()
+                                if (offset >= Size.touch.toPx()) a.back()
+                            }
+                            break
+                        }
+                        val delta = change.position - down.position
+                        if (!pulling) {
+                            if (delta.getDistance() < viewConfiguration.touchSlop) continue
+                            if (delta.y <= abs(delta.x) || a.overlay != null) break
+                            pulling = true
+                        }
+                        change.consume()
+                        // Positions are relative to the translated list.
+                        offset = (offset + change.position.y - change.previousPosition.y).coerceAtLeast(0f)
+                    }
+                } finally { offset = 0f }
+            }
+        }, state = grid, contentPadding = PaddingValues(vertical = Space.xs)) {
+            items(lines, key = { it.second.first().id() }) { (letter, chunk) ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    chunk.forEach { e ->
+                        if (columns == 1) Row(
+                            Modifier.weight(1f).combinedClickable(onClick = { choose(e) }, onLongClick = { a.options(e) })
+                                .padding(horizontal = Space.m, vertical = Space.xs),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+                            Box(Modifier.size(Size.appIcon)) { EntryIcon(e) }
+                            Text(e.title())
+                        } else AppTile(AppTileState(e.title()), { choose(e) }, Modifier.weight(1f),
+                            onLongClick = { a.options(e) }) { EntryIcon(e) }
+                    }
+                    if (chunk.size < columns) Spacer(Modifier.weight((columns - chunk.size).toFloat()))
+                    if (letter.isEmpty()) Spacer(Modifier.width(Size.touch))
+                    else TextButton(onClick = { indexOpen = true }, modifier = Modifier.size(Size.touch)
+                        .semantics { contentDescription = "$letter、索引を開く" },
+                        contentPadding = PaddingValues(Size.zero)) {
+                        Text(letter, style = MaterialTheme.typography.labelMedium, maxLines = 2)
+                    }
+                }
+            }
+        }
+    }
+    if (indexOpen) AlertDialog(
+        onDismissRequest = { indexOpen = false }, properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+        title = { Text("頭文字へ移動") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                sections.entries.chunked(4).forEach { group ->
+                    Row { group.forEach { (letter, index) ->
+                        TextButton(onClick = {
+                            indexOpen = false
+                            scope.launch { grid.scrollToItem(index) }
+                        }, modifier = Modifier.size(Size.touch), contentPadding = PaddingValues(Size.zero)) { Text(letter) }
+                    } }
+                }
+            }
+        }, confirmButton = { TextButton({ indexOpen = false }) { Text("閉じる") } })
+
+}
+
+@Composable
+internal fun Options(a: PaletteActivity) {
+    val menu = a.overlay ?: return
+    val app = a.selectedApp
+    val dismiss = { a.overlay = null }
+    val query = a.home.state.value.value.text
+    val secure = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn)
+    if (menu == Overlay.Alias && app != null) {
+        var alias by remember(app) { mutableStateOf(app.alias().orEmpty()) }
+        AlertDialog(onDismissRequest = dismiss, properties = secure, title = { Text("検索用の別名") },
+            text = { OutlinedTextField(alias, { alias = it }, label = { Text(app.title()) }) },
+            confirmButton = { TextButton(onClick = { a.alias(app, alias); dismiss() }) { Text("保存") } },
+            dismissButton = { TextButton(onClick = dismiss) { Text("取消") } })
+        return
+    }
+    val choices = linkedMapOf<String, () -> Unit>()
+    val title = when (menu) {
+        Overlay.More -> {
+            choices["アプリ一覧"] = { a.go(Page.Apps) }
+            choices["端末キーボード"] = { a.home.input(true) }
+            choices["専用ABC"] = { a.home.input(false) }
+            if (!a.layer) {
+                choices["通知一覧"] = { a.perform("notices") }
+                choices["Android の通知パネル"] = { a.gesturePanel() }
+                choices["ホームを編集"] = { a.overlay = Overlay.Edit }
+                choices["ウィジェット"] = { a.go(Page.Board) }
+                choices["設定"] = { a.settings() }
+            }
+            "その他"
+        }
+        Overlay.Options -> {
+            if (app == null) return
+            choices["開く"] = { a.open(app) }
+            listOf("おすすめに固定", "おすすめから除外", "自動に戻す").forEachIndexed { index, title ->
+                choices[title] = {
+                    a.model.habits.rule(a.home.apps.value?.scene() ?: "default", app.id(), (index + 1) % 3)
+                    RecommendedWidget.refresh(a)
+                    a.changed()
+                }
+            }
+            choices["別名を編集"] = { a.overlay = Overlay.Alias }
+            choices["アプリ情報"] = { a.launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + app.icon().packageName))) }
+            app.title()
+        }
+        Overlay.Web -> {
+            Destinations.order(a.prefs).forEach { index ->
+                val site = Destinations.all[index]
+                choices[site.name()] = { a.web(URI.create(site.link(query))) }
+            }
+            WebRequest.directLink(query)?.let { link -> choices["リンクを開く"] = { a.web(link) } }
+            if (choices.isEmpty()) "検索先がありません" else "Web で検索"
+        }
+        else -> return
+    }
+    AlertDialog(onDismissRequest = dismiss, properties = secure, title = { Text(title) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                choices.forEach { (label, action) ->
+                    Box(Modifier.fillMaxWidth().heightIn(min = Size.touch).clickable { dismiss(); action() },
+                        contentAlignment = Alignment.CenterStart) { Text(label) }
+                }
+            }
+        }, confirmButton = { TextButton(onClick = dismiss) { Text("閉じる") } })
+}
+
+private fun PaletteActivity.gesturePanel() {
+    if (!SystemShade.open(this)) say("画面の左上端から下にスワイプしてください")
+}

@@ -1,0 +1,349 @@
+package app.rinmado.palette
+
+import android.appwidget.AppWidgetProviderInfo
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.drawable.Drawable
+import android.os.BatteryManager
+import android.os.Process
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import app.rinmado.palette.BoardGrid.Tile
+import app.rinmado.palette.ui.components.ClockDisplay
+import app.rinmado.palette.ui.components.ClockDisplayState
+import app.rinmado.palette.ui.components.ClockStyle
+import app.rinmado.palette.ui.components.InlineMessage
+import app.rinmado.palette.ui.components.RinmadoBottomSheet
+import app.rinmado.palette.ui.theme.Size
+import app.rinmado.palette.ui.theme.Space
+import java.text.Collator
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+internal val clockTypes = linkedMapOf("clock" to "デジタル", "bold" to "デジタル（太字）", "date" to "日付", "day" to "曜日と日")
+private val parts = linkedMapOf(
+    "clock" to "時計", "date" to "日付", "agenda" to "次の予定", "notices" to "通知",
+    "light" to "ライト", "sound" to "着信音", "camera" to "カメラ", "settings" to "設定",
+    "battery" to "電池", "volume" to "音量",
+)
+
+// The previous analogue key retains its original footprint, displayed as a digital clock.
+internal fun Tile.kind() = if (key() == "analog") "clock" else key()
+internal fun WidgetBoard.label(tile: Tile): String = when {
+    tile.key().startsWith("widget:") -> host.name(tile)
+    else -> parts[tile.kind()] ?: clockTypes[tile.kind()]
+        ?: a.home.apps.value?.all()?.find { it.id() == tile.key() }?.title() ?: "ウィジェット"
+}
+
+// BoardGrid permits sparse placements up to 10,000 rows. A fixed height modifier
+// would exceed Compose's packed Constraints range on a high density screen.
+@Composable
+internal fun BoardExtent(heightPx: Int) {
+    Layout(content = {}) { _, limits ->
+        layout(limits.minWidth, heightPx.coerceIn(limits.minHeight, limits.maxHeight)) {}
+    }
+}
+
+internal class HomePlacement(val externalOnly: Boolean) {
+    var selected by mutableIntStateOf(-1)
+    var preview by mutableStateOf<Tile?>(null)
+    var first = 0
+    var bounds = androidx.compose.ui.geometry.Rect.Zero
+
+    fun select(index: Int) {
+        selected = index
+        preview = null
+    }
+
+    fun problem(board: WidgetBoard, grid: BoardGrid, index: Int, next: Tile): String? {
+        val other = grid.items.getOrNull(grid.swapTarget(index, next))
+        if (next.y() < first || (externalOnly && other != null && !other.key().startsWith("widget:")))
+            return "別の部品が配置されています"
+        return board.problem(index, next)
+    }
+
+    fun commit(board: WidgetBoard, grid: BoardGrid, index: Int, next: Tile) {
+        preview = null
+        if (selected != index || board.a.page != Page.Home || board.host.waiting()) return
+        val problem = problem(board, grid, index, next)
+        if (problem != null) board.a.say(problem)
+        else board.model.placeOnHome(grid, index, next)?.let { board.host.finishEdit(it) }
+    }
+}
+
+@Composable
+internal fun HomeWidgets(
+    placement: HomePlacement,
+    board: WidgetBoard,
+    agenda: DeviceIndex.Entry? = null,
+    count: Int = 0,
+    onAction: (String) -> Unit,
+) {
+    val externalOnly = placement.externalOnly
+    val state by board.model.state.collectAsState()
+    val generation = board.generation
+    LaunchedEffect(board, generation) {
+        if (!board.editing && board.model.state.value.message == null) board.model.reload()
+    }
+    if (state.editing) return
+    if (state.message != null) InlineMessage(state.message, board.model::clear)
+    val grid = state.grid ?: return
+    // The initial clock occupies the same slot as the home clock. As in the old
+    // projection, only suppress that exact default. Moving or resizing it opts in.
+    val skip = if (grid.items.firstOrNull() == Tile("clock", 0, 0, grid.columns, 2)) 2 else 0
+    val tiles = grid.items.withIndex().filter { (_, tile) ->
+        tile.y() >= skip && (!externalOnly || tile.key().startsWith("widget:"))
+    }
+    if (tiles.isEmpty()) return
+    val first = if (externalOnly) remember(grid, skip) { grid.coverStart(skip) } else skip
+    val last = tiles.maxOf { it.value.y() + it.value.h() }
+    val info by board.a.info.state.collectAsState()
+    val now = info.now
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val density = LocalDensity.current
+        val cell = (constraints.maxWidth / grid.columns).coerceAtLeast(1)
+        val row = with(density) { grid.heightDp.dp.roundToPx() }
+        val gap = with(density) { Space.xs.roundToPx() }
+        SideEffect {
+            placement.first = first
+            if (!board.editing && board.a.page == Page.Home) board.cell = cell
+        }
+        val homeState = state.copy(selected = placement.selected, preview = placement.preview)
+        BoardExtent((last - first) * row)
+        tiles.forEach { (index, t) ->
+            val kind = t.kind()
+            val selected = placement.selected == index
+            // A reload replaces the grid even if every tile compares equal.
+            // Reset captured drag callbacks together with the observed snapshot.
+            key(grid, index, t, cell, row, generation) {
+                val tap: () -> Unit = {
+                    if (selected) placement.select(-1)
+                    else if (!kind.startsWith("widget:")) {
+                        val action = when (kind) {
+                            "date", "day" -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)
+                            "battery" -> Intent(Intent.ACTION_POWER_USAGE_SUMMARY)
+                            else -> null
+                        }
+                        when {
+                            kind == "clock" || kind == "bold" -> board.a.perform("clock")
+                            kind == "agenda" && agenda == null -> board.warn("次の予定はありません")
+                            kind == "agenda" && agenda?.id() != board.a.info.state.value.agenda?.id() -> board.warn("予定が変わりました")
+                            action == null -> onAction(kind)
+                            else -> board.a.launch(action)
+                        }
+                    }
+                }
+                EditorTile(board, grid, homeState, index, t, cell, row, gap, null, 0, {},
+                    home = placement, tap = tap) {
+                    if (kind.startsWith("widget:")) {
+                        val w = (t.w() * cell - gap).coerceAtLeast(1)
+                        val h = t.h() * row - gap
+                        // Detach the live child on hold. Only the persisted size reaches the provider.
+                        if (selected) WidgetPreview(board, t, w, h, board.label(t))
+                        else {
+                            val view = remember { board.host.view(t, w, h, false) }
+                            if (view != null) AndroidView(factory = { view },
+                                modifier = Modifier.fillMaxSize().clip(MaterialTheme.shapes.medium))
+                            else Text("提供元とサイズを確認", style = MaterialTheme.typography.labelMedium,
+                                textAlign = TextAlign.Center)
+                        }
+                    } else {
+                        val caption = when (kind) {
+                            "clock", "bold" -> now.format(DateTimeFormatter.ofPattern("HH:mm"))
+                            "date" -> now.format(DateTimeFormatter.ofPattern("M月d日", Locale.JAPAN))
+                            "day" -> now.format(DateTimeFormatter.ofPattern("d日 E", Locale.JAPAN))
+                            "agenda" -> agenda?.title() ?: "次の予定はありません"
+                            "notices" -> "通知"
+                            "battery" -> {
+                                val percent = board.a.getSystemService(BatteryManager::class.java)
+                                    ?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                                if (percent != null && percent in 0..100) "電池 $percent%" else "電池"
+                            }
+                            else -> board.label(t)
+                        }
+                        BoardPart(kind, caption, agenda?.detail(), count)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun BoardPart(kind: String, caption: String, detail: String?, count: Int) {
+    Column(Modifier.padding(Space.xxs), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center) {
+        if (kind == "clock" || kind == "bold") {
+            ClockDisplay(ClockDisplayState(caption,
+                if (kind == "bold") ClockStyle.Bold else ClockStyle.Light, informationPane = true), tile = true)
+            return@Column
+        }
+        when (kind) {
+            "agenda" -> if (!detail.isNullOrBlank()) Text(detail, maxLines = 1,
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary,
+                overflow = TextOverflow.Ellipsis)
+            "notices" -> Badge(Modifier.clearAndSetSemantics { contentDescription = "${count}件" }) {
+                Text(count.toString())
+            }
+            "date", "day" -> Unit
+            else -> ActionIcon(kind, Modifier.size(Size.icon))
+        }
+        Text(caption, maxLines = if (kind == "agenda") 2 else 1, textAlign = TextAlign.Center,
+            overflow = TextOverflow.Ellipsis, style = if (kind == "day" || kind == "date")
+                MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelMedium)
+    }
+}
+
+/** A draft must never launch a RemoteViews action or publish a temporary size. */
+@Composable
+internal fun WidgetPreview(board: WidgetBoard, tile: Tile, width: Int, height: Int, fallback: String) {
+    val generation = board.generation
+    key(generation, tile.key(), width, height) {
+        val view = remember { board.host.view(tile, width, height, true) }
+        if (view == null) {
+            Text(fallback, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+        } else {
+            AndroidView(
+                factory = { context ->
+                    object : FrameLayout(context) {
+                        override fun dispatchTouchEvent(event: MotionEvent) = false
+                    }.apply {
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                        descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                        addView(view, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                    }
+                },
+                modifier = Modifier.fillMaxSize().clip(MaterialTheme.shapes.medium),
+            )
+        }
+    }
+}
+
+private data class Provider(val info: AppWidgetProviderInfo, val title: String, val app: String)
+
+@Composable
+private fun ProviderPicker(board: WidgetBoard, onSelect: (AppWidgetProviderInfo) -> Unit) {
+    val pm = board.a.packageManager
+    var error by remember { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val density = LocalDensity.current.density
+    val providers by produceState<List<Provider>?>(null, board) {
+        value = try {
+            withContext(Dispatchers.IO) {
+                board.host.manager.getInstalledProvidersForProfile(Process.myUserHandle())
+                    .filter { it.widgetCategory and AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN != 0 }
+                    .mapNotNull { info ->
+                        try {
+                            val pkg = info.provider.packageName
+                            val app = try {
+                                pm.getApplicationInfo(pkg, PackageManager.ApplicationInfoFlags.of(0)).loadLabel(pm).toString()
+                            } catch (_: PackageManager.NameNotFoundException) { pkg }
+                            Provider(info, info.loadLabel(pm) ?: pkg, app)
+                        } catch (_: RuntimeException) { null }
+                    }.sortedWith(compareBy(Collator.getInstance()) { provider: Provider -> provider.app + provider.title })
+            }
+        } catch (_: RuntimeException) { error = true; emptyList() }
+    }
+    when {
+        error -> Text("提供元を取得できませんでした", Modifier.padding(Space.m))
+        providers == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+        providers.isNullOrEmpty() -> Text("利用できるウィジェットがありません", Modifier.padding(Space.m))
+        else -> Column {
+            OutlinedTextField(
+                value = query, onValueChange = { query = it }, label = { Text("名前で検索") },
+                singleLine = true, modifier = Modifier.fillMaxWidth().padding(Space.xs),
+            )
+            val filtered = providers.orEmpty().filter {
+                it.app.contains(query.trim(), true) || it.title.contains(query.trim(), true)
+            }
+            if (filtered.isEmpty()) Text("一致するウィジェットがありません", Modifier.padding(Space.m))
+            LazyColumn {
+                items(filtered, key = { it.info.provider.flattenToString() }) { item ->
+                    val dpi = board.a.resources.displayMetrics.densityDpi
+                    val image by produceState<Drawable?>(null, item.info, dpi) {
+                        value = withContext(Dispatchers.IO) {
+                            try { item.info.loadPreviewImage(board.a, dpi) ?: item.info.loadIcon(board.a, dpi) }
+                            catch (_: RuntimeException) { null }
+                        }
+                    }
+                    ListItem(
+                        headlineContent = { Text(item.title) },
+                        supportingContent = {
+                            val size = with(item.info) {
+                                if (targetCellWidth > 0 && targetCellHeight > 0) "$targetCellWidth × $targetCellHeight"
+                                else "${(minWidth / density).roundToInt()} × ${(minHeight / density).roundToInt()}dp"
+                            }
+                            val mode = if (item.info.resizeMode == AppWidgetProviderInfo.RESIZE_NONE) "固定" else "伸縮可"
+                            Text("${item.app} · $size · $mode")
+                        },
+                        leadingContent = {
+                            AndroidView(
+                                factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER } },
+                                update = { it.setImageDrawable(image) },
+                                modifier = Modifier.size(Size.settingRow),
+                            )
+                        },
+                        modifier = Modifier.clickable(role = Role.Button) { onSelect(item.info) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AddWidgetSheet(board: WidgetBoard, split: Boolean, dismiss: () -> Unit) {
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    RinmadoBottomSheet(
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        onDismissRequest = dismiss, isTwoPane = split, boardLeft = board.prefs.getBoolean("boardLeft", true),
+    ) {
+        Text("ウィジェットを追加", Modifier.padding(horizontal = Space.m), style = MaterialTheme.typography.titleLarge)
+        PrimaryTabRow(selectedTabIndex = tab) {
+            listOf("Rinmado", "他社製").forEachIndexed { index, title ->
+                Tab(tab == index, onClick = { tab = index }, text = { Text(title) })
+            }
+        }
+        if (tab == 0) {
+            LazyColumn {
+                items(parts.keys.toList()) { key ->
+                    ListItem(
+                        headlineContent = { Text(parts.getValue(key)) },
+                        modifier = Modifier.clickable(role = Role.Button) {
+                            dismiss()
+                            if (!board.add(key, if (key == "clock" || key == "agenda") 2 else 1, 1))
+                                board.warn("配置できる空きがありません")
+                        },
+                    )
+                }
+            }
+        } else ProviderPicker(board) { dismiss(); board.host.begin(it) }
+    }
+}

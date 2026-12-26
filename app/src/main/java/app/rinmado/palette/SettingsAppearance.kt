@@ -1,0 +1,146 @@
+package app.rinmado.palette
+
+import android.app.WallpaperManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextOverflow
+import app.rinmado.palette.ui.components.*
+import app.rinmado.palette.ui.theme.*
+
+@Composable
+internal fun SettingsState.AppearanceSettings() {
+    Preview(setOf("theme", "palette"), "明暗 配色 画面全体の明るさ キーやボタンの色", {
+        RinmadoTheme(Appearance.from(int("theme", 1)), Palette.from(int("palette", 2))) {
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
+                .padding(Space.s), horizontalAlignment = Alignment.CenterHorizontally) {
+                Surface(shape = MaterialTheme.shapes.medium) {
+                    Text("7:42", Modifier.padding(Space.xs), style = MaterialTheme.typography.headlineMedium)
+                }
+                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium) {
+                    Text("アプリを検索", Modifier.fillMaxWidth().padding(Space.s))
+                }
+                Row { "ABC".forEach { AbcKey(AbcKeyState(it.toString()), {}, Modifier.weight(1f)) } }
+            }
+        }
+    }) {
+        Choice("theme", "明暗", "画面全体の明るさを選びます", 1, listOf("端末に合わせる", "ライト", "ダーク"))
+        Choice("palette", "配色", "キーやボタンの色を選びます", 2, listOf("端末の色", "Rinmado ブルー", "生成り・墨黒"))
+    }
+    Preview(setOf("wall"), "壁紙 ホームの背景", {
+        val wallpaper = int("wall", 3) == 4
+        val color = remember(wallpaper) {
+            if (wallpaper) runCatching {
+                WallpaperManager.getInstance(a).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
+                    ?.primaryColor?.toArgb()?.let { Color(it) }
+            }.getOrNull() else null
+        }
+        Column(Modifier.fillMaxWidth().padding(Space.xs), horizontalAlignment = Alignment.CenterHorizontally) {
+            // The system exposes representative colors without giving the launcher access to private photos.
+            Text(when {
+                !wallpaper -> "単色"
+                color == null -> "壁紙の色を取得できません"
+                else -> "端末の壁紙の代表色"
+            }, style = MaterialTheme.typography.labelMedium)
+            Column(Modifier.layout { measurable, constraints ->
+                val child = measurable.measure(constraints.copy(minWidth = 0))
+                layout(child.width / 3, child.height / 3) {
+                    child.placeWithLayer(0, 0) {
+                        scaleX = 1f / 3
+                        scaleY = 1f / 3
+                        transformOrigin = TransformOrigin(0f, 0f)
+                    }
+                }
+            }.fillMaxWidth().background(color ?: MaterialTheme.colorScheme.surface)
+                .clearAndSetSemantics { contentDescription = "ホームの縮小見本" },
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(Modifier.height(Space.l))
+                if (int("face", 0) != 3) Surface(shape = MaterialTheme.shapes.medium) {
+                    ClockDisplay(ClockDisplayState(style = if (int("face", 0) == 1) ClockStyle.Bold else ClockStyle.Light))
+                }
+                Spacer(Modifier.height(Size.clockDial))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    repeat(int("suggestionCount", 4).coerceIn(0, 4)) {
+                        Surface(Modifier.size(Size.appIcon), shape = MaterialTheme.shapes.large,
+                            color = MaterialTheme.colorScheme.primaryContainer) {}
+                    }
+                }
+                Spacer(Modifier.height(Space.l))
+                Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
+                    Text("アプリを検索", Modifier.fillMaxWidth().padding(Space.m))
+                }
+                AbcKeyboard(AbcKeyboardState(enabled = false, roomy = int("home.abcSize.v2", 48) == 56),
+                    {}, {}, {}, {}, {}, {}, {}, {}, assignmentIcon = {})
+            }
+        }
+    }) {
+        Choice("wall", "壁紙", "ホームの背景を選びます", 3, listOf("端末の壁紙", "単色"), listOf(4, 3))
+    }
+
+    Preview(setOf("face", "one.clockLow"), "時計の書体 時計を下に置く 位置", {
+        Box(Modifier.fillMaxWidth().heightIn(min = Size.clockDial).padding(Space.s),
+            contentAlignment = if (flag("one.clockLow", false)) Alignment.BottomCenter else Alignment.TopCenter) {
+            val face = int("face", 0)
+            if (face == 3) Text("時計は非表示です")
+            else ClockDisplay(ClockDisplayState(style = if (face == 1) ClockStyle.Bold else ClockStyle.Light))
+        }
+    }) {
+        Choice("face", "時計の書体", "時刻の太さと表示を選びます", 0, listOf("細字", "太字", "非表示"), listOf(0, 1, 3))
+        Toggle("one.clockLow", "時計を下に置く", "時計の位置が入力帯に近づきます", false)
+    }
+
+    var pickClock by remember { mutableStateOf(false) }
+    val clock = saved["clockApp"]
+    Action("clockApp", "時計の起動先", "時計を押すと選んだアプリを開きます",
+        apps.find { it.id() == clock }?.title() ?: "未設定") { pickClock = true }
+    if (pickClock) SettingsAppPicker(apps, { pickClock = false }) { update { putString("clockApp", it) } }
+    Action("home", "ホームアプリ", "Androidの既定のホームを選びます") {
+        a.launch(android.content.Intent(android.provider.Settings.ACTION_HOME_SETTINGS))
+    }
+    Toggle("statusBarVisible", "ステータスバーを表示", "画面上端に電池残量などが出ます", true)
+    Toggle("pair", "内画面を左右に分ける", "時計や予定と入力欄を並べます", true)
+    Toggle("boardLeft", "情報を左に置く", "時計やウィジェットが左側に移ります", true)
+    listOf("outer" to "外画面", "inner" to "内画面").forEach { (k, name) ->
+        Choice(k + "Library", name + "のアプリ一覧", "一覧の表示方法を選びます", 0, listOf("自動", "グリッド", "リスト"))
+        Choice(k + "Columns", name + "の列数", "幅に応じて列数を調整します", 0,
+            listOf("自動") + (2..10).map { "$it 列" }, listOf(0) + (2..10))
+        Choice(k + "Density", name + "の密度", "一覧に並ぶアプリの間隔を変えます", 1,
+            listOf("ゆったり", "標準", "詰める"))
+    }
+}
+
+@Composable
+internal fun SettingsState.TilePreview() {
+    val count = int("suggestionCount", 4).coerceIn(0, 24)
+    val columns = int("suggestionColumns", 4).coerceIn(3, 6)
+    val labels = listOf("時計", "写真", "天気", "電卓", "メモ", "地図")
+    Column {
+        if (count == 0) Text("おすすめは非表示です", Modifier.padding(Space.m))
+        (0 until count).chunked(columns).forEach { chunk ->
+            Row {
+                chunk.forEach { i ->
+                    val name = labels[i % labels.size]
+                    val badge = if (i == 0 && flag("suggestionBadges", true)) 3 else 0
+                    AppTile(AppTileState(name, badge), {}, Modifier.weight(1f),
+                        showName = flag("suggestionNames", true)) {
+                        Surface(Modifier.size(Size.appIcon), shape = MaterialTheme.shapes.large,
+                            color = MaterialTheme.colorScheme.secondaryContainer) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(name.take(1), maxLines = 1, overflow = TextOverflow.Clip)
+                            }
+                        }
+                    }
+                }
+                if (chunk.size < columns) Spacer(Modifier.weight((columns - chunk.size).toFloat()))
+            }
+        }
+    }
+}

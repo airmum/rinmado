@@ -1,0 +1,64 @@
+/**
+ * 時刻は呼び出し元から渡す（この部品自身は時計やタイマーを持たない）。
+ * 判断: デジタルのみ描く。時計の更新に装飾アニメーションは加えない（§3-4）。
+ * 判断: 日付と曜日は独立した表示状態とし、ローカライズ済み文字列を受け取る。
+ * 判断: デジタルは安定版 TextAutoSize で headlineLarge まで縮小し、極端に狭い幅では省略する。
+ */
+package app.rinmado.palette.ui.components
+
+import android.content.res.Configuration
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import app.rinmado.palette.ui.theme.TypeMetric
+
+@Composable
+fun ClockDisplay(state: ClockDisplayState, modifier: Modifier = Modifier, tile: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    Column(modifier) {
+        val typography = MaterialTheme.typography
+        val style = (if (state.informationPane) typography.displayMedium else typography.displayLarge).copy(
+            fontSize = if (tile) typography.displayMedium.fontSize else TypeMetric.clock,
+            lineHeight = if (tile) typography.displayMedium.lineHeight else TypeMetric.clockLine,
+            color = colors.onSurface,
+            fontWeight = if (state.style == ClockStyle.Bold) FontWeight.Bold else FontWeight.Light,
+            letterSpacing = TypeMetric.clockLetterSpacing,
+            textAlign = if (tile) androidx.compose.ui.text.style.TextAlign.Center else typography.displayLarge.textAlign,
+        )
+        BasicText(
+            text = state.timeText,
+            modifier = Modifier.fillMaxWidth(),
+            style = style,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = if (tile) typography.labelSmall.fontSize else typography.headlineLarge.fontSize,
+                maxFontSize = style.fontSize,
+            ),
+        )
+        if (state.showDate || state.showWeekday) {
+            Text(listOfNotNull(state.dateText.takeIf { state.showDate }, state.weekdayText.takeIf { state.showWeekday })
+                .joinToString("　"), style = typography.titleMedium.copy(fontSize = TypeMetric.date), color = colors.onSurface)
+        }
+    }
+}
+
+@Preview(name = "Clock Light 1", widthDp = 412, fontScale = 1f, uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Preview(name = "Clock Dark 1", widthDp = 412, fontScale = 1f, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Clock Light 2", widthDp = 412, fontScale = 2f, uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Preview(name = "Clock Dark 2", widthDp = 412, fontScale = 2f, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+internal fun ClockDisplayPreview() = CatalogPreview {
+    ClockDisplay(ClockDisplayState())
+    ClockDisplay(ClockDisplayState(style = ClockStyle.Bold, informationPane = true))
+    ClockDisplay(ClockDisplayState(showDate = true))
+    ClockDisplay(ClockDisplayState(showWeekday = true))
+}

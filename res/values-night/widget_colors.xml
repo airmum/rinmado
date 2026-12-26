@@ -1,7 +1,0 @@
-<resources>
-    <color name="widget_surface">#1A1E26</color>
-    <color name="widget_stroke">#353F50</color>
-    <color name="widget_text">#EFF1F6</color>
-    <color name="widget_accent">#B3CDF8</color>
-    <color name="widget_ripple">#30B3CDF8</color>
-</resources>

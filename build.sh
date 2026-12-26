@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
+# 旧 build.sh 互換のラッパー。Gradle で未署名 release APK を作り、--sign 時は apksigner で署名する。
+#   bash build.sh
+#   bash build.sh --sign /path/to/private-signing-directory   (key.p12 と password を含む外部ディレクトリ)
 set -euo pipefail
 cd -- "$(dirname -- "$0")"
-export LC_ALL=C TZ=UTC
-: "${JAVA_HOME:?Set JAVA_HOME to JDK 17 or newer}"
 : "${ANDROID_HOME:?Set ANDROID_HOME to the Android SDK directory}"
-export PATH="$JAVA_HOME/bin:$PATH"
-platform="$ANDROID_HOME/platforms/${ANDROID_PLATFORM:-android-37.0}/android.jar"
-tools="$ANDROID_HOME/build-tools/${ANDROID_BUILD_TOOLS:-36.0.0}"
+tools="$ANDROID_HOME/build-tools/${ANDROID_BUILD_TOOLS:-$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)}"
+name="Rinmado"
 
 if [[ ${1:-} == --sign && $# == 2 ]]; then
     signing=$(cd -- "$2" && pwd -P)
@@ -21,27 +21,16 @@ elif [[ $# != 0 ]]; then
     exit 2
 fi
 
-test -r "$platform"
+./gradlew --quiet :app:assembleStandardRelease
+unsigned=app/build/outputs/apk/standard/release/app-standard-release-unsigned.apk
+test -f "$unsigned"
 mkdir -p build
-stage=$(mktemp -d "$PWD/build/.compile.XXXXXXXX")
-trap 'rm -rf -- "$stage"' EXIT
-mkdir "$stage/classes" "$stage/dex" "$stage/generated"
-"$tools/aapt2" compile --dir res -o "$stage/resources.zip"
-"$tools/aapt2" link -A assets -0 rmd -I "$platform" --manifest AndroidManifest.xml --java "$stage/generated" -o "$stage/base.apk" "$stage/resources.zip"
-find src -type f -name '*.java' | sort > "$stage/sources"
-find "$stage/generated" -type f -name '*.java' | sort | sed 's/.*/"&"/' >> "$stage/sources"
-javac --release 17 -encoding UTF-8 -cp "$platform" -d "$stage/classes" "@$stage/sources"
-jar --create --no-manifest --date=2000-01-01T00:00:00Z --file "$stage/classes.jar" -C "$stage/classes" .
-"$tools/d8" --release --min-api 33 --lib "$platform" --output "$stage/dex" "$stage/classes.jar"
-touch -t 200001010000 "$stage/dex"/classes*.dex
-zip -qXj "$stage/base.apk" "$stage/dex"/classes*.dex
-"$tools/zipalign" -f -P 16 4 "$stage/base.apk" "$stage/rinmado-unsigned.apk"
-"$tools/zipalign" -c -P 16 4 "$stage/rinmado-unsigned.apk"
+cp "$unsigned" "build/$name-unsigned.apk"
 if [[ -n ${signing:-} ]]; then
     "$tools/apksigner" sign --ks "$signing/key.p12" --ks-key-alias rinmado \
         --ks-pass "file:$signing/password" --v4-signing-enabled false \
-        --out "$stage/rinmado.apk" "$stage/rinmado-unsigned.apk"
-    "$tools/apksigner" verify --verbose "$stage/rinmado.apk"
-    mv "$stage/rinmado.apk" build/
+        --out "build/$name.apk" "build/$name-unsigned.apk"
+    "$tools/apksigner" verify --verbose "build/$name.apk"
+    printf 'SHA-256 (docs/releases.md に記録する): '
+    shasum -a 256 "build/$name.apk" | cut -d' ' -f1
 fi
-mv "$stage/rinmado-unsigned.apk" build/
