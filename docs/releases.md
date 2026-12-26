@@ -1,22 +1,25 @@
 # リリース記録
 
-再現ビルドの代わりに、配布した署名済み APK の SHA-256 を記録する（指示書 §13-4）。`bash build.sh --sign ...` が末尾に出力する値を貼る。
+公開した試用版の記録。標準版は所有者が署名し、検収後に別途記録する。
 
 | versionName | versionCode | 日付 | SHA-256 | 備考 |
 |--|--|--|--|--|
-| 1.0.2 | 80 | 2026-12-22 | 89f067cbcf4f8dcbf3c33f82b246b8b8ac4114ab784ba53039f996b774441dbd | 比較用の署名済み検収候補 |
-| 2.0.0 | 81 | 未配布 | 署名後に記入 | キーボードホーム。復旧用 81 と同じ番号のため公開前に再確認 |
-| 2.0.1 | 82 | 試用のみ | 同梱の SHA256SUMS.txt 参照 | 余白と一線、配置編集、本文の全体設定、一覧の一体スクロール。trial debug。 |
-| 2.0.2 | 83 | プレリリース | GitHub Releases の SHA256SUMS.txt | ホーム上の直接操作、テーマ、一覧、頻度順の改善。trial release（開発用署名）。 |
+| 0.1.0 | 84 | 2026-12-26 | 0387683e9c2e66b40a9ea14a1d76571f62395d6c035c75e8bd51b89d3d4d32a3 | [試用版](https://github.com/airmum/rinmado/releases/tag/v0.1.0)（開発用署名） |
+
+## 試用版の更新
+
+- 試用版の ID は `app.rinmado.palette.trial`。表示バージョンを 0.1.0 から始め、既存のインストールを更新できるように内部の versionCode は 83 の次の 84 とした。以降も公開のたびに増やす。
+- 同じ署名証明書を使用する。GitHub のプレリリースに `Rinmado-<versionName>-trial.apk` と `SHA256SUMS.txt` を添付する。タグは `v<versionName>`。Obtainium の登録リンクはリリース日順で、ファイル名の末尾が `-trial.apk` のものを選ぶ。
+- 公開後に APK のハッシュと署名、Obtainium での検出と上書き更新を確認する。試用版の署名証明書の SHA-256 は `7e38c5cfd260ccf8db714f6c709d3503ddb12259c9c2957e2984fd212c48f036`。
 
 試用版のビルドは `./gradlew -PsignTrialForTesting=true :app:assembleTrialRelease`。R8 とリソース縮小を有効にし、trial だけをローカルの開発用証明書で署名する。別環境で作った APK は署名が異なるため、そのまま上書きできない。
 
-## 2.0.2（83）の標準版の署名と受入
+## 標準版の署名と受入
 
-配布用の署名は鍵の所有者がローカルで行う。GitHub Actions では未署名の標準版とデバッグ用の検証版を扱う。
+配布用の署名は鍵の所有者がローカルで行う。ローカルの検証スクリプトでは未署名の標準版とデバッグ用の検証版を扱う。
 
 1. リポジトリのルートで `git status --short` と `git rev-parse HEAD` を確認し、対象コミットを記録する。JDK 17、Android SDK Platform 36 と Build Tools 35.0.0、36.0.0 を用意して `JAVA_HOME` と `ANDROID_HOME` を設定する。
-2. `bash tools/ci.sh` を実行する。出力された未署名 APK の ID は `app.rinmado.palette`、versionName は `2.0.2`、versionCode は `83`。既に導入した端末のコードを確認する。既存ビルドとの衝突があれば公開前に番号を見直す。
+2. `bash tools/ci.sh` を実行する。出力された未署名 APK の ID は `app.rinmado.palette`、versionName は `0.1.0`、versionCode は `84`。既に導入した端末のコードを確認する。既存ビルドとの衝突があれば公開前に番号を見直す。
 3. 旧標準版と同じ署名用ディレクトリを使う。リポジトリ外に置いた通常ファイル `key.p12`（エイリアス `rinmado`）と `password` が必要。鍵とパスワードは共有せず、パスワードの値はコマンドに書かない。次のパスだけを置き換える。
 
 ```sh

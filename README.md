@@ -1,79 +1,111 @@
 # Rinmado — キーボードホーム
 
-**Keyboard Home** · Android 13 以降
+**ホームで `ka` と打つと、カレンダーやカメラがキーボードのすぐ上に並びます。**
 
-ホームに並ぶ ABC キーで「でんわ」を `denwa` と打つと、読みが一致するアプリを探せます。端末を開くと、時計や予定を片側に残したまま、もう片側で検索できます。
+Rinmado は、日本語のアプリ名をローマ字で探せる Android ランチャーです。ホームには専用の ABC キーボードが常にあり、入力していないときは検索欄で通知を確認できます。折りたたみ端末の内画面では、時計や予定と検索欄を左右に並べられます。
 
-## 最初に
+**Android 13 以降 · 日本語 UI · 0.1.0 試用版**　[English quick start](#english-quick-start)
 
-2.0 では、ホーム、検索、通知、設定、ウィジェットの配置を Jetpack Compose と Material 3 で全面刷新しました。2.0.2（83）はレビュー用の試用版です。[Releases](https://github.com/airmum/rinmado/releases) で trial APK と SHA-256 を確認してください。開発用の署名を使っています。
+[Obtainium に追加](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.rinmado.palette.trial%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fairmum%2Frinmado%22%2C%22author%22%3A%22airmum%22%2C%22name%22%3A%22Rinmado%20%E6%A4%9C%E8%A8%BC%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Atrue%2C%5C%22sortMethodChoice%5C%22%3A%5C%22date%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22-trial%5B.%5Dapk%24%5C%22%7D%22%7D) · [試用 APK（8.01 MB）](https://github.com/airmum/rinmado/releases/download/v0.1.0/Rinmado-0.1.0-trial.apk) · [リリース情報](https://github.com/airmum/rinmado/releases/tag/v0.1.0) · [配布版のソース](https://github.com/airmum/rinmado/tree/v0.1.0) · [SHA-256](https://github.com/airmum/rinmado/releases/download/v0.1.0/SHA256SUMS.txt)
 
-1. 既定のホームを変える前に、アプリ一覧から Rinmado を開いて試してください。`trial` 版は別 ID で、標準版と並べて使えます。
-2. 既定にする場合は Android の「設定」から「標準アプリ」→「ホームアプリ」を開き、Rinmado を選びます。元のホームにもここから戻せます。
-3. 通知を使う前に「設定」→「通知」→「アプリ別の通知表示」で、認証コードなどが届くアプリの表示範囲を確認してください。
+> **通知へのアクセスは任意です。** 許可すると、初期設定では通知本文がホームに表示されます。認証コードや金額を自動で伏せる機能はありません。[本文を隠す方法](#通知の表示範囲)
 
-## ホームからできること
+<p align="center">
+  <img src="app/src/test/screenshots/screens/360-notnight-1.0/Results.png" width="25%" alt="外画面で ka を入力し、キーボードの上にカレンダーとカメラが並んだ画面">
+  <img src="app/src/test/screenshots/screens/820-night-1.0/Home.png" width="60%" alt="内画面のダークモード。左に時計と予定、右におすすめ、通知とキーボード">
+</p>
 
-| やりたいこと | 操作 |
+*外画面での検索と内画面のホーム。画像のアプリ、予定、通知はテスト用です。*
+
+## まず試す
+
+1. 試用 APK をインストールし、アプリ一覧から **Rinmado 検証** を開きます。開発用の証明書で署名した試用版で、標準版と併用できます。既定のホームはそのままで試せます。
+2. ABC でアプリ名の読みを入力し、候補をタップします。「電話」なら `denwa` で探せます。日本語で入力するときは「あ」を押して端末のキーボードを開きます。
+3. 常用する場合は Android の「設定」→「標準アプリ」→「ホームアプリ」で選びます。One UI Home など元のホームにも同じ場所から戻せます。
+
+### Obtainium で更新する
+
+Android でこのページ上部の「Obtainium に追加」を開き、内容を確認して登録します。アプリ一覧を下に引いて更新を確認してください。
+
+手動で登録する場合は、[Obtainium](https://obtainium.imranr.dev/) に `https://github.com/airmum/rinmado` を追加し、**プレリリースを含める** をオン、並び順を **リリース日** にします。APK のフィルターは `-trial[.]apk$` です。
+
+GitHub で配布した旧試用版からは、画面のバージョン番号が小さくなっても上書き更新できます。更新候補が出ないときは、上の試用 APK を直接開いてください。設定を残すため、先にアンインストールしないでください。
+
+## よく使う操作
+
+| 操作 | 使い方 |
 |---|---|
-| アプリを開く | ABC で入力します。先頭候補は入力帯のすぐ上です。検索では名前と別名の完全一致を優先し、次によく開くアプリを並べます。履歴の記録をオフにすると過去の履歴も順位に使いません。一致しなければ一覧からアプリを選んで読みを登録できます。 |
-| 日本語を入力する | 「あ」で端末のキーボードを開きます。検索ショートカットと検索ウィジェットは、初期状態で端末のキーボードを使います。 |
-| ライトを点ける | Fn をオンにし、アイコンと名前が出た「ライト」を押します。Fn 中の文字キー長押しで割り当てを変更できます。 |
-| おすすめを変える | 「設定」→「おすすめと学習」で場面と条件を選びます。「ホームに場面と並び順を表示」は初期状態でオフです。 |
-| 時計や壁紙を変える | 空いた場所の長押し、または「⋮」からホームを編集します。「見た目」から配色と明暗を変更できます。 |
-| キーの感触を変える | 「設定」→「入力と検索」→「キーの押し心地」で軽快・標準・やわらかを選びます。振動も切り替えられます。 |
-| アプリ一覧を開く | 入力帯の9点をタップ。一覧の先頭でアイコンや余白を下にスワイプするとホームに戻ります。右の頭文字はアイコンと一緒にスクロールします。同じ行に複数の頭文字があるときは範囲を表示し、タップすると別の頭文字へ移動できます。 |
-| ウィジェットを配置する | ホーム上で長押しし、指を離さず移動。選択枠の丸をドラッグするとサイズが変わります。指を離すと保存し、余白のタップで枠を閉じます。同じ大きさの部品は交換できます。追加・削除は「⋮」→「ウィジェット」、列数と行高は「その他」にあります。外画面には「外画面のウィジェット」をオンにすると他社製の部品を表示できます。提供元によって背景やサイズの制限があります。 |
-| 別のホームから使う | 検索とおすすめのウィジェットを追加できます。透過する検索カードには通知を表示しません。 |
+| 検索結果から開く | 入力欄のすぐ上が先頭候補です。名前や別名の完全一致を優先し、次に Rinmado からよく開くアプリを並べます。 |
+| アプリ一覧を開く | 検索欄の右の9点ボタンをタップ。キーボードが隠れ、右端の頭文字をタップして移動できます。一覧の先頭で下にスワイプするとホームに戻ります。 |
+| ショートカットを使う | Fn を押すとキーに操作名とアイコンが現れます。Fn が有効な間に文字キーを長押しすると、割り当てを変更できます。 |
+| ウィジェットを動かす | ホーム上で長押ししたまま移動します。枠の丸をドラッグするとサイズが変わり、指を離すと保存されます。余白をタップすると枠が消えます。 |
+| ウィジェットを追加する | 「⋮」→「ウィジェット」→「追加」から選び、「完了」で保存します。外画面でも他社製のものを使うには「設定」→「おすすめと学習」→「外画面のウィジェット」をオンにします。 |
+| 配色やキーを変える | 「⋮」→「設定」を開きます。明暗と配色は「見た目」、キーの押し心地や振動は「入力と検索」で変更できます。 |
 
 ## 通知の表示範囲
 
-Android の「通知へのアクセス」を許可すると、入力していないときに通知を確認できます。アプリごとに **出さない / 名前だけ / 本文も** を選び、一覧全体にも一括指定できます。
+「⋮」→「設定」→「通知」で変更できます。
 
-「設定」→「通知」→「通知の本文を表示」をオフにすると、アプリ別の選択を維持したまま全体で本文を隠せます。「出さない」にしたアプリは表示されません。
+- **すべての本文を隠す**　「通知の本文を表示」をオフにします。アプリごとの設定は残ります。
+- **アプリごとに選ぶ**　「アプリ別の通知表示」で「出さない」「名前だけ」「本文も」を選びます。一括変更もできます。
+- **新しく追加したアプリの通知を出さない**　「新しいアプリの本文も表示」をオフにします。
 
-**本文を自動で伏せる機能はありません。** 「本文も」では、Android が渡した認証コードや金額も解錠中に表示されます。相手の名前や内容を周囲に見せたくないアプリには「名前だけ」か「出さない」を選んでください。
+以前の試用版から更新すると、「名前だけ」が「本文も」に変わる場合があります。更新後はアプリ別の設定を確認してください。
 
-- 新しいアプリは初期状態で「本文も」です。「新しいアプリの本文も表示」をオフにすると、以後追加したアプリは「出さない」になります。
-- 旧版で対象だったアプリは「本文も」、本文非表示にした対象は「名前だけ」、対象外は「出さない」に移行します。Step 2 検証版からは、旧本文非表示リストに残ったアプリを除き「名前だけ」を一度だけ「本文も」に変更します。**旧リストがない場合はすべての「名前だけ」が対象です。更新後に一覧を確認してください。**
-- 帯と折りたたんだカードは本文を120文字まで表示します。返信は通知元のアプリに渡します。通知本文や返信文を履歴やログには保存しません。
-- 通知アクセス許可中はホームの画面キャプチャを制限します。ロック中は通知を取得しません。ユーザー補助サービスには画面上の文字が読み取れるため、信頼できるサービスだけを有効にしてください。
+## データと権限
 
-## 権限と端末内のデータ
+端末内の検索に入力しただけで、検索語が外部に送られることはありません。**Web 検索を選んだときや、端末内の候補がない状態で Enter を押したとき**は、検索語を含む URL をブラウザーに渡します。端末内だけで使うには「設定」→「入力と検索」→「Web検索先」で選択をすべて外してください。
 
-| Android の権限・許可 | 使い道 |
+「設定」→「おすすめと学習」で「起動履歴を記録」をオフにすると、過去の履歴も順位に使わなくなります。保存済みの起動履歴と短い検索語は「履歴の消去」で削除できます。通知本文や返信文は履歴に保存しません。
+
+<details>
+<summary>機能ごとの権限と設定の書き出し</summary>
+
+| 権限・許可 | 使い道 |
 |---|---|
-| 通知へのアクセス | 通知一覧、詳細、返信、スヌーズ。Android の専用画面で許可します。 |
-| `READ_CONTACTS` / `READ_CALENDAR` | 連絡先の検索、予定の検索と次の予定の表示 |
-| `CAMERA` | 背面ライトの点灯と消灯のみ。撮影しません。 |
-| `MODIFY_AUDIO_SETTINGS` / `EXPAND_STATUS_BAR` | 音量や着信音の操作、標準通知パネルの表示 |
-| `BLUETOOTH_CONNECT` | 場面条件に登録する付近のデバイスと接続状態の照合 |
-| `ACCESS_WIFI_STATE` / `ACCESS_COARSE_LOCATION` / `ACCESS_FINE_LOCATION` | Wi-Fi 条件でネットワーク名（SSID）を確認します。位置の履歴は保存しません。 |
-| フォルダの選択 / ウィジェットの追加 | Android の確認画面で選んだフォルダとウィジェットを利用します。 |
+| 通知へのアクセス | 通知の表示、返信、スヌーズ |
+| `READ_CONTACTS` / `READ_CALENDAR` | 連絡先や予定の検索、次の予定の表示 |
+| `CAMERA` | 背面ライトの操作。撮影はしません。 |
+| `MODIFY_AUDIO_SETTINGS` / `EXPAND_STATUS_BAR` | 音量・着信音の操作、標準通知パネルの表示 |
+| `BLUETOOTH_CONNECT` | 場面の切り替えに使う機器の接続確認 |
+| `ACCESS_WIFI_STATE` / `ACCESS_COARSE_LOCATION` / `ACCESS_FINE_LOCATION` | 場面の切り替えに使う Wi-Fi 名（SSID）の確認。位置の履歴は保存しません。 |
+| フォルダの選択・ウィジェットの追加 | Android の確認画面で選んだ対象の利用 |
 
-Rinmado 自身はインターネット通信を行いません。Web 検索を選んだときや、端末内の候補がない状態で Enter を押すと、検索語を含む URL を外部ブラウザーへ渡します。Web 検索先をすべて外すと Web の候補は出ません。
+試用版は `INTERNET` 権限を要求しません。Android のクラウドバックアップと端末間移行からアプリのデータを除外しています。「ヘルプと復旧」で書き出す設定ファイルには別名、機器名、Wi-Fi 名などが平文で含まれます。公開せず、信頼できるファイルだけを読み込んでください。起動履歴、フォルダのアクセス許可、ウィジェット配置は書き出し対象外です。
 
-Android のクラウドバックアップと端末間移行からはアプリのデータを除外しています。起動履歴には入力した短い検索語が含まれます。設定から履歴を消去できます。「ヘルプと復旧」で書き出す JSON にはアプリ別の設定、別名、機器名や Wi-Fi 名が平文で含まれます。安全な場所に保存し、信頼できるファイルだけを読み込んでください。読み込みは含まれる項目を上書きします。履歴、フォルダのアクセス許可、ウィジェット配置は書き出し対象外です。
+</details>
 
-## ビルドと検証
+## レビューと不具合報告
 
-JDK 17 と Android SDK（Platform 36、Build Tools 35.0.0 と 36.0.0）を用意し、`JAVA_HOME` と `ANDROID_HOME` を設定します。
+Android 15 の仮想端末で動作確認しています。Galaxy Z Fold8 実機での継続利用や TalkBack の読み上げは未検証です。
 
-- `bash tools/ci.sh` で UI 規約、Android Lint の Security、単体・画像テスト、APK のビルドを確認できます。[画像テストの手順](docs/preview-checks.md)も参照してください。
-- `./gradlew :app:assembleTrialDebug` で検証用の `app/build/outputs/apk/trial/debug/app-trial-debug.apk` ができます。
-- `bash build.sh` で標準版の `build/Rinmado-unsigned.apk` ができます。[署名と引き継ぎ](docs/releases.md)と[測定記録](docs/baseline.md)を確認してから配布してください。
+操作感の感想や改善案は [Issues](https://github.com/airmum/rinmado/issues) へ、コードへのご意見は [PR #1](https://github.com/airmum/rinmado/pull/1) のコメントへお願いします。不具合の報告には、機種、Android のバージョン、操作手順、期待した結果と実際の結果を添えてください。折りたたみ端末では、内画面と外画面のどちらで起きたかもお知らせください。
 
-端末によっては通知パネルを開く操作が使えません。その場合は画面上端を下にスワイプしてください。Fold8 での引き継ぎと継続利用の検収は残っています。
+通知本文、個人情報、ログ、設定ファイルを投稿しないでください。脆弱性については[非公開での連絡手順](SECURITY.md)をご覧ください。
 
-## 着想と使用素材
+## English quick start
 
-[Key Launcher](https://www.keylauncher.app/) の常時表示キーボードと Fold 向けの情報配置、Keyvy Launcher のホームから直接入力する考え方を参考にしました。
+Rinmado is an Android launcher with a built-in keyboard. Type `ka` to find Japanese app names such as カメラ (Camera) and カレンダー (Calendar). On a foldable, you can search alongside your widgets. **The interface is in Japanese.**
 
-- [Quick Search](https://github.com/teja2495/quick-search) と [Kvaesitso](https://github.com/MM2-0/Kvaesitso) は、検索からアプリを開くまでの操作を設計する際に参考にしました。標準通知パネルを開く方式はKvaesitsoと [Lawnchair](https://github.com/LawnchairLauncher/lawnchair) の実装を参照しています。
-- アプリのローマ字検索には、Mozcのオープンソース辞書を加工したデータを同梱しています。出典とライセンスは [NOTICE](NOTICE) と、[Mozcのライセンス](app/src/main/assets/MOZC-LICENSE.txt)・[辞書の利用条件](app/src/main/assets/MOZC-DICTIONARY.txt) に記載しています。
+1. On Android 13 or later, [download the trial APK](https://github.com/airmum/rinmado/releases/tag/v0.1.0) and open **Rinmado 検証**. You can keep your current default launcher. The APK is signed with a development certificate. For updates, use [Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.rinmado.palette.trial%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fairmum%2Frinmado%22%2C%22author%22%3A%22airmum%22%2C%22name%22%3A%22Rinmado%20%E6%A4%9C%E8%A8%BC%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Atrue%2C%5C%22sortMethodChoice%5C%22%3A%5C%22date%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22-trial%5B.%5Dapk%24%5C%22%7D%22%7D) and pull down to refresh the app list.
+2. Tap the nine-dot icon to browse apps. Swipe down from the top of the list to return home. Touch and hold a widget to move it, then drag a handle to resize it.
+3. Notification access is optional. If granted, message text appears by default, including verification codes. To hide it, turn off **⋮ → 設定 → 通知 → 通知の本文を表示**.
+4. Pressing Enter with no local match can send the query to your browser. For local search only, deselect all providers under **⋮ → 設定 → 入力と検索 → Web検索先**.
 
-本体のライセンスは [Apache License 2.0](LICENSE) です。
+[Feedback in English is welcome](https://github.com/airmum/rinmado/issues). Please keep personal data and notification content out of public comments.
 
-## フィードバック
+## ソースとライセンス
 
-通常の不具合は [Issues](https://github.com/airmum/rinmado/issues) へ、端末名、Android の版、ビルド番号、再現手順をお知らせください。通知の本文や個人情報は貼らないでください。脆弱性の連絡は [SECURITY.md](SECURITY.md) を参照してください。[公開PR](https://github.com/airmum/rinmado/pulls) でコードレビューと操作感のフィードバックを歓迎します。
+<details>
+<summary>試用版を自分でビルドする</summary>
+
+この案内はタグ [`v0.1.0`](https://github.com/airmum/rinmado/tree/v0.1.0) の内容に対応しています。タグのソースを取得し、JDK 17、Android SDK Platform 36、Build Tools 35.0.0 と 36.0.0 を用意し、`JAVA_HOME` と `ANDROID_HOME` を設定します。
+
+- 試用版のビルド　`./gradlew -PsignTrialForTesting=true :app:assembleTrialRelease`。署名が異なると配布 APK に上書きできません。
+- テストとビルド　`bash tools/ci.sh`。詳細は[ビルドと署名の手順](docs/releases.md)を参照してください。
+
+</details>
+
+本体は [Apache License 2.0](LICENSE) です。日本語の読みには Mozc の辞書を加工して使用しています。[NOTICE](NOTICE) · [Mozc のライセンス](app/src/main/assets/MOZC-LICENSE.txt) · [辞書の利用条件](app/src/main/assets/MOZC-DICTIONARY.txt)
+
+ホームと検索の設計にあたり、Key Launcher、Keyvy Launcher、[Quick Search](https://github.com/teja2495/quick-search)、[Kvaesitso](https://github.com/MM2-0/Kvaesitso) を参考にしました。標準通知パネルの開き方は Kvaesitso と [Lawnchair](https://github.com/LawnchairLauncher/lawnchair) の実装を参照しています。
