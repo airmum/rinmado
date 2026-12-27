@@ -148,6 +148,7 @@ fun AbcKey(
     val assignment = state.assignmentLabel.takeIf { state.fnVisible }
     val celadon = LocalHomeStyle.current.keys == KeyStyle.Window
     val signal = LocalHomeStyle.current.keys == KeyStyle.Round
+    val print = LocalHomeStyle.current.keys == KeyStyle.Print
     val darkSignal = signal && colors.surface.luminance() < 0.5f
     val signalLetter = signal && !state.functionKey && !state.fnVisible
     val round = signalLetter && LocalDensity.current.fontScale <= 1.3f
@@ -159,8 +160,10 @@ fun AbcKey(
         state.fnVisible -> MaterialTheme.shapes.small
         else -> WindowKey
     }
-    val accent = down || state.toggled || state.enterKey
+    val printing = print && state.enterKey && state.enterAction != EnterAction.Idle
+    val accent = down || state.toggled || (state.enterKey && (!print || printing))
     val background = when {
+        print && state.enterKey && !accent -> colors.surfaceContainerHighest
         signal && state.enterKey && !down -> SignalRed
         signal && down -> colors.onSurface
         celadon && state.enterKey && !down -> if (colors.surface.luminance() < 0.5f) colors.tertiary else colors.tertiaryContainer
@@ -226,6 +229,22 @@ fun AbcKey(
                     else Modifier.clip(keyShape).background(background)),
             contentAlignment = Alignment.Center,
         ) {
+            if (print && (state.label == "空白" || printing)) {
+                Box(Modifier.matchParentSize().drawBehind {
+                    val stroke = Size.keyInset.toPx()
+                    if (printing) {
+                        drawLine(colors.tertiaryContainer, androidx.compose.ui.geometry.Offset(0f, size.height),
+                            androidx.compose.ui.geometry.Offset(size.width, size.height), stroke * 3)
+                        drawLine(colors.tertiaryContainer, androidx.compose.ui.geometry.Offset(size.width, 0f),
+                            androidx.compose.ui.geometry.Offset(size.width, size.height), stroke * 3)
+                    } else if (!down) {
+                        val bar = androidx.compose.ui.geometry.Size(size.width * .22f, stroke)
+                        val at = androidx.compose.ui.geometry.Offset(center.x - bar.width / 2, size.height - stroke * 2)
+                        drawRect(colors.tertiaryContainer, at + androidx.compose.ui.geometry.Offset(stroke * 2, stroke), bar)
+                        drawRect(colors.primary, at, bar)
+                    }
+                })
+            }
             if (ripple) {
                 // Echo the lake on the clock. The middle of the key stays clear for the label.
                 Box(Modifier.matchParentSize().drawBehind {
@@ -265,7 +284,7 @@ fun AbcKey(
                         maxLines = if (large) 3 else 1, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
                 } else {
                     val symbol = when (state.label) {
-                        "↵" -> R.drawable.key_enter
+                        "↵" -> if (state.enterAction == EnterAction.ChooseWeb) R.drawable.search_external else R.drawable.key_enter
                         "⇧" -> R.drawable.key_shift
                         "⌫" -> R.drawable.key_delete
                         else -> null
@@ -278,6 +297,8 @@ fun AbcKey(
                             autoSize = TextAutoSize.StepBased(minFontSize = TypeMetric.keyHint, maxFontSize = style.fontSize))
                     } else Text(state.label, style = when {
                         state.fnVisible -> MaterialTheme.typography.labelSmall
+                        print && !state.functionKey -> MaterialTheme.typography.titleLarge.copy(
+                            fontSize = TypeMetric.key, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                         signal && state.functionKey -> MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace)
                         signal -> MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace, fontSize = TypeMetric.key)
                         state.functionKey -> MaterialTheme.typography.titleMedium

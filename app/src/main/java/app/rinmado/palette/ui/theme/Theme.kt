@@ -29,7 +29,7 @@ enum class Appearance(val pref: Int) {
 /** 保存済みの「配色」は表示順と独立した pref で識別する。 */
 enum class Palette(val pref: Int, val label: String) {
     Dynamic(0, "端末の色"), Brand(1, "Rinmado ブルー"), Paper(2, "生成り・墨黒"),
-    Celadon(3, "青磁と杏"), Signal(4, "点と線");
+    Celadon(3, "青磁と杏"), Signal(4, "点と線"), Riso(5, "二色刷り");
 
     companion object {
         fun from(pref: Int): Palette = entries.firstOrNull { it.pref == pref } ?: Dynamic
@@ -38,11 +38,11 @@ enum class Palette(val pref: Int, val label: String) {
 
 // Palette IDs belong to saved settings. Components depend only on the appearance
 // of their own part. Input, hit testing and search behaviour remain theme independent.
-internal enum class KeyStyle { Ruled, Window, Round }
-internal enum class ClockFace { Type, Lake, Dots }
+internal enum class KeyStyle { Ruled, Window, Round, Print }
+internal enum class ClockFace { Type, Lake, Dots, Print }
 internal enum class BandStyle { Flat, Inset, Pill }
 internal enum class SelectionStyle { Edge, Rounded, Pill }
-internal enum class Marker { Bar, Dot, RedDot }
+internal enum class Marker { Bar, Dot, RedDot, Register }
 
 internal data class HomeStyle(
     val keys: KeyStyle = KeyStyle.Ruled,
@@ -54,6 +54,7 @@ internal data class HomeStyle(
 )
 
 private val plain = HomeStyle()
+private val printStyle = HomeStyle(keys = KeyStyle.Print, clock = ClockFace.Print, marker = Marker.Register)
 private val landscape = HomeStyle(KeyStyle.Window, ClockFace.Lake, BandStyle.Inset, SelectionStyle.Rounded, Marker.Dot)
 private val dots = HomeStyle(KeyStyle.Round, ClockFace.Dots, BandStyle.Pill, SelectionStyle.Pill, Marker.RedDot, noticeBadge = true)
 
@@ -61,6 +62,7 @@ internal val Palette.homeStyle: HomeStyle get() = when (this) {
     Palette.Dynamic, Palette.Paper, Palette.Brand -> plain
     Palette.Celadon -> landscape
     Palette.Signal -> dots
+    Palette.Riso -> printStyle
 }
 
 internal val LocalHomeStyle = staticCompositionLocalOf { plain }
@@ -70,6 +72,7 @@ internal fun ColorScheme.swatch(style: HomeStyle): List<Color> {
         Marker.RedDot -> SignalRed
         Marker.Dot -> if (surface == CeladonLight.surface) tertiaryContainer else tertiary
         Marker.Bar -> tertiary
+        Marker.Register -> tertiaryContainer
     }
     return listOf(surfaceContainerLow, if (style.keys == KeyStyle.Round) onSurface else primary, accent)
 }
@@ -94,6 +97,7 @@ fun RinmadoTheme(
         Palette.Signal -> if (dark) SignalDark else SignalLight
         Palette.Celadon -> if (dark) CeladonDark else CeladonLight
         Palette.Paper -> if (dark) Ink else Paper
+        Palette.Riso -> if (dark) RisoDark else RisoLight
         Palette.Dynamic -> dynamicScheme(context, dark)
         Palette.Brand -> if (dark) BrandDark else BrandLight
     }
@@ -120,7 +124,7 @@ val RinmadoShapes: Shapes = Shapes()
 // 2026-12-23 Source color → #174F95 → Apply。Color match はオフ、Standard Contrast。
 // Export theme → Jetpack Compose (Theme.kt)。material-theme.zip の ui/theme/Theme.kt の
 // lightScheme と darkScheme に同梱の Color.kt の値を展開。未指定の surfaceTint は M3 の既定に従う。
-private val BrandLight: ColorScheme = lightColorScheme(
+internal val BrandLight: ColorScheme = lightColorScheme(
     primary = Color(0xFF405F90),
     onPrimary = Color(0xFFFFFFFF),
     primaryContainer = Color(0xFFD6E3FF),
@@ -158,7 +162,7 @@ private val BrandLight: ColorScheme = lightColorScheme(
     surfaceContainerHighest = Color(0xFFE2E2E9),
 )
 
-private val BrandDark: ColorScheme = darkColorScheme(
+internal val BrandDark: ColorScheme = darkColorScheme(
     primary = Color(0xFFAAC7FF),
     onPrimary = Color(0xFF09305F),
     primaryContainer = Color(0xFF274777),
@@ -197,7 +201,7 @@ private val BrandDark: ColorScheme = darkColorScheme(
 )
 
 // The accepted Fold mock uses cobalt for actions, vermilion for the agenda only.
-private val Paper = BrandLight.copy(
+internal val Paper = BrandLight.copy(
     primary = Color(0xFF1947E5), onPrimary = Color(0xFFFFFFFF), surfaceTint = Color(0xFF1947E5),
     primaryContainer = Color(0xFFE3EAFF), onPrimaryContainer = Color(0xFF12338F),
     secondaryContainer = Color(0xFFE3EAFF), onSecondaryContainer = Color(0xFF102350),
@@ -208,7 +212,7 @@ private val Paper = BrandLight.copy(
     surfaceContainerHighest = Color(0xFFE5E1D8), onSurfaceVariant = Color(0xFF635F59),
     outlineVariant = Color(0xFFD6D1C7), outline = Color(0xFF78746D),
 )
-private val Ink = BrandDark.copy(
+internal val Ink = BrandDark.copy(
     primary = Color(0xFFAFC5FF), onPrimary = Color(0xFF0A255D), surfaceTint = Color(0xFFAFC5FF),
     primaryContainer = Color(0xFF263761), onPrimaryContainer = Color(0xFFE3EAFF),
     secondaryContainer = Color(0xFF263761), onSecondaryContainer = Color(0xFFF4F6FF),
@@ -301,4 +305,42 @@ internal val SignalDark = darkColorScheme(
     outline = Color(0xFF949598), outlineVariant = Color(0xFF404144),
     inverseSurface = Color(0xFFF6F6F3), inverseOnSurface = Color(0xFF17181A),
     inversePrimary = Color(0xFFAC1B13),
+)
+
+// 二色刷り。朱の版は装飾と面に限定し、文字・意味のある境界には墨または青を使う。
+internal val RisoLight = lightColorScheme(
+    primary = Color(0xFF0061D5), onPrimary = Color(0xFFFFFDF5), surfaceTint = Color(0xFF0061D5),
+    primaryContainer = Color(0xFFD7E6FF), onPrimaryContainer = Color(0xFF102E59),
+    secondary = Color(0xFF593780), onSecondary = Color(0xFFFFFDF5),
+    secondaryContainer = Color(0xFFD7E6FF), onSecondaryContainer = Color(0xFF17212A),
+    tertiary = Color(0xFFA21F40), onTertiary = Color(0xFFFFFDF5),
+    tertiaryContainer = Color(0xFFFF4D6D), onTertiaryContainer = Color(0xFF17212A),
+    background = Color(0xFFF6EED8), onBackground = Color(0xFF17212A),
+    surface = Color(0xFFF6EED8), onSurface = Color(0xFF17212A),
+    surfaceVariant = Color(0xFFECE3CC), onSurfaceVariant = Color(0xFF4D4A44),
+    surfaceBright = Color(0xFFFFFBF0), surfaceDim = Color(0xFFE1D7BC),
+    surfaceContainerLowest = Color(0xFFFFFDF5), surfaceContainerLow = Color(0xFFF6EED8),
+    surfaceContainer = Color(0xFFF5EDD7), surfaceContainerHigh = Color(0xFFF3EBD5),
+    surfaceContainerHighest = Color(0xFFF1E9D3),
+    outline = Color(0xFF656257), outlineVariant = Color(0xFFB5AD97),
+    inverseSurface = Color(0xFF17212A), inverseOnSurface = Color(0xFFF6EED8),
+    inversePrimary = Color(0xFFA9C9FF),
+)
+internal val RisoDark = darkColorScheme(
+    primary = Color(0xFFA9C9FF), onPrimary = Color(0xFF17212A), surfaceTint = Color(0xFFA9C9FF),
+    primaryContainer = Color(0xFF263D5C), onPrimaryContainer = Color(0xFFD7E6FF),
+    secondary = Color(0xFFD5B4FF), onSecondary = Color(0xFF2B163B),
+    secondaryContainer = Color(0xFF263D5C), onSecondaryContainer = Color(0xFFF6EED8),
+    tertiary = Color(0xFFFFA1AB), onTertiary = Color(0xFF491921),
+    tertiaryContainer = Color(0xFFFF7B8F), onTertiaryContainer = Color(0xFF17212A),
+    background = Color(0xFF17212A), onBackground = Color(0xFFF6EED8),
+    surface = Color(0xFF17212A), onSurface = Color(0xFFF6EED8),
+    surfaceVariant = Color(0xFF30404F), onSurfaceVariant = Color(0xFFCFD8DE),
+    surfaceBright = Color(0xFF344653), surfaceDim = Color(0xFF101920),
+    surfaceContainerLowest = Color(0xFF11191F), surfaceContainerLow = Color(0xFF17212A),
+    surfaceContainer = Color(0xFF1D2A35), surfaceContainerHigh = Color(0xFF23303D),
+    surfaceContainerHighest = Color(0xFF303F4D),
+    outline = Color(0xFF9EADB8), outlineVariant = Color(0xFF566271),
+    inverseSurface = Color(0xFFF6EED8), inverseOnSurface = Color(0xFF17212A),
+    inversePrimary = Color(0xFF0061D5),
 )

@@ -187,7 +187,13 @@ private fun ClockHeader(a: PaletteActivity, layout: LayoutOptions, wide: Boolean
                 when (LocalHomeStyle.current.marker) {
                     Marker.RedDot -> Box(Modifier.size(Space.s).background(SignalRed, androidx.compose.foundation.shape.CircleShape))
                     Marker.Dot -> Box(Modifier.size(Space.s).background(colors.tertiary, androidx.compose.foundation.shape.CircleShape))
-                    else -> Box(Modifier.width(Space.xxs).height(Size.iconSmall).background(colors.tertiary))
+                    Marker.Register -> Canvas(Modifier.size(Space.s)) {
+                        val side = size.width * .75f
+                        val mark = androidx.compose.ui.geometry.Size(side, side)
+                        drawRect(colors.tertiaryContainer, androidx.compose.ui.geometry.Offset(side / 3, side / 3), mark)
+                        drawRect(colors.primary, size = mark)
+                    }
+                    Marker.Bar -> Box(Modifier.width(Space.xxs).height(Size.iconSmall).background(colors.tertiary))
                 }
                 Text(listOf(item.detail().orEmpty(), item.title()).filter { it.isNotBlank() }.joinToString("　"),
                     style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)

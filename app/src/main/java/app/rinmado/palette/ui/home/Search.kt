@@ -93,7 +93,13 @@ internal fun Keys(a: PaletteActivity, home: HomeState, apps: List<Entry>, versio
     AnimatedVisibility(!home.ime, enter = expandVertically(motionTween(Duration.medium2, Ease.emphasizedDecelerate)),
         exit = shrinkVertically(motionTween(Duration.short4, Ease.emphasizedAccelerate))) {
         AbcKeyboard(AbcKeyboardState(home.mode, home.shift, p.getInt("home.abcSize.v2", 48) == 56,
-            p.getBoolean("keyHaptics", true), !home.ime, if (home.mode == AbcKeyboardMode.Fn) assignments else emptyList(), p.getInt("keyFeel", 1)),
+            p.getBoolean("keyHaptics", true), !home.ime, if (home.mode == AbcKeyboardMode.Fn) assignments else emptyList(), p.getInt("keyFeel", 1),
+            enterAction = when {
+                home.ready && home.selected != null -> EnterAction.Open
+                home.completeMiss && (Destinations.order(p).isNotEmpty() || WebRequest.directLink(home.value.text) != null) ->
+                    EnterAction.ChooseWeb
+                else -> EnterAction.Idle
+            }),
             a.home::type, { a.home.keyboard(it) }, { a.home.keyboard(home.mode, it) },
             { a.home.type("") }, a::enter, { a.home.input(true) },
             { key -> a.home.keyboard(AbcKeyboardMode.Letters); a.perform(bindings[key].orEmpty()) },

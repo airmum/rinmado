@@ -37,9 +37,11 @@ data class AbcKeyState(
     val pressed: Boolean = false,
     val functionKey: Boolean = false,
     val enterKey: Boolean = false,
+    val enterAction: EnterAction = EnterAction.Open,
     val fnVisible: Boolean = false,
     val assignmentLabel: String? = null,
 )
+enum class EnterAction { Idle, Open, ChooseWeb }
 enum class AbcKeyboardMode { Letters, Symbols, Fn }
 /** key は現行キーボードに対応する英大文字（例: W）。 */
 data class FnAssignment(val key: String, val label: String)
@@ -51,6 +53,7 @@ data class AbcKeyboardState(
     val enabled: Boolean = true,
     val assignments: List<FnAssignment> = emptyList(),
     val feel: Int = 1,
+    val enterAction: EnterAction = EnterAction.Open,
 )
 data class SearchFieldState(
     val value: TextFieldValue = TextFieldValue(),

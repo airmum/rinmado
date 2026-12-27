@@ -10,6 +10,14 @@ import android.content.res.Configuration
 import app.rinmado.palette.ui.theme.LocalHomeStyle
 import app.rinmado.palette.ui.theme.ClockFace
 import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size as StampSize
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
@@ -51,7 +59,12 @@ fun ClockDisplay(state: ClockDisplayState, modifier: Modifier = Modifier, tile: 
         val signal = !tile && LocalHomeStyle.current.clock == ClockFace.Dots &&
             state.timeText.length in 4..5 && state.timeText[state.timeText.length - 3] == ':' &&
             state.timeText.count { it.isDigit() } == state.timeText.length - 1
-        if (signal) {
+        if (!tile && LocalHomeStyle.current.clock == ClockFace.Print && ':' in state.timeText) {
+            PrintClock(state.timeText, style.copy(
+                fontWeight = if (state.style == ClockStyle.Bold) FontWeight.Black else FontWeight.Bold,
+                fontFeatureSettings = "tnum",
+            ))
+        } else if (signal) {
             SignalClock(state.timeText, state.style == ClockStyle.Bold)
         } else if (celadon) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -83,6 +96,37 @@ fun ClockDisplay(state: ClockDisplayState, modifier: Modifier = Modifier, tile: 
                 color = if (celadon) colors.primary else colors.onSurface)
         }
     }
+}
+
+// One text layout keeps the real time accessible. Only the colon gets a second ink layer.
+@Composable
+private fun PrintClock(time: String, style: TextStyle) {
+    val colors = MaterialTheme.colorScheme
+    val colon = time.indexOf(':')
+    val bounds = remember(time) { mutableStateOf<Rect?>(null) }
+    val digits = remember(time, style.color) {
+        buildAnnotatedString {
+            append(time)
+            addStyle(SpanStyle(color = style.color.copy(alpha = 0f)), colon, colon + 1)
+        }
+    }
+    BasicText(
+        text = digits,
+        modifier = Modifier.fillMaxWidth().drawBehind {
+            val box = bounds.value ?: return@drawBehind
+            val side = minOf(box.width * .6f, box.height * .14f)
+            val stamp = StampSize(side, side)
+            for (sign in -1..1 step 2) {
+                val at = Offset(box.center.x - side * .6f, box.center.y + sign * box.height * .14f - side * .4f)
+                drawRect(colors.tertiaryContainer, at + Offset(side * .22f, side * .19f), stamp)
+                drawRect(colors.primary, at, stamp)
+            }
+        },
+        onTextLayout = { bounds.value = it.getBoundingBox(colon) },
+        style = style, maxLines = 1,
+        autoSize = TextAutoSize.StepBased(minFontSize = MaterialTheme.typography.headlineSmall.fontSize,
+            maxFontSize = style.fontSize),
+    )
 }
 
 // The decorative landscape has no input or semantics of its own. It changes only with the theme.

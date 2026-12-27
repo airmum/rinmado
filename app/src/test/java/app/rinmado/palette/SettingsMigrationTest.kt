@@ -97,6 +97,14 @@ class SettingsMigrationTest {
         keep.forEach { (key, value) -> assertEquals(value, prefs.all[key]) }
     }
 
+    @Test fun paletteRoundTripsWithoutReassigningSavedIds() {
+        for (id in 0..5) {
+            val bytes = SettingsBackup.encode(mapOf("palette" to id))
+            assertEquals(id, SettingsBackup.decode(bytes.inputStream())["palette"])
+        }
+        assertTrue(runCatching { SettingsBackup.encode(mapOf("palette" to 6)) }.isFailure)
+    }
+
     @Test fun malformedImportsDoNotChangePreferences() {
         prefs.edit().clear().putInt("theme", 2).apply()
         listOf(

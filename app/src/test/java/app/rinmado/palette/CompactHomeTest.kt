@@ -77,7 +77,9 @@ class CompactHomeTest {
                 val keys = listOf("q", "a", "z", "Fn").map { visible(it) }
                 check(field.bottom <= keys.first().top)
                 check(keys.zipWithNext().all { (first, second) -> first.bottom <= second.top })
-                visible("決定")
+                visible("決定、選択した候補を開く")
+                visible("Web検索先を選ぶ")
+                check(find(root, "アプリ一覧") == null)
             }
         } finally {
             controller.stop().destroy()

@@ -141,6 +141,11 @@ class ScreenMatrixTest {
     @Test fun shortDark() = render(780, 360, true)
 
     @Test fun celadonHomes() = themedHomes(Palette.Celadon)
+    @Test fun twoInkHomes() {
+        themedHomes(Palette.Riso)
+        for (dark in listOf(false, true)) render(780, 360, dark, Palette.Riso)
+    }
+
     @Test fun signalHomes() = themedHomes(Palette.Signal)
 
     private fun themedHomes(palette: Palette) {
@@ -194,7 +199,15 @@ class ScreenMatrixTest {
                 @Composable fun home(state: HomeState) = HomeScreen(a, state, layout, data, Modifier, 0)
                 if (palette != Palette.Paper) {
                     capture(palette.name) { home(idle) }
-                    if (width == 360 && scale == 1f) capture("${palette.name}Search") { home(result) }
+                    if (palette == Palette.Riso || width == 360 && scale == 1f)
+                        capture("${palette.name}Search") { home(result) }
+                    if (palette == Palette.Riso && width == 360) {
+                        capture("RisoFn") { home(idle.copy(mode = app.rinmado.palette.ui.components.AbcKeyboardMode.Fn)) }
+                        capture("RisoEmpty") { home(HomeState(TextFieldValue("zzz"))) }
+                        a.prefs.edit().putInt("palette", palette.pref).apply()
+                        capture("RisoSettings") { SettingsScreen(a, entries, "home", {}, {}) }
+                        a.prefs.edit().remove("palette").apply()
+                    }
                     if (width == 360 && scale == 1f && palette == Palette.Signal)
                         capture("SignalFn") { home(idle.copy(mode = app.rinmado.palette.ui.components.AbcKeyboardMode.Fn)) }
                     if (width == 820 && scale == 1f) {

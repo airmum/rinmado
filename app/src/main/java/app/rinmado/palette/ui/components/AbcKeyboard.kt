@@ -51,7 +51,8 @@ fun AbcKeyboard(
     val mode = state.mode
     val short = windowArea().height < Size.compactHeight
     val rim = MaterialTheme.colorScheme.outlineVariant
-    val ruled = LocalHomeStyle.current.keys == KeyStyle.Ruled
+    val keysStyle = LocalHomeStyle.current.keys
+    val ruled = keysStyle == KeyStyle.Ruled || keysStyle == KeyStyle.Print
     Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)
         .semantics { isTraversalGroup = true }) {
         val letters = listOf("QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM")
@@ -115,13 +116,18 @@ fun AbcKeyboard(
                                 "⇧" -> "シフト"
                                 "⌫" -> "削除"
                                 "あ" -> "端末キーボード"
-                                "↵" -> "決定"
+                                "↵" -> when (state.enterAction) {
+                                    EnterAction.Idle -> "決定"
+                                    EnterAction.Open -> "決定、選択した候補を開く"
+                                    EnterAction.ChooseWeb -> "Web検索先を選ぶ"
+                                }
                                 else -> keyLabel
                             },
                             enabled = state.enabled && (!shiftKey || mode == AbcKeyboardMode.Letters),
                             toggled = toggled,
                             functionKey = functionKey,
                             enterKey = key == "↵",
+                            enterAction = if (key == "↵") state.enterAction else EnterAction.Idle,
                             fnVisible = mode == AbcKeyboardMode.Fn && letter,
                             assignmentLabel = if (showAssignment) assignment?.label else null,
                         ),
