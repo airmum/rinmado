@@ -107,6 +107,10 @@ dependencies {
 // Preview baselines are checked by default. Recording is always an explicit action.
 val recordPreviews = providers.gradleProperty("recordPreviews").map(String::toBoolean).orElse(false)
 tasks.withType<Test>().configureEach {
+    // Render Japanese fixtures consistently on developer machines and CI.
+    systemProperty("user.language", "ja")
+    systemProperty("user.country", "JP")
+    systemProperty("user.timezone", "Asia/Tokyo")
     val record = recordPreviews.get()
     systemProperty("roborazzi.test.record", record)
     systemProperty("roborazzi.test.verify", !record)
