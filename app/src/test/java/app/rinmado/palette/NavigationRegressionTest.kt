@@ -1,6 +1,10 @@
 package app.rinmado.palette
 
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetProviderInfo
+import android.content.ComponentName
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Looper
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.collectAsState
@@ -126,6 +130,29 @@ class NavigationRegressionTest {
         settle()
         check(board.cell == 123 && board.data === original && board.host.views.isEmpty())
         check(a.prefs.getString(BoardViewModel.CURRENT, null) == placement)
+    }
+
+    @Test fun failedOwnershipWriteReleasesOnlyTheFreshAllocation() = withActivity { a ->
+        val deleted = mutableListOf<Int>()
+        val fake = object : AppWidgetHost(a, 1849) {
+            override fun allocateAppWidgetId() = 71
+            override fun deleteAppWidgetId(id: Int) { deleted += id }
+        }
+        val failing = object : SharedPreferences by a.prefs {
+            override fun edit() = object : SharedPreferences.Editor by a.prefs.edit() {
+                override fun putStringSet(key: String?, values: MutableSet<String>?) = this
+                override fun commit() = false
+            }
+        }
+        val board = object : WidgetHostBoard by a.widgets {
+            override val prefs: SharedPreferences = failing
+            override val editing = true
+        }
+        a.prefs.edit().putStringSet(HostedWidgets.OWNED, setOf("8")).apply()
+        val host = HostedWidgets(board, fake)
+        host.begin(AppWidgetProviderInfo().apply { provider = ComponentName("fixture", "fixture.Provider") })
+        check(!host.waiting() && deleted == listOf(71))
+        check(a.prefs.getStringSet(HostedWidgets.OWNED, null) == setOf("8"))
     }
 
     @Test fun invalidRestoreCannotRetireReferencedWidgetIds() = withActivity { a ->
