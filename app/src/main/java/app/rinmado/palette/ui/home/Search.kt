@@ -61,21 +61,36 @@ internal fun MoreButton(a: PaletteActivity) {
     }
 }
 
+private const val IME_START_GRACE_MS = 1500L
+
 @Composable
 internal fun Field(a: PaletteActivity, home: HomeState) {
     val vm = a.home
     val shown = WindowInsets.isImeVisible
     var raised by remember(home.ime) { mutableStateOf(false) }
-    LaunchedEffect(shown, home.ime) {
-        if (home.ime && shown) raised = true
-        if (home.ime && !shown && raised && a.page == Page.Home && a.overlay == null)
-            vm.input(false)
+    val requestingIme = home.ime && a.page == Page.Home && a.overlay == null
+    val composing = home.value.composition != null
+    val view = LocalView.current
+    DisposableEffect(view, shown, requestingIme, composing) {
+        val restore = Runnable {
+            if (a.page == Page.Home && a.overlay == null && vm.state.value.ime)
+                vm.input(false)
+        }
+        if (requestingIme) {
+            // A disabled IME can ignore show(). Never interrupt an active conversion.
+            when {
+                shown -> raised = true
+                raised -> view.post(restore)
+                !composing -> view.postDelayed(restore, IME_START_GRACE_MS)
+            }
+        }
+        onDispose { view.removeCallbacks(restore) }
     }
     SearchField(SearchFieldState(home.value, home.ime), { vm.change(it) }, {
         if (a.layer) a.finish() else vm.reset()
     }, { vm.change(TextFieldValue()) }, {
         a.chooseWeb(home.value.text)
-    }, { a.go(Page.Apps) }, a::enter, { a.overlay = Overlay.More }, autofocus = a.page == Page.Home,
+    }, { a.go(Page.Apps) }, a::enter, { a.overlay = Overlay.More }, autofocus = requestingIme,
         webIcon = { Icon(androidx.compose.ui.res.painterResource(R.drawable.search_external), null) }, libraryIcon = { LibraryGlyph() })
 }
 

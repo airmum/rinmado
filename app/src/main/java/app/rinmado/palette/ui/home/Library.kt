@@ -59,7 +59,16 @@ internal fun Library(a: PaletteActivity, apps: List<Entry>) {
             .sortedWith(compareBy<DeviceIndex.Entry> { Match.normalized(it.title()) != key }
                 .thenByDescending { counts[it.id()] ?: 0 })
     }
+    fun leave() {
+        if (a.page != Page.Apps || a.overlay != null) return
+        if (filtering) {
+            filtering = false
+            query = ""
+        } else a.back()
+    }
     fun choose(e: Entry) {
+        // The outgoing drawer remains composed during the transition home.
+        if (a.page != Page.Apps || a.overlay != null) return
         if (a.learning.isEmpty()) a.open(e)
         else {
             val alias = (e.alias().orEmpty().split(" ") + a.learning).filter { it.isNotBlank() }.distinct().joinToString(" ")
@@ -104,7 +113,7 @@ internal fun Library(a: PaletteActivity, apps: List<Entry>) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(query) { if (lines.isNotEmpty()) grid.scrollToItem(0) }
     LaunchedEffect(filtering) { if (filtering) focus.requestFocus() }
-    BackHandler(enabled = filtering && a.overlay == null) { filtering = false; query = "" }
+    BackHandler(enabled = a.page == Page.Apps && filtering && a.overlay == null) { leave() }
     var offset by remember { mutableFloatStateOf(0f) }
     val slide by animateFloatAsState(offset, if (offset > 0f) snap() else dragSpring(), label = "drawer pull")
     val motion = rememberMotionScale()
@@ -114,20 +123,20 @@ internal fun Library(a: PaletteActivity, apps: List<Entry>) {
         Column(Modifier.fillMaxWidth().pointerInput(a) {
             detectVerticalDragGestures(
                 onDragCancel = { offset = 0f },
-                onDragEnd = { if (offset >= Size.touch.toPx()) a.back(); offset = 0f },
+                onDragEnd = { if (offset >= Size.touch.toPx()) leave(); offset = 0f },
             ) { change, delta -> change.consume(); offset = (offset + delta).coerceAtLeast(0f) }
         }) {
             Box(Modifier.align(Alignment.CenterHorizontally).padding(top = Space.xs)
                 .width(Size.cardIcon).height(Space.xxs).background(MaterialTheme.colorScheme.outlineVariant,
                     MaterialTheme.shapes.extraSmall))
             Row(Modifier.padding(Space.xs), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = a::back, modifier = Modifier.semantics { contentDescription = "戻る" }) {
+                IconButton(onClick = ::leave, modifier = Modifier.semantics { contentDescription = "戻る" }) {
                     Text("←", style = MaterialTheme.typography.titleLarge)
                 }
                 if (filtering) {
                     OutlinedTextField(query, { query = it }, Modifier.weight(1f).focusRequester(focus),
                         singleLine = true, label = { Text("アプリを検索") })
-                    IconButton(onClick = { filtering = false; query = "" },
+                    IconButton(onClick = ::leave,
                         modifier = Modifier.semantics { contentDescription = "検索を閉じる" }) { Text("×") }
                 } else {
                     Text("アプリ一覧", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
@@ -151,7 +160,7 @@ internal fun Library(a: PaletteActivity, apps: List<Entry>) {
                         if (!change.pressed) {
                             if (pulling) {
                                 change.consume()
-                                if (offset >= Size.touch.toPx()) a.back()
+                                if (offset >= Size.touch.toPx()) leave()
                             }
                             break
                         }
