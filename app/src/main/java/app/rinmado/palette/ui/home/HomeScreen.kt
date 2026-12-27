@@ -58,7 +58,10 @@ internal fun RinmadoApp(a: PaletteActivity, version: Int) {
     val home by a.home.state.collectAsState()
     val left = a.prefs.getBoolean("boardLeft", true)
     val colors = MaterialTheme.colorScheme
-    var layout by remember(a.session, version) { mutableStateOf(LayoutOptions(a)) }
+    val savedLayout = remember(a.session, version) { LayoutOptions(a) }
+    // A system back or a new intent can close the sheet without its Cancel button.
+    var draft by remember(a.session, a.overlay == Overlay.Edit) { mutableStateOf<LayoutOptions?>(null) }
+    val layout = draft ?: savedLayout
     val paper = layout.wall == 4 && a.page == Page.Home && !a.layer
     if (!a.layer) SceneMonitor(a, a::changed)
     LaunchedEffect(data, version) {
@@ -139,7 +142,7 @@ internal fun RinmadoApp(a: PaletteActivity, version: Int) {
                     a.requestPermissions(arrayOf(android.Manifest.permission.CAMERA), QuickControls.CAMERA)
                 }
                 Overlay.Fn -> SettingsFnDialog(a, apps, a.fnKey) { a.overlay = null }
-                Overlay.Edit -> EditHome(a, layout, { layout = it })
+                Overlay.Edit -> EditHome(a, layout) { draft = it }
                 else -> Options(a)
             }
         }
@@ -234,7 +237,7 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                 verticalArrangement = Arrangement.spacedBy(Space.l)) {
                 Box { if (!layout.low) ClockHeader(a, layout, true) }
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    HomeWidgets(placement, a.widgets, data?.event(), notices.items.size, a::perform)
+                    HomeWidgets(placement, a.widgets, data?.event(), notices.items.size, preview, a::perform)
                     if (layout.low) ClockHeader(a, layout, true)
                 }
             }
@@ -264,7 +267,7 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                         Column(Modifier.fillMaxWidth()) {
                             if (!wide && !layout.low) ClockHeader(a, layout, false)
                             if (!wide && p.getBoolean("one.homeExternalWidgets", false))
-                                HomeWidgets(placement, a.widgets, data?.event(), notices.items.size, a::perform)
+                                HomeWidgets(placement, a.widgets, data?.event(), notices.items.size, preview, a::perform)
                             if (!wide && layout.low) { Spacer(Modifier.height(Space.xl)); ClockHeader(a, layout, false) }
                         }
                         Column(Modifier.fillMaxWidth()) {

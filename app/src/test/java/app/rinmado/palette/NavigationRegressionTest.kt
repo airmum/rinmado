@@ -100,6 +100,47 @@ class NavigationRegressionTest {
         check(!state.ime && state.value.text == "ka" && state.value.selection == TextRange(1))
     }
 
+    @Test fun activeCompositionIsNotInterruptedByImeRecovery() = withActivity { a ->
+        val value = TextFieldValue("か", composition = TextRange(0, 1))
+        a.home.input(true)
+        a.home.begin(value)
+        a.setContent {
+            RinmadoTheme(Appearance.Light, Palette.Paper) { Field(a, a.home.state.collectAsState().value) }
+        }
+        settle(2500)
+        check(a.home.state.value.ime && a.home.state.value.value == value)
+    }
+
+    @Test fun backPreviewDoesNotRebindOrMeasureLiveWidgetGrid() = withActivity { a ->
+        val board = a.widgets
+        val placement = "grid3:4:76\nwidget:8:fixture/.Provider\t0\t0\t2\t1"
+        a.prefs.edit().putString(BoardViewModel.CURRENT, placement).apply()
+        board.model.reload()
+        val original = board.data
+        board.cell = 123
+        a.setContent {
+            RinmadoTheme(Appearance.Light, Palette.Paper) {
+                HomeWidgets(HomePlacement(false), board, backPreview = true) {}
+            }
+        }
+        settle()
+        check(board.cell == 123 && board.data === original && board.host.views.isEmpty())
+        check(a.prefs.getString(BoardViewModel.CURRENT, null) == placement)
+    }
+
+    @Test fun invalidRestoreCannotRetireReferencedWidgetIds() = withActivity { a ->
+        val host = a.widgets.host
+        val prefs = a.prefs
+        val placement = "grid3:4:76\nwidget:8:fixture/.Provider\t0\t0\t2\t1"
+        prefs.edit().putStringSet(HostedWidgets.OWNED, setOf("8", "9"))
+            .putString(BoardViewModel.PREVIOUS, placement).apply()
+        val bundle = host.saveState().apply { putIntArray("draft", intArrayOf(8, 10)) }
+        check(!host.restoreState(bundle) && !host.waiting())
+        host.finishEdit(setOf(8, 10))
+        check(prefs.getStringSet(HostedWidgets.OWNED, null) == setOf("8", "9"))
+        check(prefs.getString(BoardViewModel.PREVIOUS, null) == placement)
+    }
+
     @Test fun clearingCompositionDoesNotResubmitPreviousQuery() {
         val vm = HomeViewModel()
         vm.input(true)

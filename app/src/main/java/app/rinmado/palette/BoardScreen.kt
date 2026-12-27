@@ -46,9 +46,9 @@ private enum class BoardDialog { Add, Columns, Height, Adjust, Clock, Recover }
 @Composable
 internal fun BoardScreen(board: WidgetBoard, onClose: () -> Unit) {
     val state by board.model.state.collectAsState()
-    var dialog by rememberSaveable { mutableStateOf<BoardDialog?>(null) }
-    var options by rememberSaveable { mutableStateOf(false) }
-    var onOuter by rememberSaveable { mutableStateOf(board.prefs.getBoolean("one.homeExternalWidgets", false)) }
+    var dialog by rememberSaveable(board.a.session) { mutableStateOf<BoardDialog?>(null) }
+    var options by rememberSaveable(board.a.session) { mutableStateOf(false) }
+    var onOuter by rememberSaveable(board.a.session) { mutableStateOf(board.prefs.getBoolean("one.homeExternalWidgets", false)) }
     LaunchedEffect(board, board.a.page) { if (board.a.page == Page.Board) board.begin() }
     val grid = state.grid
     val cancel = { board.discard(); onClose() }
