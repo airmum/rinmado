@@ -70,6 +70,29 @@ class ReviewRegressionTest {
         } finally { c.pause().stop().destroy() }
     }
 
+    @Test fun failedProviderCannotPublishHalfOfItsRows() {
+        val rows = mutableListOf(hit)
+        assertFalse(Catalog.readSource(rows) {
+            it.add(hits.first())
+            throw SecurityException("permission revoked")
+        })
+        assertEquals(listOf(hit), rows)
+        assertTrue(Catalog.readSource(rows) { it.add(hits.first()) })
+        assertEquals(2, rows.size)
+    }
+
+    @Test fun idleTickDefersFolderReadUntilSearch() {
+        val app = RuntimeEnvironment.getApplication()
+        val prefs = app.getSharedPreferences("folder-test", 0)
+        prefs.edit().clear().putString("folder", "content://missing/not-a-tree").apply()
+        val catalog = Catalog(app, prefs)
+        assertFalse(catalog.load(true).unavailable())
+        assertTrue(catalog.find("rinmado").any { it.icon()?.packageName == app.packageName })
+        assertTrue(catalog.incomplete())
+        prefs.edit().remove("folder").apply()
+        assertFalse(catalog.load().unavailable())
+    }
+
     @Test fun successfulResultCanOpenAfterCatalogFailure() {
         val vm = model(true)
         vm.reload()

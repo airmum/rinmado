@@ -50,14 +50,14 @@ internal class HomeViewModel(private val injected: Finder? = null) : ViewModel()
     private class Pending(val target: String?, val deadline: Long, val action: (Entry?) -> Unit)
     private var pending: Pending? = null
     fun bind(model: Catalog): Catalog = source ?: model.also { source = it }
-    fun reload() {
+    fun reload(clockTick: Boolean = false) {
         val model = source ?: return
         val job = ++loadId
         lookup?.cancel(true)
         worker.execute {
             if (job != loadId) return@execute
             try {
-                val data = model.load()
+                val data = model.load(clockTick)
                 val packages = data.all().mapNotNull { it.icon()?.packageName }.toSet()
                 main.post {
                     if (job == loadId) {
@@ -70,7 +70,7 @@ internal class HomeViewModel(private val injected: Finder? = null) : ViewModel()
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
             } catch (_: RuntimeException) {
-                model.index = emptyList()
+                model.invalidate()
                 main.post {
                     if (job == loadId) {
                         catalog.value = null
@@ -132,7 +132,12 @@ internal class HomeViewModel(private val injected: Finder? = null) : ViewModel()
         lookup = worker.submit {
             try {
                 val found = finder.find(v.text)
-                main.post { publish(id, found) }
+                val partial = source?.incomplete() == true
+                main.post {
+                    if (generation == id && partial)
+                        current = current.copy(catalogWarning = "一部の検索先を読み込めませんでした")
+                    publish(id, found)
+                }
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
             } catch (_: RuntimeException) {

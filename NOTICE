@@ -8,3 +8,7 @@ Modified for Rinmado: extracted Japanese headwords and up to two readings,
 then indexed and compressed the entries. Original copyright, license and
 warranty notices are included in assets/MOZC-LICENSE.txt and
 assets/MOZC-DICTIONARY.txt in the source tree and APK.
+
+The resolved Android release dependency list and the Apache License 2.0
+are included in assets/THIRD-PARTY.txt. The list includes platform and
+metadata modules used for dependency resolution.

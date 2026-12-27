@@ -1,5 +1,7 @@
 package app.rinmado.palette
 
+import androidx.core.content.edit
+
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import androidx.compose.foundation.layout.*
@@ -28,7 +30,7 @@ internal fun SettingsFnDialog(a: PaletteActivity, apps: List<DeviceIndex.Entry>,
     var chosen by remember(key) { mutableStateOf(current?.takeIf { it in fnLabels } ?: "app") }
     var picker by remember { mutableStateOf(false) }
     fun save(value: String) {
-        a.prefs.edit().putString(pref, value).apply()
+        a.prefs.edit { putString(pref, value) }
         a.changed()
         dismiss()
     }

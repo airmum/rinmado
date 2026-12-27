@@ -22,7 +22,7 @@ import app.rinmado.palette.DeviceIndex.Entry
 import app.rinmado.palette.ui.components.*
 import app.rinmado.palette.ui.theme.*
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.provider.Settings
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.input.pointer.pointerInput
@@ -253,7 +253,7 @@ internal fun Options(a: PaletteActivity) {
             }
             choices["別名を編集"] = { a.overlay = Overlay.Alias }
             choices["アプリ情報"] = { a.launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.parse("package:" + app.icon().packageName))) }
+                ("package:" + app.icon().packageName).toUri())) }
             app.title()
         }
         Overlay.Web -> {

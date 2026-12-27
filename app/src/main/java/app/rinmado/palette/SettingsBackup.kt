@@ -1,5 +1,7 @@
 package app.rinmado.palette
 
+import androidx.core.content.edit
+
 import android.content.SharedPreferences
 import app.rinmado.palette.ui.theme.Palette
 import org.json.JSONArray
@@ -147,16 +149,16 @@ internal object SettingsBackup {
     }
 
     fun restore(prefs: SharedPreferences, values: Map<String, Any>) {
-        val editor = prefs.edit()
-        for ((key, value) in imported(values)) {
-            when (value) {
-                is Int -> editor.putInt(key, value)
-                is Boolean -> editor.putBoolean(key, value)
-                is String -> editor.putString(key, value)
-                is Set<*> -> editor.putStringSet(key, value.map { it as String }.toSet())
-                else -> error("Unsupported setting")
+        prefs.edit {
+            for ((key, value) in imported(values)) {
+                when (value) {
+                    is Int -> putInt(key, value)
+                    is Boolean -> putBoolean(key, value)
+                    is String -> putString(key, value)
+                    is Set<*> -> putStringSet(key, value.map { it as String }.toSet())
+                    else -> error("Unsupported setting")
+                }
             }
         }
-        editor.apply()
     }
 }

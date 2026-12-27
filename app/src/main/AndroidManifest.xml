@@ -31,7 +31,6 @@
         android:theme="@style/RinmadoTheme">
         <activity android:name=".PaletteActivity" android:theme="@style/RinmadoTheme.Home" android:exported="true"
             android:launchMode="singleTop" android:windowSoftInputMode="adjustResize"
-            android:screenOrientation="fullUser"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden|density|uiMode|fontScale">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -42,7 +41,6 @@
         <activity android:name=".PaletteActivity$SearchShortcut" android:theme="@style/RinmadoTheme.Layer" android:exported="false"
             android:taskAffinity="${applicationId}.search" android:excludeFromRecents="true"
             android:launchMode="singleTop" android:windowSoftInputMode="adjustResize"
-            android:screenOrientation="fullUser"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden|density|uiMode|fontScale" />
         <activity android:name=".RecommendedWidget$Launch" android:exported="false"
             android:theme="@android:style/Theme.NoDisplay" android:taskAffinity=""
@@ -65,7 +63,6 @@
             android:launchMode="singleTask" android:taskAffinity="${applicationId}.home"
             android:excludeFromRecents="true" android:stateNotNeeded="true"
             android:windowSoftInputMode="adjustResize"
-            android:screenOrientation="fullUser"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden|density|uiMode|fontScale">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

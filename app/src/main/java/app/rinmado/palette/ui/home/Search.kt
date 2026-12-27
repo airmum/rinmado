@@ -110,9 +110,10 @@ internal fun Keys(a: PaletteActivity, home: HomeState, apps: List<Entry>, versio
 internal fun Results(a: PaletteActivity, home: HomeState, layer: Boolean) {
     val query = home.value.text
     val scroll = rememberLazyListState()
-    LaunchedEffect(query, home.selection) {
-        if (home.selection == 0 || scroll.layoutInfo.visibleItemsInfo.none { it.index == home.selection })
-            scroll.scrollToItem(home.selection)
+    LaunchedEffect(query, home.selection, home.retryEnter) {
+        val row = home.selection + if (home.retryEnter) 1 else 0
+        if (home.selection == 0) scroll.scrollToItem(0)
+        else if (scroll.layoutInfo.visibleItemsInfo.none { it.index == row }) scroll.scrollToItem(row)
     }
     val ready = query.isNotBlank() && !home.busy && home.value.composition == null && home.failure == null
     val sites = if (ready) Destinations.order(a.prefs) else emptyList()
@@ -136,7 +137,7 @@ internal fun Results(a: PaletteActivity, home: HomeState, layer: Boolean) {
         }
         if (home.catalogWarning != null) item { Text(home.catalogWarning, Modifier.padding(Space.xs)) }
         if (home.failure != null) item { Text(home.failure, Modifier.padding(Space.m)) }
-        if (ready && home.hits.isEmpty()) item {
+        if (ready && home.hits.isEmpty() && home.catalogWarning == null) item {
             Column(Modifier.padding(horizontal = Space.m, vertical = Space.xs)) {
                 Text(if (sites.isEmpty()) "端末に一致する候補はありません" else "端末に候補なし・決定でWeb検索先を選択",
                     style = MaterialTheme.typography.bodyMedium)

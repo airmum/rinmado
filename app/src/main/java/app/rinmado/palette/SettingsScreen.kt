@@ -1,5 +1,7 @@
 package app.rinmado.palette
 
+import androidx.core.content.edit
+
 import android.content.SharedPreferences
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -135,7 +137,7 @@ internal class SettingsState(
     fun matches(vararg terms: String) = terms.any { it.contains(query, ignoreCase = true) }
 
     fun update(block: SharedPreferences.Editor.() -> Unit) {
-        prefs.edit().apply(block).apply()
+        prefs.edit(action = block)
         a.changed()
     }
 

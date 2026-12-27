@@ -1,7 +1,7 @@
 package app.rinmado.palette
 
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -87,27 +87,27 @@ internal fun SettingsState.HelpSettings(board: () -> Unit) {
         Text("Rinmado  $version\nキーボードホーム · Keyboard Home", Modifier.padding(Space.m), style = MaterialTheme.typography.titleMedium)
     }
     var license by remember { mutableStateOf(false) }
-    Action("license", "ライセンス", "本体と読み辞書の利用条件を確認できます") { license = true }
+    Action("license", "ライセンス", "本体、読み辞書、同梱ライブラリの利用条件を確認できます") { license = true }
     if (license) {
         val text by produceState("読み込み中") {
             value = withContext(Dispatchers.IO) {
                 runCatching {
-                    listOf("MOZC-LICENSE.txt", "MOZC-DICTIONARY.txt").joinToString("\n\n") { file ->
+                    listOf("MOZC-LICENSE.txt", "MOZC-DICTIONARY.txt", "THIRD-PARTY.txt").joinToString("\n\n") { file ->
                         a.assets.open(file).bufferedReader().use { it.readText() }
                     }
-                }.getOrDefault("辞書の利用条件を読み込めませんでした")
+                }.getOrDefault("利用条件を読み込めませんでした")
             }
         }
         AlertDialog(onDismissRequest = { license = false }, properties = settingsSecure, title = { Text("ライセンス") },
             text = { Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("Rinmado © 2026 Rinmado contributors\nApache License 2.0")
-                TextButton({ runAction { a.launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.apache.org/licenses/LICENSE-2.0"))) } }) {
+                TextButton({ runAction { a.launch(Intent(Intent.ACTION_VIEW, "https://www.apache.org/licenses/LICENSE-2.0".toUri())) } }) {
                     Text("ライセンス本文を開く")
                 }
                 Text("読み辞書は Google Mozc 辞書を加工しています。\n$text")
             } }, confirmButton = { TextButton({ license = false }) { Text("閉じる") } })
     }
     Action("Issues", "不具合を報告", "GitHubを開きます。通知内容は書かないでください") {
-        runAction { a.launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/airmum/rinmado/issues"))) }
+        runAction { a.launch(Intent(Intent.ACTION_VIEW, "https://github.com/airmum/rinmado/issues".toUri())) }
     }
 }

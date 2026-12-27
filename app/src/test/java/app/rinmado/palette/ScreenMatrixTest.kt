@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.TextFieldValue
 import app.rinmado.palette.DeviceIndex.Entry
@@ -179,7 +179,7 @@ class ScreenMatrixTest {
                 val layout = LayoutOptions(a)
                 var screen by mutableStateOf<(@Composable () -> Unit)?>(null)
                 a.setContent {
-                    check(LocalDensity.current.fontScale == scale && LocalConfiguration.current.screenWidthDp == width)
+                    check(LocalDensity.current.fontScale == scale && LocalWindowInfo.current.containerSize.width == width)
                     RinmadoTheme(if (dark) Appearance.Dark else Appearance.Light, palette) {
                         Surface(Modifier.fillMaxSize()) { Box { screen?.invoke() } }
                     }

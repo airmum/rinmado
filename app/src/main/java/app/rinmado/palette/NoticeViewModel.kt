@@ -43,12 +43,12 @@ class NoticeViewModel : ViewModel() {
 
     private val mutable = MutableStateFlow(NoticeState())
     internal val state = mutable.asStateFlow()
-    private var context: Context? = null
+    private var context: android.app.Application? = null
     private var retry: Job? = null
     private val observer = Runnable { context?.let(::refresh) }
 
     fun resume(activity: Context) {
-        val app = activity.applicationContext
+        val app = activity.applicationContext as android.app.Application
         context = app
         NoticeListener.observers.add(observer)
         val enabled = app.getSharedPreferences("rinmado", 0).getBoolean(NoticeListener.ENABLED, true)

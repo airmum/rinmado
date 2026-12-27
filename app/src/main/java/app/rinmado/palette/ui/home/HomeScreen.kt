@@ -2,6 +2,8 @@
 
 package app.rinmado.palette
 
+import androidx.core.content.edit
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.animation.*
@@ -38,8 +40,13 @@ internal data class LayoutOptions(
     constructor(a: PaletteActivity) : this(a.prefs.getInt("face", 0), a.prefs.getBoolean("one.clockLow", false),
         a.prefs.getInt("wall", 3), a.prefs.getInt("suggestionCount", 4), a.prefs.getInt("suggestionColumns", 4))
     fun save(a: PaletteActivity) {
-        a.prefs.edit().putInt("face", face).putBoolean("one.clockLow", low)
-            .putInt("wall", wall).putInt("suggestionCount", count).putInt("suggestionColumns", columns).apply()
+        a.prefs.edit {
+            putInt("face", face)
+            putBoolean("one.clockLow", low)
+            putInt("wall", wall)
+            putInt("suggestionCount", count)
+            putInt("suggestionColumns", columns)
+        }
         a.changed()
     }
 }
@@ -191,7 +198,7 @@ private fun ClockHeader(a: PaletteActivity, layout: LayoutOptions, wide: Boolean
 
 @Composable
 internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptions,
-                       data: Catalog.Data?, transform: Modifier, version: Int, preview: Boolean = false) {
+                       data: Catalog.Data?, modifier: Modifier, version: Int, preview: Boolean = false) {
     val notices by a.notices.state.collectAsState()
     val info by a.info.state.collectAsState()
     val p = a.prefs
@@ -316,7 +323,7 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                         if (it) Field(a, home)
                         else Row(verticalAlignment = Alignment.CenterVertically) {
                             NoticeBand(a, { a.perform("notices") }, { a.go(Page.Detail) },
-                                Modifier.weight(1f).then(transform), !preview && a.overlay == null)
+                                Modifier.weight(1f).then(modifier), !preview && a.overlay == null)
                             LibraryButton(a)
                             MoreButton(a)
                         }

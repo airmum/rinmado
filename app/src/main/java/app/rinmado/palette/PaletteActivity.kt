@@ -1,5 +1,7 @@
 package app.rinmado.palette
 
+import androidx.core.content.edit
+
 import android.content.*
 import android.os.Bundle
 import android.provider.MediaStore
@@ -62,18 +64,19 @@ open class PaletteActivity : ComponentActivity() {
                 Intent.ACTION_USER_PRESENT -> if (active && !layer) { secure(); notices.resume(this@PaletteActivity) }
                 Intent.ACTION_TIME_TICK, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
                     info.tick()
-                    if (active && !home.state.value.editing) home.reload()
+                    if (active && !home.state.value.editing) home.reload(clockTick = true)
                 }
                 else -> {
                     if (intent.action == Intent.ACTION_PACKAGE_REMOVED &&
                         !intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) {
                         intent.data?.schemeSpecificPart?.let { pkg ->
-                            val edit = prefs.edit().remove(NoticeListener.LEVEL + pkg)
-                            for ((key, value) in prefs.all) {
-                                if ((key.startsWith("fn.") || key.startsWith("gesture.") || key == "clockApp")
-                                    && value is String && KeyInput.belongsTo(value, pkg)) edit.remove(key)
+                            prefs.edit {
+                                remove(NoticeListener.LEVEL + pkg)
+                                for ((key, value) in prefs.all) {
+                                    if ((key.startsWith("fn.") || key.startsWith("gesture.") || key == "clockApp")
+                                        && value is String && KeyInput.belongsTo(value, pkg)) remove(key)
+                                }
                             }
-                            edit.apply()
                         }
                     }
                     AppCatalog.invalidate()
@@ -324,7 +327,7 @@ open class PaletteActivity : ComponentActivity() {
         }
     }
     internal fun alias(entry: Entry, value: String) {
-        prefs.edit().putString("alias:" + entry.id(), value.trim()).apply()
+        prefs.edit { putString("alias:" + entry.id(), value.trim()) }
         AppCatalog.invalidate()
         changed()
     }
