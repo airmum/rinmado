@@ -28,6 +28,10 @@ internal data class HomeState(
 ) {
     val editing get() = manual || ime || value.text.isNotEmpty()
     val selected get() = hits.getOrNull(selection)
+    val committed get() = value.text.isNotBlank() && value.composition == null
+    val ready get() = committed && !busy && failure == null
+    val completeMiss get() = ready && hits.isEmpty() && catalogWarning == null
+    val canSubmit get() = ready && (selected != null || completeMiss)
 }
 
 internal fun interface Finder { fun find(query: String): List<Entry> }
@@ -161,7 +165,7 @@ internal class HomeViewModel(private val injected: Finder? = null) : ViewModel()
         current = current.copy(hits = results, selection = index, busy = false, failure = null)
         val deferred = pending ?: return
         pending = null
-        if (current.value.composition != null) return
+        if (!current.canSubmit) return
         if (deferred.deadline < android.os.SystemClock.uptimeMillis() ||
             deferred.target != null && deferred.target != current.selected?.id()) {
             current = current.copy(retryEnter = true)
@@ -173,9 +177,12 @@ internal class HomeViewModel(private val injected: Finder? = null) : ViewModel()
             current = current.copy(selection = (current.selection + delta).coerceIn(current.hits.indices))
     }
     fun enter(action: (Entry?) -> Unit) {
-        if (current.value.composition != null || current.value.text.isBlank() || current.failure != null) return
+        if (!current.committed || current.failure != null) return
         current = current.copy(retryEnter = false)
-        if (!current.busy) return action(current.selected)
+        if (!current.busy) {
+            if (current.canSubmit) action(current.selected)
+            return
+        }
         if (pending != null) return
         val deadline = android.os.SystemClock.uptimeMillis() + SearchSession.ENTER_WINDOW_MS
         val request = Pending(current.selected?.id(), deadline, action)

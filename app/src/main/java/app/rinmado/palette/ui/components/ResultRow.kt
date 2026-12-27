@@ -60,7 +60,7 @@ fun ResultRow(
                 .clip(if (signal) androidx.compose.foundation.shape.CircleShape else MaterialTheme.shapes.large) else Modifier)
             .background(if (state.selected) colors.secondaryContainer else colors.surface)
             .semantics(mergeDescendants = true) { selected = state.selected }
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(enabled = state.enabled, role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!rounded) Box(Modifier.width(Size.indicator).fillMaxHeight().background(if (state.selected) colors.primary else colors.surface))
@@ -86,8 +86,13 @@ fun ResultRow(
             val action = if (rounded) Modifier.padding(end = Space.xs)
                 .background(if (signal) SignalRed else colors.primary, androidx.compose.foundation.shape.CircleShape)
                 .padding(horizontal = Space.s, vertical = Space.xs) else Modifier.padding(horizontal = Space.s)
-            Text("開く ↵", color = if (signal) SignalOnRed else if (rounded) colors.onPrimary else colors.primary,
-                style = MaterialTheme.typography.labelLarge, modifier = action)
+            val ink = if (signal) SignalOnRed else if (rounded) colors.onPrimary else colors.primary
+            Row(action, verticalAlignment = Alignment.CenterVertically) {
+                Text(if (state.retry) "再決定" else "開く", maxLines = 1, color = ink,
+                    style = MaterialTheme.typography.labelLarge)
+                androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(app.rinmado.palette.R.drawable.key_enter),
+                    null, Modifier.padding(start = Space.xxs).size(Size.iconSmall), tint = ink)
+            }
         } else {
             Box(Modifier.width(Space.m))
         }

@@ -199,7 +199,7 @@ fun NoticeStrip(
                         },
                         label = "notice-strip",
                     ) { item ->
-                        NoticeStripContent(item, index, notices.size, icon,
+                        NoticeStripContent(item, index, notices.size, icon, showName = wide && LocalDensity.current.fontScale <= 1.3f,
                             onOpen = { interaction(false); onOpen(item) })
                     }
                     if (notices.size > 1 && wide) {
@@ -210,10 +210,12 @@ fun NoticeStrip(
                         modifier = Modifier.height(Size.touch).widthIn(min = Size.touch, max = Size.touch * 2),
                         contentPadding = PaddingValues(horizontal = Space.xxs)) {
                         val signal = LocalPalette.current == Palette.Signal
-                        Text("${notices.size}件", maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        val count = "${notices.size}件"
+                        val compact = LocalDensity.current.fontScale > 1.3f || notices.size >= 100
+                        Text(if (compact) count else "$count ▴", maxLines = 1, overflow = TextOverflow.Ellipsis,
                             color = if (signal) SignalOnRed else MaterialTheme.colorScheme.primary,
                             modifier = (if (signal) Modifier.background(SignalRed, CircleShape)
-                                .padding(horizontal = Space.xs, vertical = Space.xxs) else Modifier).clearAndSetSemantics { contentDescription = "全${notices.size}件の通知" })
+                                .padding(horizontal = Space.xs, vertical = Space.xxs) else Modifier).clearAndSetSemantics { contentDescription = "通知一覧を開く、全${notices.size}件" })
                     }
                 }
             }
@@ -228,6 +230,7 @@ private fun NoticeStripContent(
     index: Int,
     count: Int,
     icon: @Composable (NoticeData) -> Unit,
+    showName: Boolean,
     onOpen: () -> Unit,
 ) {
     val text = if (item.bodyHidden) item.appName else item.summary.ifBlank { item.title.ifBlank { item.appName } }
@@ -240,6 +243,10 @@ private fun NoticeStripContent(
         }.padding(start = Space.xs),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
         Box(Modifier.size(Size.icon), contentAlignment = Alignment.Center) { icon(item) }
+        if (showName && !item.bodyHidden && item.appName != text) {
+            Text(item.appName, Modifier.widthIn(max = Size.touch * 2), maxLines = 1,
+                overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+        }
         Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }

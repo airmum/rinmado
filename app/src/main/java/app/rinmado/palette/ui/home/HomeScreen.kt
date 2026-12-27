@@ -237,13 +237,9 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
         // consume all the space for matches. Use the measured width after display cutouts.
         val besideKeys = compact && !home.ime && maxWidth >= Size.wide
         val content: @Composable ColumnScope.() -> Unit = {
-            AnimatedContent(home.editing, modifier = Modifier.weight(1f).fillMaxWidth(),
-                transitionSpec = {
-                    (slideInVertically(motionTween(Duration.short3, Ease.emphasizedDecelerate)) { it / 24 } +
-                        fadeIn(motionTween(Duration.short3, Ease.standard))) togetherWith
-                        fadeOut(motionTween(Duration.short4, Ease.standard))
-                }, label = "候補") { editing ->
-                if (editing) Results(a, home, false)
+            // Dispose the inactive side immediately, including its gesture and accessibility targets.
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (home.editing) Results(a, home, false)
                 else BoxWithConstraints(Modifier.fillMaxSize().gestures(a)) {
                     val columns = layout.columns.coerceIn(1, (maxWidth / Size.touch).toInt().coerceAtLeast(1))
                     val items = data?.quick().orEmpty().take(layout.count.coerceIn(0, 100))
@@ -318,9 +314,8 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                             drawRect(colors.primary, size = size.copy(width = Space.xxs.toPx()))
                         }.padding(start = Space.xxs)
                     }
-                    Crossfade(home.editing, modifier = Modifier.fillMaxWidth().then(band),
-                        animationSpec = motionTween(Duration.short2, Ease.standard), label = "入力帯") {
-                        if (it) Field(a, home)
+                    Box(Modifier.fillMaxWidth().then(band)) {
+                        if (home.editing) Field(a, home)
                         else Row(verticalAlignment = Alignment.CenterVertically) {
                             NoticeBand(a, { a.perform("notices") }, { a.go(Page.Detail) },
                                 Modifier.weight(1f).then(modifier), !preview && a.overlay == null)

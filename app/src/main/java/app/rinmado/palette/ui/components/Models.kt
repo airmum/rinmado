@@ -65,6 +65,8 @@ data class ResultRowState(
     val matchEnd: Int = 0,
     val alias: String? = null,
     val failureMessage: String? = null,
+    val enabled: Boolean = true,
+    val retry: Boolean = false,
 )
 data class AppTileState(
     val label: String,

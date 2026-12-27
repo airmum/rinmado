@@ -123,6 +123,33 @@ class ReviewRegressionTest {
         } finally { controller.pause().stop().destroy() }
     }
 
+    @Test fun onlySettledLocalMatchesAndCompleteMissesCanSubmit() {
+        val ready = HomeState(TextFieldValue("ca"), hits)
+        assertTrue(ready.canSubmit)
+        assertFalse(ready.copy(busy = true).canSubmit)
+        assertFalse(ready.copy(failure = "error").canSubmit)
+        assertFalse(ready.copy(value = TextFieldValue("ca", composition = androidx.compose.ui.text.TextRange(0, 2))).canSubmit)
+        val partial = ready.copy(catalogWarning = "partial")
+        assertTrue(partial.canSubmit)
+        assertFalse(partial.copy(hits = emptyList()).canSubmit)
+        assertTrue(ready.copy(hits = emptyList()).completeMiss)
+    }
+
+    @Test fun noWebDialogWithoutSitesOrValidLink() {
+        val controller = Robolectric.buildActivity(PaletteActivity::class.java).setup()
+        try {
+            val a = controller.get()
+            a.prefs.edit().putString("sites", "").apply()
+            a.home.publish(a.home.begin(TextFieldValue("sample")), emptyList())
+            a.enter()
+            assertNull(a.overlay)
+            a.home.publish(a.home.begin(TextFieldValue("https://example.org")), emptyList())
+            a.enter()
+            assertEquals(Overlay.Web, a.overlay)
+            assertNull(shadowOf(a).nextStartedActivity)
+        } finally { controller.pause().stop().destroy() }
+    }
+
     @Test fun noMatchEnterDoesNotStartBrowserWithoutChoosingProvider() {
         val controller = Robolectric.buildActivity(PaletteActivity::class.java).setup()
         try {

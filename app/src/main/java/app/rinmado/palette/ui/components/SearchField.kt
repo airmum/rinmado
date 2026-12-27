@@ -79,62 +79,68 @@ fun SearchField(
             if (deviceIme) nextHandler.startInputMethod(request) else awaitCancellation()
         }
     }
-    Row(
-        modifier.fillMaxWidth().heightIn(min = Size.searchField)
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = Space.xxs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onBack, modifier = Modifier.size(Size.touch).semantics { contentDescription = "入力をやめる" }) {
-            Text("←", style = MaterialTheme.typography.titleLarge)
-        }
-        Column(Modifier.weight(1f).padding(vertical = Space.xxs)) {
-            InterceptPlatformTextInput(interceptor = interceptor) {
-                BasicTextField(
-                    value = state.value,
-                    onValueChange = onValueChange,
-                    modifier = Modifier.focusRequester(focus).fillMaxWidth().heightIn(min = Size.touch)
-                        .semantics { contentDescription = "そのまま入力して検索" },
-                    textStyle = MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
-                    decorationBox = { input ->
-                        Column {
-                            Box(Modifier.heightIn(min = Size.touch), contentAlignment = Alignment.CenterStart) {
-                                if (state.value.text.isEmpty()) {
-                                    BoxWithConstraints(Modifier.fillMaxWidth()) {
-                                        val style = MaterialTheme.typography.bodyMedium
-                                        val measure = rememberTextMeasurer()
-                                        val hint = listOf("そのまま入力して検索", "入力して検索", "検索").firstOrNull {
-                                            measure.measure(it, style, maxLines = 1).size.width <= constraints.maxWidth
-                                        } ?: "検索"
-                                        Text(hint, maxLines = if (LocalDensity.current.fontScale <= 1f) 1 else 2,
-                                            style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
-                                input()
-                            }
-                            if (state.matchedReading.isNotEmpty()) {
-                                Text("${state.matchedReading} で読みを照合", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    },
-                )
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        // Four full-width characters and the caret take priority over the duplicate library shortcut.
+        val fontSize = MaterialTheme.typography.titleLarge.fontSize
+        val textWidth = with(LocalDensity.current) { fontSize.toDp() } * 4
+        val showLibrary = maxWidth >= Size.touch * 5 + Space.xxs * 3 + textWidth
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = Size.searchField)
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(horizontal = Space.xxs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack, modifier = Modifier.size(Size.touch).semantics { contentDescription = "入力をやめる" }) {
+                Text("←", style = MaterialTheme.typography.titleLarge)
             }
-        }
-        IconButton(onClick = { feedback.performHapticFeedback(HapticFeedbackType.Confirm); onClear() }, enabled = state.value.text.isNotEmpty(), modifier = Modifier.size(Size.touch).semantics { contentDescription = "消去" }) {
-            Text("×", style = MaterialTheme.typography.titleLarge)
-        }
-        IconButton(onClick = onWeb, modifier = Modifier.size(Size.touch).semantics { contentDescription = "Web で検索" }) {
-            Box(Modifier.size(Size.icon), contentAlignment = Alignment.Center) { webIcon() }
-        }
-        IconButton(onClick = onLibrary, modifier = Modifier.size(Size.touch).semantics { contentDescription = "アプリ一覧" }) {
-            Box(Modifier.size(Size.icon), contentAlignment = Alignment.Center) { libraryIcon() }
-        }
-        IconButton(onClick = onMore, modifier = Modifier.size(Size.touch).semantics { contentDescription = "その他：ホームを編集、設定" }) {
-            Text("⋮", style = MaterialTheme.typography.titleLarge)
+            Column(Modifier.weight(1f).padding(vertical = Space.xxs)) {
+                InterceptPlatformTextInput(interceptor = interceptor) {
+                    BasicTextField(
+                        value = state.value,
+                        onValueChange = onValueChange,
+                        modifier = Modifier.focusRequester(focus).fillMaxWidth().heightIn(min = Size.touch)
+                            .semantics { contentDescription = "そのまま入力して検索" },
+                        textStyle = MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
+                        decorationBox = { input ->
+                            Column {
+                                Box(Modifier.heightIn(min = Size.touch), contentAlignment = Alignment.CenterStart) {
+                                    if (state.value.text.isEmpty()) {
+                                        BoxWithConstraints(Modifier.fillMaxWidth()) {
+                                            val style = MaterialTheme.typography.bodyMedium
+                                            val measure = rememberTextMeasurer()
+                                            val hint = listOf("そのまま入力して検索", "入力して検索", "検索").firstOrNull {
+                                                measure.measure(it, style, maxLines = 1).size.width <= constraints.maxWidth
+                                            } ?: "検索"
+                                            Text(hint, maxLines = if (LocalDensity.current.fontScale <= 1f) 1 else 2,
+                                                style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                    input()
+                                }
+                                if (state.matchedReading.isNotEmpty()) {
+                                    Text("${state.matchedReading} で読みを照合", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+            IconButton(onClick = { feedback.performHapticFeedback(HapticFeedbackType.Confirm); onClear() }, enabled = state.value.text.isNotEmpty(), modifier = Modifier.size(Size.touch).semantics { contentDescription = "消去" }) {
+                Text("×", style = MaterialTheme.typography.titleLarge)
+            }
+            IconButton(onClick = onWeb, modifier = Modifier.size(Size.touch).semantics { contentDescription = "Web検索先を選ぶ" }) {
+                Box(Modifier.size(Size.icon), contentAlignment = Alignment.Center) { webIcon() }
+            }
+            if (showLibrary) IconButton(onClick = onLibrary, modifier = Modifier.size(Size.touch).semantics { contentDescription = "アプリ一覧" }) {
+                Box(Modifier.size(Size.icon), contentAlignment = Alignment.Center) { libraryIcon() }
+            }
+            IconButton(onClick = onMore, modifier = Modifier.size(Size.touch).semantics { contentDescription = "その他、アプリ一覧、設定" }) {
+                Text("⋮", style = MaterialTheme.typography.titleLarge)
+            }
         }
     }
 }

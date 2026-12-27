@@ -74,10 +74,9 @@ internal fun Field(a: PaletteActivity, home: HomeState) {
     SearchField(SearchFieldState(home.value, home.ime), { vm.change(it) }, {
         if (a.layer) a.finish() else vm.reset()
     }, { vm.change(TextFieldValue()) }, {
-        if (home.value.composition != null || home.value.text.isBlank()) a.say("検索する文字を確定してください")
-        else a.overlay = Overlay.Web
+        a.chooseWeb(home.value.text)
     }, { a.go(Page.Apps) }, a::enter, { a.overlay = Overlay.More }, autofocus = a.page == Page.Home,
-        webIcon = { Text("↗") }, libraryIcon = { LibraryGlyph() })
+        webIcon = { Icon(androidx.compose.ui.res.painterResource(R.drawable.search_external), null) }, libraryIcon = { LibraryGlyph() })
 }
 
 @Composable
@@ -110,36 +109,48 @@ internal fun Keys(a: PaletteActivity, home: HomeState, apps: List<Entry>, versio
 internal fun Results(a: PaletteActivity, home: HomeState, layer: Boolean) {
     val query = home.value.text
     val scroll = rememberLazyListState()
-    LaunchedEffect(query, home.selection, home.retryEnter) {
-        val row = home.selection + if (home.retryEnter) 1 else 0
+    LaunchedEffect(query, home.selection) {
+        val row = home.selection
         if (home.selection == 0) scroll.scrollToItem(0)
         else if (scroll.layoutInfo.visibleItemsInfo.none { it.index == row }) scroll.scrollToItem(row)
     }
-    val ready = query.isNotBlank() && !home.busy && home.value.composition == null && home.failure == null
-    val sites = if (ready) Destinations.order(a.prefs) else emptyList()
+    // Keep local matches nearest the keyboard. The explicit Web button remains available.
+    val sites = if (home.completeMiss) Destinations.order(a.prefs) else emptyList()
+    var waiting by remember(query, home.busy) { mutableStateOf(false) }
+    LaunchedEffect(query, home.busy) {
+        if (home.busy) {
+            kotlinx.coroutines.delay(Duration.short3.toLong())
+            waiting = true
+        }
+    }
     // Home lays out index zero at the bottom. Read visible rows top to bottom.
-    LazyColumn(Modifier.fillMaxWidth().semantics {
+    LazyColumn(Modifier.fillMaxWidth().then(if (layer) Modifier else Modifier.fillMaxHeight()).semantics {
         isTraversalGroup = true
         liveRegion = LiveRegionMode.Polite
-        if (ready) stateDescription = "端末の候補${home.hits.size}件"
+        if (home.ready && home.catalogWarning == null) stateDescription = "端末の候補${home.hits.size}件"
     }, state = scroll, reverseLayout = !layer) {
-        if (home.retryEnter) item {
-            Text("候補を確認して、もう一度決定してください", Modifier.padding(Space.xs))
-        }
         itemsIndexed(home.hits) { i, entry ->
             val alias = entry.alias().orEmpty().takeIf { it.isNotBlank() && it.contains(query, true) }
             val reading = alias ?: if (entry.icon() == null) "" else AppCatalog.key(entry).drop(1).takeUnless { it.equals(entry.title(), true) }.orEmpty()
             val at = reading.indexOf(query, ignoreCase = true)
-            ResultRow(ResultRowState(entry.title(), home.selection == i, if (at >= 0) reading else "",
-                at, if (at >= 0) at + query.length else 0, alias),
-                { if (a.home.state.value == home) a.open(entry) },
+            ResultRow(ResultRowState(entry.title(), home.ready && home.selection == i, if (at >= 0) reading else "",
+                at, if (at >= 0) at + query.length else 0, alias, enabled = home.ready,
+                retry = home.retryEnter),
+                { if (a.page == Page.Home && a.overlay == null && a.home.state.value === home && home.ready) a.open(entry) },
                 Modifier.semantics { traversalIndex = if (layer) i.toFloat() else -(i + 1f) }, icon = { EntryIcon(entry) })
         }
-        if (home.catalogWarning != null) item { Text(home.catalogWarning, Modifier.padding(Space.xs)) }
-        if (home.failure != null) item { Text(home.failure, Modifier.padding(Space.m)) }
-        if (ready && home.hits.isEmpty() && home.catalogWarning == null) item {
+        if (waiting && home.committed) item {
+            Text(if (home.hits.isEmpty()) "検索中…" else "更新中…", Modifier.padding(Space.xs))
+        }
+        val warning = home.failure ?: home.catalogWarning
+        if (warning != null && query.isNotBlank() && !home.busy) item {
+            TextButton(onClick = { a.home.reload() }) { Text("$warning　再試行") }
+        }
+        if (home.completeMiss) item {
             Column(Modifier.padding(horizontal = Space.m, vertical = Space.xs)) {
-                Text(if (sites.isEmpty()) "端末に一致する候補はありません" else "端末に候補なし・決定でWeb検索先を選択",
+                val offer = sites.isNotEmpty() || WebRequest.directLink(query) != null
+                val prompt = if (home.retryEnter) "再度決定" else "決定"
+                Text(if (offer) "端末に候補なし・${prompt}でWeb検索先を選択" else "端末に一致する候補はありません",
                     style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = { a.learning = query.trim(); a.go(Page.Apps) }) {
                     Text("アプリを選んで、今の入力を読みとして覚える")
@@ -149,7 +160,7 @@ internal fun Results(a: PaletteActivity, home: HomeState, layer: Boolean) {
         itemsIndexed(sites) { i, id ->
             val site = Destinations.all[id]
             ResultRow(ResultRowState(site.name() + " で検索", false), {
-                if (a.home.state.value == home) a.web(query, URI.create(site.link(query)))
+                if (a.home.state.value === home && a.page == Page.Home && a.overlay == null) a.web(query, URI.create(site.link(query)))
             }, Modifier.semantics {
                 val index = home.hits.size + i + 1f
                 traversalIndex = if (layer) index else -index

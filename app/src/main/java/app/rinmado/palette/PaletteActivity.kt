@@ -286,9 +286,20 @@ open class PaletteActivity : ComponentActivity() {
             if (layer) finish()
         }
     }
+    internal fun chooseWeb(query: String) {
+        val current = home.state.value
+        if (page != Page.Home || overlay != null || current.value.text != query) return
+        when {
+            !current.committed -> say("検索する文字を確定してください")
+            Destinations.order(prefs).isEmpty() && WebRequest.directLink(query) == null ->
+                say("Web検索先が設定されていません")
+            else -> overlay = Overlay.Web
+        }
+    }
+
     internal fun enter() = home.enter submit@{ hit ->
         if (!active || page != Page.Home || overlay != null) return@submit
-        if (hit != null) open(hit) else overlay = Overlay.Web
+        if (hit != null) open(hit) else chooseWeb(home.state.value.value.text)
     }
     internal fun perform(action: String) {
         when (action) {
