@@ -23,9 +23,15 @@ internal data class HomeState(
     val manual: Boolean = false,
     val busy: Boolean = false,
     val failure: String? = null,
+    val catalogWarning: String? = null,
+    val retryEnter: Boolean = false,
 ) {
     val editing get() = manual || ime || value.text.isNotEmpty()
     val selected get() = hits.getOrNull(selection)
+    val committed get() = value.text.isNotBlank() && value.composition == null
+    val ready get() = committed && !busy && failure == null
+    val completeMiss get() = ready && hits.isEmpty() && catalogWarning == null
+    val canSubmit get() = ready && (selected != null || completeMiss)
 }
 
 internal fun interface Finder { fun find(query: String): List<Entry> }
@@ -36,7 +42,7 @@ internal class HomeViewModel(private val injected: Finder? = null) : ViewModel()
     private val main by lazy { Handler(Looper.getMainLooper()) }
     private var lookup: Future<*>? = null
     private var generation = 0L
-    private var loadId = 0L
+    @Volatile private var loadId = 0L
     private val mutable = MutableStateFlow(HomeState())
     val state = mutable.asStateFlow()
     private var current: HomeState
@@ -45,26 +51,36 @@ internal class HomeViewModel(private val injected: Finder? = null) : ViewModel()
     private val catalog = MutableStateFlow<Catalog.Data?>(null)
     val apps = catalog.asStateFlow()
     private var source: Catalog? = null
-    private var pending: Pair<Long, () -> Unit>? = null
+    private class Pending(val target: String?, val deadline: Long, val action: (Entry?) -> Unit)
+    private var pending: Pending? = null
     fun bind(model: Catalog): Catalog = source ?: model.also { source = it }
-    fun reload() {
+    fun reload(clockTick: Boolean = false) {
         val model = source ?: return
         val job = ++loadId
         lookup?.cancel(true)
         worker.execute {
+            if (job != loadId) return@execute
             try {
-                val data = model.load()
+                val data = model.load(clockTick)
                 val packages = data.all().mapNotNull { it.icon()?.packageName }.toSet()
                 main.post {
                     if (job == loadId) {
                         if (NoticeListener.includeNew(model.prefs, packages)) NoticeListener.changed()
                         catalog.value = data
+                        current = current.copy(catalogWarning =
+                            if (data.unavailable()) "一部の検索先を読み込めませんでした" else null)
                     }
                 }
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
             } catch (_: RuntimeException) {
-                main.post { if (job == loadId) current = current.copy(failure = "アプリ一覧を読み込めませんでした") }
+                model.invalidate()
+                main.post {
+                    if (job == loadId) {
+                        catalog.value = null
+                        current = current.copy(catalogWarning = "アプリ一覧を読み込めませんでした")
+                    }
+                }
             }
         }
         change(current.value, true)
@@ -82,9 +98,10 @@ internal class HomeViewModel(private val injected: Finder? = null) : ViewModel()
         generation++
         pending = null
         lookup?.cancel(true)
-        current = HomeState(ime = ime)
+        current = HomeState(ime = ime, catalogWarning = current.catalogWarning)
     }
     fun keyboard(mode: AbcKeyboardMode, shift: Boolean = false) {
+        pending = null
         current = current.copy(mode = mode, shift = shift)
     }
     fun input(ime: Boolean, manual: Boolean = false) {
@@ -99,24 +116,38 @@ internal class HomeViewModel(private val injected: Finder? = null) : ViewModel()
         current = current.copy(shift = false)
     }
     fun change(v: TextFieldValue, force: Boolean = false) {
+        if (v.composition != null) pending = null
         if (current.value.text == v.text && !force) {
             current = current.copy(value = v)
             return
         }
         lookup?.cancel(true)
-        val id = begin(v)
+        val id = if (force && current.value.text == v.text) {
+            // Retain only app rows. A refresh may have been triggered by a permission change.
+            val selected = current.selected
+            val kept = if (selected?.kind() == DeviceIndex.Kind.APP)
+                current.hits.filter { it.kind() == DeviceIndex.Kind.APP } else emptyList()
+            current = current.copy(hits = kept, selection = kept.indexOf(selected).coerceAtLeast(0),
+                busy = v.text.isNotBlank(), failure = null)
+            ++generation
+        } else begin(v)
         if (v.text.isBlank()) return
         val finder = injected ?: source?.let { Finder(it::find) } ?: return
         lookup = worker.submit {
             try {
                 val found = finder.find(v.text)
-                main.post { publish(id, found) }
+                val partial = source?.incomplete() == true
+                main.post {
+                    if (generation == id && partial)
+                        current = current.copy(catalogWarning = "一部の検索先を読み込めませんでした")
+                    publish(id, found)
+                }
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
             } catch (_: RuntimeException) {
                 main.post { if (generation == id) {
                     pending = null
-                    current = current.copy(busy = false, failure = "検索できませんでした")
+                    current = current.copy(hits = emptyList(), selection = 0, busy = false, failure = "検索できませんでした")
                 } }
             }
         }
@@ -124,16 +155,21 @@ internal class HomeViewModel(private val injected: Finder? = null) : ViewModel()
     fun begin(v: TextFieldValue): Long {
         pending = null
         current = current.copy(value = v, hits = emptyList(), selection = 0,
-            busy = v.text.isNotBlank(), failure = null)
+            busy = v.text.isNotBlank(), failure = null, retryEnter = false)
         return ++generation
     }
     fun publish(id: Long, results: List<Entry>) {
         if (generation != id) return
-        current = current.copy(hits = results, busy = false)
-        val deferred = pending
+        val selected = current.selected?.id()
+        val index = results.indexOfFirst { it.id() == selected }.coerceAtLeast(0)
+        current = current.copy(hits = results, selection = index, busy = false, failure = null)
+        val deferred = pending ?: return
         pending = null
-        if (deferred != null && deferred.first >= System.nanoTime() && current.value.composition == null)
-            deferred.second()
+        if (!current.canSubmit) return
+        if (deferred.deadline < android.os.SystemClock.uptimeMillis() ||
+            deferred.target != null && deferred.target != current.selected?.id()) {
+            current = current.copy(retryEnter = true)
+        } else deferred.action(current.selected)
     }
     fun select(delta: Int) {
         pending = null
@@ -141,9 +177,22 @@ internal class HomeViewModel(private val injected: Finder? = null) : ViewModel()
             current = current.copy(selection = (current.selection + delta).coerceIn(current.hits.indices))
     }
     fun enter(action: (Entry?) -> Unit) {
-        if (current.value.composition != null || current.value.text.isBlank() || current.failure != null) return
-        if (!current.busy) action(current.selected)
-        else pending = (System.nanoTime() + SearchSession.ENTER_WINDOW_MS * 1_000_000L) to { action(current.selected) }
+        if (!current.committed || current.failure != null) return
+        current = current.copy(retryEnter = false)
+        if (!current.busy) {
+            if (current.canSubmit) action(current.selected)
+            return
+        }
+        if (pending != null) return
+        val deadline = android.os.SystemClock.uptimeMillis() + SearchSession.ENTER_WINDOW_MS
+        val request = Pending(current.selected?.id(), deadline, action)
+        pending = request
+        main.postAtTime({
+            if (pending === request) {
+                pending = null
+                current = current.copy(retryEnter = true)
+            }
+        }, deadline)
     }
     fun cancelEnter() { pending = null }
     override fun onCleared() {

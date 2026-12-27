@@ -19,7 +19,9 @@ class SettingsMigrationTest {
             val catalog = Catalog(app, prefs)
             val data = catalog.load()
             val own = data.all().single { it.icon()?.packageName == app.packageName }
-            assertEquals("Rinmado", own.title())
+            val title = if (app.packageName.endsWith(".trial")) "Rinmado 試用版" else "Rinmado"
+            assertEquals(title, own.title())
+            assertEquals("$title 通知プレビュー", app.getString(R.string.notice_listener_label))
             assertTrue(catalog.find("rinmado").contains(own))
             assertFalse(data.quick().contains(own))
         } finally {
@@ -93,6 +95,14 @@ class SettingsMigrationTest {
         assertEquals(setOf("3"), prefs.getStringSet("board.owned", null))
         assertTrue(prefs.getBoolean("notice.levelsMigrated", false))
         keep.forEach { (key, value) -> assertEquals(value, prefs.all[key]) }
+    }
+
+    @Test fun paletteRoundTripsWithoutReassigningSavedIds() {
+        for (id in 0..5) {
+            val bytes = SettingsBackup.encode(mapOf("palette" to id))
+            assertEquals(id, SettingsBackup.decode(bytes.inputStream())["palette"])
+        }
+        assertTrue(runCatching { SettingsBackup.encode(mapOf("palette" to 6)) }.isFailure)
     }
 
     @Test fun malformedImportsDoNotChangePreferences() {

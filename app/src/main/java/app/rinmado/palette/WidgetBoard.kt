@@ -1,5 +1,7 @@
 package app.rinmado.palette
 
+import androidx.core.content.edit
+
 import android.app.Activity
 import android.content.Intent
 import android.content.SharedPreferences
@@ -23,22 +25,25 @@ private class PlacementPreferences(private val prefs: SharedPreferences) : Board
 
     override fun write(current: String, previous: String): Boolean {
         val before = listOf(BoardViewModel.CURRENT, BoardViewModel.PREVIOUS).associateWith(::read)
-        if (prefs.edit().putString(BoardViewModel.PREVIOUS, previous)
-                .putString(BoardViewModel.CURRENT, current).commit()) return true
+        // The KTX edit helper returns Unit. The board must know whether storage succeeded.
+        val transaction = prefs.edit()
+        transaction.putString(BoardViewModel.PREVIOUS, previous)
+        transaction.putString(BoardViewModel.CURRENT, current)
+        if (transaction.commit()) return true
         // commit() may have replaced the in-process snapshot despite a disk failure.
-        val rollback = prefs.edit()
-        before.forEach { (key, value) ->
-            when (value) {
-                is String -> rollback.putString(key, value)
-                is Int -> rollback.putInt(key, value)
-                is Boolean -> rollback.putBoolean(key, value)
-                is Long -> rollback.putLong(key, value)
-                is Float -> rollback.putFloat(key, value)
-                is Set<*> -> rollback.putStringSet(key, value.filterIsInstance<String>().toSet())
-                else -> rollback.remove(key)
+        prefs.edit(commit = true) {
+            before.forEach { (key, value) ->
+                when (value) {
+                    is String -> putString(key, value)
+                    is Int -> putInt(key, value)
+                    is Boolean -> putBoolean(key, value)
+                    is Long -> putLong(key, value)
+                    is Float -> putFloat(key, value)
+                    is Set<*> -> putStringSet(key, value.filterIsInstance<String>().toSet())
+                    else -> remove(key)
+                }
             }
         }
-        rollback.commit()
         return false
     }
 }

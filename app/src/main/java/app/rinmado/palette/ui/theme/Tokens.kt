@@ -33,6 +33,7 @@ object Size {
     val cardIcon: Dp = 40.dp      // 通知カードのアプリアイコン
     val keyRowStandard: Dp = 48.dp
     val keyRowRoomy: Dp = 56.dp
+    val compactHintMinimum: Dp = 10.dp
     val keyInset: Dp = 2.dp       // キーの見た目の隙間（タッチ境界は共有）
     val searchField: Dp = 56.dp
     val resultRow: Dp = 60.dp
@@ -88,6 +89,7 @@ object TypeMetric {
     val key = 21.sp
     val noSpacing = 0.sp
     val keyHint = 10.sp
+    val keyHintLine = 1.15.em
     val date = 18.sp
     val clockLetterSpacing = (-0.04).em
 }

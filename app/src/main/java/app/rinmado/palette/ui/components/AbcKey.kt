@@ -7,8 +7,8 @@
 package app.rinmado.palette.ui.components
 
 import android.content.res.Configuration
-import app.rinmado.palette.ui.theme.LocalPalette
-import app.rinmado.palette.ui.theme.Palette
+import app.rinmado.palette.ui.theme.LocalHomeStyle
+import app.rinmado.palette.ui.theme.KeyStyle
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.graphics.luminance
@@ -91,6 +91,7 @@ fun AbcKey(
     haptics: Boolean = true,
     onRepeat: (() -> Unit)? = null,
     clickHaptic: HapticFeedbackType = HapticFeedbackType.KeyboardTap,
+    interactive: Boolean = true,
     assignmentIcon: (@Composable () -> Unit)? = null,
 ) {
     val interactions = remember { MutableInteractionSource() }
@@ -145,8 +146,9 @@ fun AbcKey(
     val colors = MaterialTheme.colorScheme
     val down = state.enabled && (state.pressed || touched)
     val assignment = state.assignmentLabel.takeIf { state.fnVisible }
-    val celadon = LocalPalette.current == Palette.Celadon
-    val signal = LocalPalette.current == Palette.Signal
+    val celadon = LocalHomeStyle.current.keys == KeyStyle.Window
+    val signal = LocalHomeStyle.current.keys == KeyStyle.Round
+    val print = LocalHomeStyle.current.keys == KeyStyle.Print
     val darkSignal = signal && colors.surface.luminance() < 0.5f
     val signalLetter = signal && !state.functionKey && !state.fnVisible
     val round = signalLetter && LocalDensity.current.fontScale <= 1.3f
@@ -158,8 +160,10 @@ fun AbcKey(
         state.fnVisible -> MaterialTheme.shapes.small
         else -> WindowKey
     }
-    val accent = down || state.toggled || state.enterKey
+    val printing = print && state.enterKey && state.enterAction != EnterAction.Idle
+    val accent = down || state.toggled || (state.enterKey && (!print || printing))
     val background = when {
+        print && state.enterKey && !accent -> colors.surfaceContainerHighest
         signal && state.enterKey && !down -> SignalRed
         signal && down -> colors.onSurface
         celadon && state.enterKey && !down -> if (colors.surface.luminance() < 0.5f) colors.tertiary else colors.tertiaryContainer
@@ -203,12 +207,13 @@ fun AbcKey(
                 selected = state.toggled
             }
             .combinedClickable(
-                enabled = state.enabled,
+                enabled = state.enabled && interactive,
                 role = Role.Button,
                 interactionSource = interactions,
                 indication = null,
                 hapticFeedbackEnabled = haptics,
                 onLongClick = repeatLongClick,
+                onLongClickLabel = if (state.fnVisible) "割り当てを変更" else null,
                 onClick = {
                     if (haptics) feedback.performHapticFeedback(clickHaptic)
                     onClick()
@@ -224,6 +229,22 @@ fun AbcKey(
                     else Modifier.clip(keyShape).background(background)),
             contentAlignment = Alignment.Center,
         ) {
+            if (print && (state.label == "空白" || printing)) {
+                Box(Modifier.matchParentSize().drawBehind {
+                    val stroke = Size.keyInset.toPx()
+                    if (printing) {
+                        drawLine(colors.tertiaryContainer, androidx.compose.ui.geometry.Offset(0f, size.height),
+                            androidx.compose.ui.geometry.Offset(size.width, size.height), stroke * 3)
+                        drawLine(colors.tertiaryContainer, androidx.compose.ui.geometry.Offset(size.width, 0f),
+                            androidx.compose.ui.geometry.Offset(size.width, size.height), stroke * 3)
+                    } else if (!down) {
+                        val bar = androidx.compose.ui.geometry.Size(size.width * .22f, stroke)
+                        val at = androidx.compose.ui.geometry.Offset(center.x - bar.width / 2, size.height - stroke * 2)
+                        drawRect(colors.tertiaryContainer, at + androidx.compose.ui.geometry.Offset(stroke * 2, stroke), bar)
+                        drawRect(colors.primary, at, bar)
+                    }
+                })
+            }
             if (ripple) {
                 // Echo the lake on the clock. The middle of the key stays clear for the label.
                 Box(Modifier.matchParentSize().drawBehind {
@@ -247,25 +268,37 @@ fun AbcKey(
                 if (assignment != null && assignmentIcon != null) {
                     Box(Modifier.size(Size.iconSmall), contentAlignment = Alignment.Center) { assignmentIcon() }
                     val large = LocalDensity.current.fontScale > 1.15f
-                    Text(assignment, style = MaterialTheme.typography.labelSmall.copy(
+                    val short = windowArea().height < Size.compactHeight
+                    if (short && large) {
+                        // Fit the label below the icon; the full assignment remains in semantics.
+                        val style = MaterialTheme.typography.labelSmall
+                        BasicText(assignment, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            style = style.copy(color = foreground, letterSpacing = TypeMetric.noSpacing,
+                                textAlign = TextAlign.Center, lineHeight = TypeMetric.keyHintLine),
+                            autoSize = TextAutoSize.StepBased(
+                                minFontSize = with(LocalDensity.current) { Size.compactHintMinimum.toSp() },
+                                maxFontSize = style.fontSize))
+                    } else Text(assignment, style = MaterialTheme.typography.labelSmall.copy(
                         letterSpacing = TypeMetric.noSpacing, fontSize = if (large) MaterialTheme.typography.labelSmall.fontSize
                             else TypeMetric.keyHint), color = foreground,
                         maxLines = if (large) 3 else 1, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
                 } else {
                     val symbol = when (state.label) {
-                        "↵" -> R.drawable.key_enter
+                        "↵" -> if (state.enterAction == EnterAction.ChooseWeb) R.drawable.search_external else R.drawable.key_enter
                         "⇧" -> R.drawable.key_shift
                         "⌫" -> R.drawable.key_delete
                         else -> null
                     }
                     if (symbol != null) Icon(painterResource(symbol), null, Modifier.size(Size.icon), tint = foreground)
-                    else if ((signal || celadon) && state.functionKey && state.label.length == 3) {
+                    else if (state.functionKey && state.label.length == 3) {
                         val style = MaterialTheme.typography.titleMedium
                         BasicText(state.label, maxLines = 1, style = style.copy(color = foreground,
                             fontFamily = if (signal) FontFamily.Monospace else style.fontFamily),
                             autoSize = TextAutoSize.StepBased(minFontSize = TypeMetric.keyHint, maxFontSize = style.fontSize))
                     } else Text(state.label, style = when {
                         state.fnVisible -> MaterialTheme.typography.labelSmall
+                        print && !state.functionKey -> MaterialTheme.typography.titleLarge.copy(
+                            fontSize = TypeMetric.key, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                         signal && state.functionKey -> MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace)
                         signal -> MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace, fontSize = TypeMetric.key)
                         state.functionKey -> MaterialTheme.typography.titleMedium

@@ -2,7 +2,7 @@ package app.rinmado.palette;
 
 /** Per surface, confined to the UI thread. No Activity, Android key or Intent dependencies. */
 final class SearchSession {
-    static final long ENTER_WINDOW_MS = 150;
+    static final long ENTER_WINDOW_MS = 800;
     private int revision, displayed = -1;
     private boolean awaitingInput, executing;
     private long deadline = -1;

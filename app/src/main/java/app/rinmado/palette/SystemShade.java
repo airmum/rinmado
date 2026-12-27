@@ -8,7 +8,7 @@ final class SystemShade {
 
     static boolean open(Context context) {
         try {
-            Object statusBar = context.getSystemService("statusbar");
+            var statusBar = context.getSystemService(android.app.StatusBarManager.class);
             if (statusBar == null) return false;
             // Android grants EXPAND_STATUS_BAR, but this entry point is outside the public SDK.
             statusBar.getClass().getMethod("expandNotificationsPanel").invoke(statusBar);

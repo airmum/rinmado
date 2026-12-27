@@ -31,13 +31,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.SecureFlagPolicy
 import app.rinmado.palette.ui.theme.Size
 import app.rinmado.palette.ui.theme.Space
@@ -50,7 +48,7 @@ fun RinmadoBottomSheet(
     modifier: Modifier = Modifier,
     isTwoPane: Boolean = false,
     boardLeft: Boolean = true,
-    availableWidth: Dp = LocalConfiguration.current.screenWidthDp.dp,
+    availableWidth: Dp = windowArea().width,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val windowWidth = availableWidth

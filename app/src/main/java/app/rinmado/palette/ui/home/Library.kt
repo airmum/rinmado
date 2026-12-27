@@ -22,7 +22,7 @@ import app.rinmado.palette.DeviceIndex.Entry
 import app.rinmado.palette.ui.components.*
 import app.rinmado.palette.ui.theme.*
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.provider.Settings
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.input.pointer.pointerInput
@@ -59,7 +59,16 @@ internal fun Library(a: PaletteActivity, apps: List<Entry>) {
             .sortedWith(compareBy<DeviceIndex.Entry> { Match.normalized(it.title()) != key }
                 .thenByDescending { counts[it.id()] ?: 0 })
     }
+    fun leave() {
+        if (a.page != Page.Apps || a.overlay != null) return
+        if (filtering) {
+            filtering = false
+            query = ""
+        } else a.back()
+    }
     fun choose(e: Entry) {
+        // The outgoing drawer remains composed during the transition home.
+        if (a.page != Page.Apps || a.overlay != null) return
         if (a.learning.isEmpty()) a.open(e)
         else {
             val alias = (e.alias().orEmpty().split(" ") + a.learning).filter { it.isNotBlank() }.distinct().joinToString(" ")
@@ -69,13 +78,13 @@ internal fun Library(a: PaletteActivity, apps: List<Entry>) {
             a.say("${e.title()} の読みを覚えました")
         }
     }
-    val config = LocalConfiguration.current
-    val prefix = if (config.screenWidthDp >= Size.wide.value) "inner" else "outer"
+    val width = windowArea().width.value.toInt()
+    val prefix = if (width >= Size.wide.value) "inner" else "outer"
     val mode = a.prefs.getInt(prefix + "Library", AppLayout.AUTO)
     val count = a.prefs.getInt(prefix + "Columns", 0)
     val columns = if (mode == AppLayout.LIST) 1 else if (count == 0)
-        AppLayout.libraryColumns(mode, a.prefs.getInt(prefix + "Density", 1), config.screenWidthDp - Size.touch.value.toInt(), config.fontScale)
-        else count.coerceIn(1, ((config.screenWidthDp - Size.touch.value) / Size.appIconLarge.value).toInt().coerceAtLeast(1))
+        AppLayout.libraryColumns(mode, a.prefs.getInt(prefix + "Density", 1), width - Size.touch.value.toInt(), LocalDensity.current.fontScale)
+        else count.coerceIn(1, ((width - Size.touch.value) / Size.appIconLarge.value).toInt().coerceAtLeast(1))
     // Keep a letter and its icons inside the same lazy item, including variable-height labels.
     val initials = remember(rows, query) {
         if (query.isNotBlank()) return@remember List(rows.size) { "" }
@@ -104,7 +113,7 @@ internal fun Library(a: PaletteActivity, apps: List<Entry>) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(query) { if (lines.isNotEmpty()) grid.scrollToItem(0) }
     LaunchedEffect(filtering) { if (filtering) focus.requestFocus() }
-    BackHandler(enabled = filtering && a.overlay == null) { filtering = false; query = "" }
+    BackHandler(enabled = a.page == Page.Apps && filtering && a.overlay == null) { leave() }
     var offset by remember { mutableFloatStateOf(0f) }
     val slide by animateFloatAsState(offset, if (offset > 0f) snap() else dragSpring(), label = "drawer pull")
     val motion = rememberMotionScale()
@@ -114,20 +123,20 @@ internal fun Library(a: PaletteActivity, apps: List<Entry>) {
         Column(Modifier.fillMaxWidth().pointerInput(a) {
             detectVerticalDragGestures(
                 onDragCancel = { offset = 0f },
-                onDragEnd = { if (offset >= Size.touch.toPx()) a.back(); offset = 0f },
+                onDragEnd = { if (offset >= Size.touch.toPx()) leave(); offset = 0f },
             ) { change, delta -> change.consume(); offset = (offset + delta).coerceAtLeast(0f) }
         }) {
             Box(Modifier.align(Alignment.CenterHorizontally).padding(top = Space.xs)
                 .width(Size.cardIcon).height(Space.xxs).background(MaterialTheme.colorScheme.outlineVariant,
                     MaterialTheme.shapes.extraSmall))
             Row(Modifier.padding(Space.xs), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = a::back, modifier = Modifier.semantics { contentDescription = "戻る" }) {
+                IconButton(onClick = ::leave, modifier = Modifier.semantics { contentDescription = "戻る" }) {
                     Text("←", style = MaterialTheme.typography.titleLarge)
                 }
                 if (filtering) {
                     OutlinedTextField(query, { query = it }, Modifier.weight(1f).focusRequester(focus),
                         singleLine = true, label = { Text("アプリを検索") })
-                    IconButton(onClick = { filtering = false; query = "" },
+                    IconButton(onClick = ::leave,
                         modifier = Modifier.semantics { contentDescription = "検索を閉じる" }) { Text("×") }
                 } else {
                     Text("アプリ一覧", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
@@ -151,7 +160,7 @@ internal fun Library(a: PaletteActivity, apps: List<Entry>) {
                         if (!change.pressed) {
                             if (pulling) {
                                 change.consume()
-                                if (offset >= Size.touch.toPx()) a.back()
+                                if (offset >= Size.touch.toPx()) leave()
                             }
                             break
                         }
@@ -185,7 +194,8 @@ internal fun Library(a: PaletteActivity, apps: List<Entry>) {
                     else TextButton(onClick = { indexOpen = true }, modifier = Modifier.size(Size.touch)
                         .semantics { contentDescription = "$letter、索引を開く" },
                         contentPadding = PaddingValues(Size.zero)) {
-                        Text(letter, style = MaterialTheme.typography.labelMedium, maxLines = 2)
+                        Text(if (LocalDensity.current.fontScale > 1.3f) letter.take(1) else letter,
+                            style = MaterialTheme.typography.labelMedium, maxLines = 1)
                     }
                 }
             }
@@ -214,7 +224,8 @@ internal fun Options(a: PaletteActivity) {
     val menu = a.overlay ?: return
     val app = a.selectedApp
     val dismiss = { a.overlay = null }
-    val query = a.home.state.value.value.text
+    val home by a.home.state.collectAsState()
+    val query = remember(menu) { home.value.text }
     val secure = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn)
     if (menu == Overlay.Alias && app != null) {
         var alias by remember(app) { mutableStateOf(app.alias().orEmpty()) }
@@ -251,22 +262,27 @@ internal fun Options(a: PaletteActivity) {
             }
             choices["別名を編集"] = { a.overlay = Overlay.Alias }
             choices["アプリ情報"] = { a.launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.parse("package:" + app.icon().packageName))) }
+                ("package:" + app.icon().packageName).toUri())) }
             app.title()
         }
         Overlay.Web -> {
             Destinations.order(a.prefs).forEach { index ->
                 val site = Destinations.all[index]
-                choices[site.name()] = { a.web(URI.create(site.link(query))) }
+                choices[site.name()] = { a.web(query, URI.create(site.link(query))) }
             }
-            WebRequest.directLink(query)?.let { link -> choices["リンクを開く"] = { a.web(link) } }
-            if (choices.isEmpty()) "検索先がありません" else "Web で検索"
+            WebRequest.directLink(query)?.let { link -> choices["リンクを開く"] = { a.web(query, link) } }
+            if (choices.isEmpty()) "検索先がありません" else "ブラウザーで検索"
         }
         else -> return
     }
-    AlertDialog(onDismissRequest = dismiss, properties = secure, title = { Text(title) },
+    AlertDialog(onDismissRequest = dismiss, properties = secure,
+        title = if (menu == Overlay.Web) null else ({ Text(title) }),
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (menu == Overlay.Web) {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    Text("検索語　$query")
+                }
                 choices.forEach { (label, action) ->
                     Box(Modifier.fillMaxWidth().heightIn(min = Size.touch).clickable { dismiss(); action() },
                         contentAlignment = Alignment.CenterStart) { Text(label) }

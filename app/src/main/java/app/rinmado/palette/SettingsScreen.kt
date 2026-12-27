@@ -1,5 +1,7 @@
 package app.rinmado.palette
 
+import androidx.core.content.edit
+
 import android.content.SharedPreferences
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -135,7 +137,7 @@ internal class SettingsState(
     fun matches(vararg terms: String) = terms.any { it.contains(query, ignoreCase = true) }
 
     fun update(block: SharedPreferences.Editor.() -> Unit) {
-        prefs.edit().apply(block).apply()
+        prefs.edit(action = block)
         a.changed()
     }
 
@@ -204,7 +206,7 @@ internal fun SettingsChoice(title: String, detail: String, labels: List<String>,
 internal fun SettingsConfirm(title: String, detail: String, label: String, dismiss: () -> Unit,
                              confirm: () -> Unit) {
     AlertDialog(onDismissRequest = dismiss, properties = settingsSecure,
-        title = { Text(title) }, text = { Text(detail) },
+        title = { Text(title) }, text = { Text(detail, Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = { TextButton(onClick = { dismiss(); confirm() }) { Text(label) } },
         dismissButton = { TextButton(onClick = dismiss) { Text("取消") } })
 }

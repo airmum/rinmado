@@ -3,6 +3,7 @@ package app.rinmado.palette
 import android.content.Context
 import android.os.SystemClock
 import android.view.MotionEvent
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.rinmado.palette.NoticeListener.Item
@@ -26,15 +27,28 @@ internal data class NoticeState(
 
 internal val Item.identity get() = "${time()}:${pkg()}:${id()}"
 
+internal fun NoticeState.filtered(pkg: String?) = items.filter { pkg == null || it.pkg() == pkg }
+
+private val Item.replyKey get() = pkg() to id()
+
 class NoticeViewModel : ViewModel() {
+    // Keep drafts only while the reply surface and notification are both present.
+    private val drafts = mutableStateMapOf<Pair<String, String>, String>()
+    internal fun draft(item: Item) = drafts[item.replyKey].orEmpty()
+    internal fun editDraft(item: Item, value: String) {
+        if (value.isEmpty()) drafts.remove(item.replyKey)
+        else if (item.canReply() && item in state.value.items) drafts[item.replyKey] = value
+    }
+    internal fun clearDrafts() = drafts.clear()
+
     private val mutable = MutableStateFlow(NoticeState())
     internal val state = mutable.asStateFlow()
-    private var context: Context? = null
+    private var context: android.app.Application? = null
     private var retry: Job? = null
     private val observer = Runnable { context?.let(::refresh) }
 
     fun resume(activity: Context) {
-        val app = activity.applicationContext
+        val app = activity.applicationContext as android.app.Application
         context = app
         NoticeListener.observers.add(observer)
         val enabled = app.getSharedPreferences("rinmado", 0).getBoolean(NoticeListener.ENABLED, true)
@@ -57,6 +71,7 @@ class NoticeViewModel : ViewModel() {
 
     fun pause() {
         retry?.cancel()
+        clearDrafts()
         context = null
         NoticeListener.observers.remove(observer)
         mutable.value = NoticeState()
@@ -77,6 +92,10 @@ class NoticeViewModel : ViewModel() {
         fresh: List<Item>, permitted: Boolean = true, enabled: Boolean = true, autoAdvance: Boolean = true,
     ) {
         val items = if (enabled && permitted) fresh.toList() else emptyList()
+        if (drafts.isNotEmpty()) {
+            val live = items.filter { it.canReply() }.map { it.replyKey }.toSet()
+            drafts.keys.toList().filterNot(live::contains).forEach(drafts::remove)
+        }
         mutable.update { old ->
             val strip = if (old.items == items) old.strip else old.strip.copy(
                 generation = old.strip.generation + 1, index = 0, cycleComplete = false,

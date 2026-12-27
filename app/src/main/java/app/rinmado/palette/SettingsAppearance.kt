@@ -24,9 +24,11 @@ internal fun SettingsState.AppearanceSettings() {
     Preview(setOf("theme", "palette"), "明暗 配色 画面全体の明るさ キーやボタンの色", {
         RinmadoTheme(Appearance.from(int("theme", 1)), Palette.from(int("palette", 2))) {
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
+                .clearAndSetSemantics { contentDescription = "配色とキーの見本" }
                 .padding(Space.s), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("配色とキーの見本", style = MaterialTheme.typography.labelMedium)
                 Surface(shape = MaterialTheme.shapes.medium) {
-                    if (LocalPalette.current == Palette.Signal || LocalPalette.current == Palette.Celadon)
+                    if (LocalHomeStyle.current.clock != ClockFace.Type)
                         ClockDisplay(ClockDisplayState(), Modifier.padding(Space.xs))
                     else Text("7:42", Modifier.padding(Space.xs), style = MaterialTheme.typography.headlineMedium)
                 }
@@ -34,8 +36,8 @@ internal fun SettingsState.AppearanceSettings() {
                     Text("アプリを検索", Modifier.fillMaxWidth().padding(Space.s))
                 }
                 Row(Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)) {
-                    "ABCDE".forEach { AbcKey(AbcKeyState(it.toString()), {}, Modifier.weight(1f)) }
-                    AbcKey(AbcKeyState("↵", functionKey = true, enterKey = true), {}, Modifier.weight(1f))
+                    "ABCDE".forEach { AbcKey(AbcKeyState(it.toString()), {}, Modifier.weight(1f), interactive = false) }
+                    AbcKey(AbcKeyState("↵", functionKey = true, enterKey = true), {}, Modifier.weight(1f), interactive = false)
                 }
             }
         }
@@ -52,13 +54,7 @@ internal fun SettingsState.AppearanceSettings() {
                     val colors = MaterialTheme.colorScheme
                     Row(Modifier.size(Size.touch, Size.iconSmall).clip(CircleShape)
                         .border(Size.outline, edge, CircleShape)) {
-                        val accent = when (palettes[index]) {
-                            Palette.Signal -> SignalRed
-                            Palette.Celadon -> if (colors.surface == CeladonLight.surface) colors.tertiaryContainer else colors.tertiary
-                            else -> colors.tertiary
-                        }
-                        val key = if (palettes[index] == Palette.Signal) colors.onSurface else colors.primary
-                        for (color in listOf(colors.surfaceContainerLow, key, accent)) {
+                        for (color in colors.swatch(LocalHomeStyle.current)) {
                             Spacer(Modifier.weight(1f).fillMaxHeight().background(color))
                         }
                     }
@@ -153,7 +149,8 @@ internal fun SettingsState.TilePreview() {
     val count = int("suggestionCount", 4).coerceIn(0, 24)
     val columns = int("suggestionColumns", 4).coerceIn(3, 6)
     val labels = listOf("時計", "写真", "天気", "電卓", "メモ", "地図")
-    Column {
+    Column(Modifier.clearAndSetSemantics { contentDescription = "おすすめの見本、${count}件" }) {
+        Text("おすすめの見本", Modifier.padding(Space.s), style = MaterialTheme.typography.labelMedium)
         if (count == 0) Text("おすすめは非表示です", Modifier.padding(Space.m))
         (0 until count).chunked(columns).forEach { chunk ->
             Row {
@@ -161,7 +158,7 @@ internal fun SettingsState.TilePreview() {
                     val name = labels[i % labels.size]
                     val badge = if (i == 0 && flag("suggestionBadges", true)) 3 else 0
                     AppTile(AppTileState(name, badge), {}, Modifier.weight(1f),
-                        showName = flag("suggestionNames", true)) {
+                        showName = flag("suggestionNames", true), interactive = false) {
                         Surface(Modifier.size(Size.appIcon), shape = MaterialTheme.shapes.large,
                             color = MaterialTheme.colorScheme.secondaryContainer) {
                             Box(contentAlignment = Alignment.Center) {

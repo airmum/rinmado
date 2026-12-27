@@ -16,7 +16,7 @@
 | Kotlin / Compose Compiler plugin | 2.2.21 | 両者は同じ値にする。2.5.0（2026-12-02）は公開直後のため見送り。**注意: JetBrains の対応表では Kotlin 2.2 系の AGP 上限は 8.11.1 で、8.13 は完全サポート範囲外**（範囲外＝即不可ではない。Codex 監査 2026-12-22）。同期に失敗したら Kotlin を上げる |
 | Compose BOM | 2026.04.01 | Compose 1.11 系。**1.12（BOM 2026.08.00）以降は compileSdk 37 と AGP 9 が必須**（公式 2026-08 リリース記事）のため、AGP 8.13 / compileSdk 36 と組む Phase 0 では 1.11 に固定。部品が使う API（`HapticFeedbackType.KeyboardTap` 1.9、`TextAutoSize` 1.8、`FlowRow` 1.8、共有遷移の安定版 1.10）はすべて 1.11 に含まれる。AGP 9 + compileSdk 37 への更新は Phase 0 完了後に別 PR（その際 `kotlin-android` プラグインは AGP 組み込み Kotlin に置き換える） |
 | activity-compose | 1.10.1 | |
-| lifecycle-viewmodel-compose | 2.9.0 | |
+| lifecycle-viewmodel-compose | 2.9.4 | 0.1.1 で解決済みの実行時バージョンに宣言を統一 |
 | Robolectric | 4.15.1 | `@Config(sdk = 34)` で実行 |
 | JUnit | 4.13.2 | |
 | compileSdk / targetSdk / minSdk | 36 / 36 / 33 | 旧版の `android-37.0` プラットフォームは compileSdk 36 に読み替え |
@@ -43,3 +43,19 @@
 2026-12-22に元の15部品をCompose UI 1.11.0、Material3 1.4.0でコンパイルした。ブランド配色はシード #174F95、Tonal Spot、コントラスト0からライトとダークの静的な色を生成した。端末配色が既定。
 
 `./gradlew test` はStandardDebug / StandardRelease / TrialDebug / TrialReleaseともに14件合格し、除外0件。部品の画像照合は76枚×4構成で304件一致。Phase 1の未署名StandardReleaseは28,424,106 bytes。
+
+## 0.1.2 の配布依存
+
+`app/gradle.lockfile` は standardRelease と trialRelease の実行時の依存グラフを固定する。プラットフォーム定義を含む105モジュールを解決し、実ファイルは73点。両構成で同一だった。各POMと、ライセンスを継承する listenablefuture の親POM guava-parent 26.0-android を照合した。設定の「ヘルプと復旧」からモジュール一覧と Apache License 2.0、別途 Mozc の表示を読める。
+
+`./gradlew :app:verifyReleaseArtifacts` は配布対象の AAR と JAR の座標・ファイル名・SHA-256、および台帳と同梱一覧の一致を調べる。リリースのビルド前にも実行する。基準値は今回のローカル解決結果であり、初回取得元の真正性、テスト用ライブラリ、ビルドプラグイン、SDKの検証を兼ねない。Gradle本体はラッパーの配布ハッシュで照合する。
+
+更新時は独立した作業ツリーで宣言を変更し、次のコマンドを実行する。
+
+```sh
+./gradlew :app:dependencies --configuration standardReleaseRuntimeClasspath --write-locks
+./gradlew :app:dependencies --configuration trialReleaseRuntimeClasspath --write-locks
+git diff -- app/gradle.lockfile gradle/libs.versions.toml
+```
+
+意図した差分、配布元の署名またはハッシュ、ライセンス・NOTICEと既知の脆弱性を調べる。確認済みの変更だけを `gradle/release-artifacts.sha256` と `app/src/main/assets/THIRD-PARTY.txt` に反映する。失敗時に自動で基準を作り直さない。両構成に差が生じる場合はそれぞれの基準と同梱表示に分離する。最後に `bash tools/ci.sh` を実行する。

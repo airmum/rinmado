@@ -101,6 +101,13 @@ fun WidgetTile(
         onDragEnd()
         return true
     }
+    fun resizeByCell(handle: ResizeHandle, dx: Int, dy: Int): Boolean {
+        onSelect()
+        onResizeStart(handle)
+        onResizeBy(handle, Offset(cell.x * dx, cell.y * dy))
+        onResizeEnd()
+        return true
+    }
     val motionScale = rememberMotionScale()
     val dragging = state.status == WidgetStatus.Dragging
     val selected = state.status != WidgetStatus.Normal
@@ -137,7 +144,16 @@ fun WidgetTile(
                     CustomAccessibilityAction("下へ1セル移動") { moveByCell(0, 1) },
                     CustomAccessibilityAction("左へ1セル移動") { moveByCell(-1, 0) },
                     CustomAccessibilityAction("右へ1セル移動") { moveByCell(1, 0) },
-                )
+                ) + buildList {
+                    if (horizontal) {
+                        add(CustomAccessibilityAction("幅を1セル広げる") { resizeByCell(ResizeHandle.Right, 1, 0) })
+                        add(CustomAccessibilityAction("幅を1セル狭める") { resizeByCell(ResizeHandle.Right, -1, 0) })
+                    }
+                    if (vertical) {
+                        add(CustomAccessibilityAction("高さを1セル増やす") { resizeByCell(ResizeHandle.Bottom, 0, 1) })
+                        add(CustomAccessibilityAction("高さを1セル減らす") { resizeByCell(ResizeHandle.Bottom, 0, -1) })
+                    }
+                }
                 contentDescription = state.label
                 stateDescription = when (state.status) {
                     WidgetStatus.Normal -> "通常"
@@ -171,8 +187,8 @@ fun WidgetTile(
                         feedback.performHapticFeedback(HapticFeedbackType.LongPress)
                         select()
                     }
-                    val dx = if (small) minOf(Space.m.toPx(), size.width / 4f) else Size.touch.toPx()
-                    val dy = if (small) minOf(Space.m.toPx(), size.height / 4f) else Size.touch.toPx()
+                    val dx = if (small) minOf(Size.touch.toPx() / 2, size.width / 4f) else Size.touch.toPx()
+                    val dy = if (small) minOf(Size.touch.toPx() / 2, size.height / 4f) else Size.touch.toPx()
                     val x = down.position.x
                     val y = down.position.y
                     val left = !held && horizontal && x <= dx
@@ -201,7 +217,9 @@ fun WidgetTile(
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
                             if (change.isConsumed || event.changes.size != 1) break
                             if (!change.pressed) {
-                                if (started || held) change.consume()
+                                if (started || held) {
+                                    change.consume()
+                                }
                                 finished = true
                                 break
                             }

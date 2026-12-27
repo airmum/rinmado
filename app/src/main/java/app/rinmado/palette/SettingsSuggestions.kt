@@ -3,6 +3,7 @@ package app.rinmado.palette
 import android.Manifest.permission.READ_CALENDAR
 import android.Manifest.permission.READ_CONTACTS
 import android.content.Intent
+import androidx.core.net.toUri
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -74,7 +75,7 @@ internal fun SettingsState.SuggestionSettings(board: () -> Unit, scenes: () -> U
             if (uri != null) a.contentResolver.takePersistableUriPermission(uri, grant)
             update { putString("folder", uri?.toString()) }
             if (old != null && old != uri?.toString()) {
-                runCatching { a.contentResolver.releasePersistableUriPermission(Uri.parse(old), grant) }
+                runCatching { a.contentResolver.releasePersistableUriPermission(old.toUri(), grant) }
             }
         }.onSuccess { message = "" }.onFailure { message = "このフォルダは利用できません" }
     }

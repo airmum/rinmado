@@ -11,7 +11,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-final class Habits {
+public final class Habits {
     static final int CONTEXT = 0, RECENT = 1, FREQUENT = 2;
     static final long RETENTION = Duration.ofDays(42).toMillis();
     static final int LIMIT = 600;
@@ -23,7 +23,7 @@ final class Habits {
             this(packageName, time, scene, "", "");
         }
     }
-    record Scene(String id, String name, int days, int start, int end) {
+    public record Scene(String id, String name, int days, int start, int end) {
         boolean matches(ZonedDateTime now) {
             if (days == 0 || start == end) return false;
             int minute = now.getHour() * 60 + now.getMinute();

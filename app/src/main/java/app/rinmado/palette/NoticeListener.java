@@ -10,7 +10,7 @@ import java.util.*;
 public final class NoticeListener extends NotificationListenerService {
     static final String ENABLED="notice.enabled", AUTO="notice.auto", LEVEL="notice.level:";
     static final String SHOW_MUTED="notice.showDuringMute", ADVANCE="notice.autoAdvance";
-    private static final String MIGRATED="notice.levelsMigrated";
+    static final String MIGRATED="notice.levelsMigrated";
     private static NoticeListener live;
 
     // Do not opt in apps that haven't been enumerated. Write defaults once per package,
@@ -27,39 +27,45 @@ public final class NoticeListener extends NotificationListenerService {
     }
     static final String VERSION = "notice.levelsVersion";
     static boolean includeNew(SharedPreferences p, Set<String> installed) {
-        if (installed.isEmpty()) return false;
-        boolean first = !p.getBoolean(MIGRATED, false);
-        boolean legacy = first && (p.contains("notice.apps") || p.contains("notice.known")
-            || p.contains("notice.bodyMode") || p.contains("notice.text") || p.contains("notice.hiddenBody"));
-        boolean upgrade = p.getInt(VERSION, 0) < 2;
-        var hidden = upgrade || legacy ? p.getStringSet("notice.hiddenBody", Set.of()) : Set.<String>of();
-        var apps = legacy ? p.getStringSet("notice.apps", Set.of()) : Set.<String>of();
+        Map<String, Object> changes = defaults(p.getAll(), installed);
+        if (changes.isEmpty()) return false;
         var edit = p.edit();
-        boolean changed = false;
+        changes.forEach((key, value) -> {
+            if (value instanceof Boolean flag) edit.putBoolean(key, flag);
+            else edit.putInt(key, (Integer) value);
+        });
+        edit.apply();
+        return changes.keySet().stream().anyMatch(key -> key.startsWith(LEVEL));
+    }
+
+    // The restore preview and live enumeration must use the same migration and opt-in policy.
+    static Map<String, Object> defaults(Map<String, ?> saved, Set<String> installed) {
+        var changes = new HashMap<String, Object>();
+        if (installed.isEmpty()) return changes;
+        boolean first = !Boolean.TRUE.equals(saved.get(MIGRATED));
+        boolean legacy = first && List.of("notice.apps", "notice.known", "notice.bodyMode",
+            "notice.text", "notice.hiddenBody").stream().anyMatch(saved::containsKey);
+        boolean upgrade = !(saved.get(VERSION) instanceof Integer version) || version < 2;
+        var hidden = saved.get("notice.hiddenBody") instanceof Set<?> set ? set : Set.of();
+        var apps = saved.get("notice.apps") instanceof Set<?> set ? set : Set.of();
         if (upgrade) {
-            for (var entry : p.getAll().entrySet()) {
-                String key = entry.getKey();
-                if (key.startsWith(LEVEL) && Integer.valueOf(1).equals(entry.getValue())
-                        && !hidden.contains(key.substring(LEVEL.length()))) {
-                    edit.putInt(key, 2);
-                    changed = true;
-                }
-            }
-            edit.putInt(VERSION, 2);
+            saved.forEach((key, value) -> {
+                if (key.startsWith(LEVEL) && Integer.valueOf(1).equals(value)
+                        && !hidden.contains(key.substring(LEVEL.length()))) changes.put(key, 2);
+            });
+            changes.put(VERSION, 2);
         }
-        int fallback = p.getBoolean(AUTO, true) ? 2 : 0;
+        int fallback = Boolean.FALSE.equals(saved.get(AUTO)) ? 0 : 2;
         for (String pkg : installed) {
-            if (p.contains(LEVEL + pkg)) continue;
+            if (saved.containsKey(LEVEL + pkg)) continue;
             int value = legacy ? PreviewPolicy.migrate(apps.contains(pkg), hidden.contains(pkg)) : fallback;
-            edit.putInt(LEVEL + pkg, value);
-            changed = true;
+            changes.put(LEVEL + pkg, value);
         }
-        if (first) edit.putBoolean(MIGRATED, true);
-        if (first || upgrade || changed) edit.apply();
-        return changed;
+        if (first) changes.put(MIGRATED, true);
+        return changes;
     }
     static final Set<Runnable> observers = new HashSet<>();
-    record Item(String id,String pkg,long time,String name,String title,String text,String fullText,String reason,
+    public record Item(String id,String pkg,long time,String name,String title,String text,String fullText,String reason,
                 boolean canOpen,boolean clearable,boolean canReply) {
         @Override public String toString(){return "NoticeItem";}
     }

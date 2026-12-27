@@ -1,5 +1,7 @@
 package app.rinmado.palette
 
+import androidx.core.content.edit
+
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import androidx.compose.foundation.layout.*
@@ -28,7 +30,7 @@ internal fun SettingsFnDialog(a: PaletteActivity, apps: List<DeviceIndex.Entry>,
     var chosen by remember(key) { mutableStateOf(current?.takeIf { it in fnLabels } ?: "app") }
     var picker by remember { mutableStateOf(false) }
     fun save(value: String) {
-        a.prefs.edit().putString(pref, value).apply()
+        a.prefs.edit { putString(pref, value) }
         a.changed()
         dismiss()
     }
@@ -43,15 +45,18 @@ internal fun SettingsState.InputSettings() {
     Preview(setOf("home.abcSize.v2", "keyFeel"), "ABC サイズ 試し打ち 押し心地", {
         Column {
             Text(trial.ifEmpty { "試し打ち" }, Modifier.padding(Space.s))
+            val roomy = int("home.abcSize.v2", 48) == 56
+            val haptics = flag("keyHaptics", true)
+            val feel = int("keyFeel", 1)
             Row {
                 "ZXCVBNM".forEach { letter ->
                     val key = letter.toString()
                     AbcKey(AbcKeyState(key), { trial = (trial + key).takeLast(16) },
-                        Modifier.weight(1f), roomy = int("home.abcSize.v2", 48) == 56,
-                        haptics = flag("keyHaptics", true), feel = int("keyFeel", 1))
+                        Modifier.weight(LayoutRatio.letterKey), roomy = roomy, haptics = haptics, feel = feel)
                 }
-                AbcKey(AbcKeyState("⌫", "削除"), { trial = trial.dropLast(1) }, Modifier.weight(1.45f),
-                    roomy = int("home.abcSize.v2", 48) == 56)
+                AbcKey(AbcKeyState("⌫", "削除", functionKey = true), { trial = trial.dropLast(1) },
+                    Modifier.weight(LayoutRatio.functionKey), roomy = roomy, haptics = haptics, feel = feel,
+                    onRepeat = { trial = trial.dropLast(1) })
             }
         }
     }) {

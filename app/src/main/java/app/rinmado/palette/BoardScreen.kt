@@ -1,5 +1,7 @@
 package app.rinmado.palette
 
+import androidx.core.content.edit
+
 import androidx.compose.animation.core.animateIntOffsetAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.ScrollState
@@ -44,9 +46,9 @@ private enum class BoardDialog { Add, Columns, Height, Adjust, Clock, Recover }
 @Composable
 internal fun BoardScreen(board: WidgetBoard, onClose: () -> Unit) {
     val state by board.model.state.collectAsState()
-    var dialog by rememberSaveable { mutableStateOf<BoardDialog?>(null) }
-    var options by rememberSaveable { mutableStateOf(false) }
-    var onOuter by rememberSaveable { mutableStateOf(board.prefs.getBoolean("one.homeExternalWidgets", false)) }
+    var dialog by rememberSaveable(board.a.session) { mutableStateOf<BoardDialog?>(null) }
+    var options by rememberSaveable(board.a.session) { mutableStateOf(false) }
+    var onOuter by rememberSaveable(board.a.session) { mutableStateOf(board.prefs.getBoolean("one.homeExternalWidgets", false)) }
     LaunchedEffect(board, board.a.page) { if (board.a.page == Page.Board) board.begin() }
     val grid = state.grid
     val cancel = { board.discard(); onClose() }
@@ -63,7 +65,7 @@ internal fun BoardScreen(board: WidgetBoard, onClose: () -> Unit) {
                     if (state.editing) Button(onClick = {
                         if (board.save()) {
                             if (onOuter != board.prefs.getBoolean("one.homeExternalWidgets", false))
-                                board.prefs.edit().putBoolean("one.homeExternalWidgets", onOuter).apply()
+                                board.prefs.edit { putBoolean("one.homeExternalWidgets", onOuter) }
                             onClose()
                         }
                     }) { Text("完了") }
@@ -333,12 +335,17 @@ internal fun EditorTile(
             edges and BoardGrid.TOP != 0 -> start.y().toFloat()
             edges and BoardGrid.BOTTOM != 0 -> (start.y() + start.h()).toFloat()
             else -> start.y() + start.h() / 2f
-        } * row + amount.y - scroll.value
-        val direction = when {
-            edges != BoardGrid.MOVE && edges and (BoardGrid.TOP or BoardGrid.BOTTOM) == 0 -> 0
-            y < band -> -1
-            y > viewport - band -> 1
-            else -> 0
+        } * row + amount.y
+        val direction by remember(scroll, edges, y, viewport, band) {
+            derivedStateOf {
+                val position = y - scroll.value
+                when {
+                    edges != BoardGrid.MOVE && edges and (BoardGrid.TOP or BoardGrid.BOTTOM) == 0 -> 0
+                    position < band -> -1
+                    position > viewport - band -> 1
+                    else -> 0
+                }
+            }
         }
         LaunchedEffect(direction) {
             if (direction == 0) return@LaunchedEffect

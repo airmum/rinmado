@@ -1,5 +1,7 @@
 package app.rinmado.palette
 
+import androidx.core.content.edit
+
 import android.content.SharedPreferences
 
 internal object SettingsMigration {
@@ -14,8 +16,6 @@ internal object SettingsMigration {
     fun upgrade(prefs: SharedPreferences) {
         val updates = replacements(prefs.all)
         if (updates.isEmpty()) return
-        val editor = prefs.edit()
-        updates.forEach { (key, value) -> editor.putInt(key, value) }
-        editor.apply()
+        prefs.edit { updates.forEach { (key, value) -> putInt(key, value) } }
     }
 }

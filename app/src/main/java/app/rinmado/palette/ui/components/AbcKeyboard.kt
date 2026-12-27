@@ -7,8 +7,8 @@
 package app.rinmado.palette.ui.components
 
 import android.content.res.Configuration
-import app.rinmado.palette.ui.theme.LocalPalette
-import app.rinmado.palette.ui.theme.Palette
+import app.rinmado.palette.ui.theme.LocalHomeStyle
+import app.rinmado.palette.ui.theme.KeyStyle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -49,8 +49,10 @@ fun AbcKeyboard(
 ) {
     // Swap in place. Keeping an outgoing Fn composition alive exposes stale shortcuts.
     val mode = state.mode
+    val short = windowArea().height < Size.compactHeight
     val rim = MaterialTheme.colorScheme.outlineVariant
-    val ruled = LocalPalette.current != Palette.Signal && LocalPalette.current != Palette.Celadon
+    val keysStyle = LocalHomeStyle.current.keys
+    val ruled = keysStyle == KeyStyle.Ruled || keysStyle == KeyStyle.Print
     Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)
         .semantics { isTraversalGroup = true }) {
         val letters = listOf("QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM")
@@ -61,7 +63,10 @@ fun AbcKeyboard(
         rows += listOf("Fn", if (mode == AbcKeyboardMode.Symbols) "ABC" else "123", "空白", "あ", "↵")
         rows.forEachIndexed { rowIndex, keys ->
             Row(
-                Modifier.fillMaxWidth().height(IntrinsicSize.Min)
+                // On low screens each row gets a fair share before enlarged Fn labels
+                // can consume the space reserved for the last row (including Enter).
+                Modifier.fillMaxWidth().then(if (short) Modifier.weight(1f, fill = false) else Modifier)
+                    .height(IntrinsicSize.Min)
                     .zIndex((rows.size - rowIndex).toFloat())
                     .drawBehind {
                         if (ruled && rowIndex > 0) {
@@ -111,13 +116,18 @@ fun AbcKeyboard(
                                 "⇧" -> "シフト"
                                 "⌫" -> "削除"
                                 "あ" -> "端末キーボード"
-                                "↵" -> "決定"
+                                "↵" -> when (state.enterAction) {
+                                    EnterAction.Idle -> "決定"
+                                    EnterAction.Open -> "決定、選択した候補を開く"
+                                    EnterAction.ChooseWeb -> "Web検索先を選ぶ"
+                                }
                                 else -> keyLabel
                             },
                             enabled = state.enabled && (!shiftKey || mode == AbcKeyboardMode.Letters),
                             toggled = toggled,
                             functionKey = functionKey,
                             enterKey = key == "↵",
+                            enterAction = if (key == "↵") state.enterAction else EnterAction.Idle,
                             fnVisible = mode == AbcKeyboardMode.Fn && letter,
                             assignmentLabel = if (showAssignment) assignment?.label else null,
                         ),

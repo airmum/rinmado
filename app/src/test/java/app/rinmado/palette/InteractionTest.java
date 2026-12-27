@@ -39,8 +39,8 @@ final class InteractionTest {
 
         var s = pending();
         present(s, "clock");
-        check(s.consume(1150, true, "clock"));
-        check(!s.consume(1150, true, "clock"));
+        check(s.consume(1800, true, "clock"));
+        check(!s.consume(1800, true, "clock"));
         check(!s.begin("other"));
         check(s.begin("clock"));
         check(!s.begin("clock"));
@@ -49,7 +49,7 @@ final class InteractionTest {
 
         s = pending();
         present(s, "clock");
-        check(!s.consume(1151, true, "clock"));
+        check(!s.consume(1801, true, "clock"));
         s = pending();
         present(s, "clock", "calendar");
         check(!s.consume(1010, true, null));

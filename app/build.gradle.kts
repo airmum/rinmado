@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -15,8 +16,8 @@ android {
         applicationId = "app.rinmado.palette"
         minSdk = 33
         targetSdk = 36
-        versionCode = 85
-        versionName = "0.1.1"
+        versionCode = 88
+        versionName = "0.2.0-preview.2"
         resValue("string", "app_name", "Rinmado")
         resValue("string", "notice_listener_label", "Rinmado 通知プレビュー")
     }
@@ -31,6 +32,8 @@ android {
         create("trial") {
             dimension = "variant"
             applicationIdSuffix = ".trial"
+            resValue("string", "app_name", "Rinmado 試用版")
+            resValue("string", "notice_listener_label", "Rinmado 試用版 通知プレビュー")
             // Opt in only for local or pre-release trials. Standard remains unsigned.
             if (providers.gradleProperty("signTrialForTesting").orNull == "true") {
                 signingConfig = signingConfigs.getByName("debug")
@@ -104,6 +107,10 @@ dependencies {
 // Preview baselines are checked by default. Recording is always an explicit action.
 val recordPreviews = providers.gradleProperty("recordPreviews").map(String::toBoolean).orElse(false)
 tasks.withType<Test>().configureEach {
+    // Render Japanese fixtures consistently on developer machines and CI.
+    systemProperty("user.language", "ja")
+    systemProperty("user.country", "JP")
+    systemProperty("user.timezone", "Asia/Tokyo")
     val record = recordPreviews.get()
     systemProperty("roborazzi.test.record", record)
     systemProperty("roborazzi.test.verify", !record)
@@ -116,3 +123,43 @@ tasks.withType<Test>().configureEach {
     inputs.files(fileTree("src/main/java") { include("**/*.java", "**/*.kt") }, "src/main/AndroidManifest.xml", "src/test/data")
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }
+
+// Lock the runtime graph for both distributable variants, including transitive dependencies.
+configurations.configureEach {
+    if (name == "standardReleaseRuntimeClasspath" || name == "trialReleaseRuntimeClasspath") {
+        resolutionStrategy.activateDependencyLocking()
+    }
+}
+
+// Check complete release artifact sets before packaging. No absolute paths or host tools.
+val verifyReleaseArtifacts by tasks.registering {
+    val checksums = rootProject.file("gradle/release-artifacts.sha256")
+    val variants = listOf("standard", "trial").map { configurations.named(it + "ReleaseRuntimeClasspath") }
+    val lock = file("gradle.lockfile")
+    val notices = file("src/main/assets/THIRD-PARTY.txt")
+    doLast {
+        val expected = checksums.readLines().sorted()
+        for (variant in variants) {
+            val actual = variant.get().resolvedConfiguration.resolvedArtifacts.map { artifact ->
+                val hash = MessageDigest.getInstance("SHA-256")
+                artifact.file.inputStream().buffered().use { stream ->
+                    val buffer = ByteArray(65536)
+                    while (true) {
+                        val count = stream.read(buffer)
+                        if (count == -1) break
+                        hash.update(buffer, 0, count)
+                    }
+                }
+                val sha = hash.digest().joinToString("") { "%02x".format(it) }
+                "$sha  ${artifact.moduleVersion.id}  ${artifact.file.name}"
+            }.sorted()
+            check(actual == expected) { "Release dependencies changed: ${variant.name}. Review gradle/release-artifacts.sha256." }
+        }
+        val listed = notices.readLines().filter { it.matches(Regex("[^ ]+:[^ ]+:[^ ]+")) }
+        val modules = lock.readLines().filter { '=' in it && ':' in it }.map { it.substringBefore('=') }
+        check(modules.isNotEmpty() && modules == listed) { "Update THIRD-PARTY.txt and check dependency licenses." }
+    }
+}
+
+tasks.matching { it.name == "preStandardReleaseBuild" || it.name == "preTrialReleaseBuild" }
+    .configureEach { dependsOn(verifyReleaseArtifacts) }

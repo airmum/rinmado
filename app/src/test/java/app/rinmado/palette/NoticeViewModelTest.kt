@@ -10,6 +10,34 @@ class NoticeViewModelTest {
     private fun item(id: String, time: Long = 1, clearable: Boolean = true) =
         Item(id, "sample", time, "配送", "", "荷物のお知らせ", "荷物のお知らせ", "", true, clearable, false)
 
+    @Test fun emptyFilterNeverWidensAndDoesNotDismissNewArrivals() {
+        val model = NoticeViewModel()
+        val a = item("a")
+        val other = Item("b", "other", 1, "B", "", "", "", "", false, true, false)
+        model.accept(listOf(a, other))
+        val selected = model.state.value.filtered("sample")
+        assertEquals(listOf(a), selected)
+        model.accept(listOf(other))
+        assertTrue(model.state.value.filtered("sample").isEmpty())
+        model.accept(listOf(other, item("a", time = 2)))
+        assertEquals(0, model.dismissChecked(selected, { error("different notification") }, {}))
+    }
+
+    @Test fun draftSurvivesRefreshButNotLeaveRemovalOrRevocation() {
+        val model = NoticeViewModel()
+        fun notice(time: Long) = Item("a", "chat", time, "A", "", "", "", "", true, true, true)
+        val a = notice(1)
+        for (reset in listOf<() -> Unit>({ model.pause() }, { model.clearDrafts() },
+            { model.accept(emptyList()) }, { model.accept(listOf(a), permitted = false) })) {
+            model.accept(listOf(a))
+            model.editDraft(a, "返信")
+            model.accept(listOf(notice(2)))
+            assertEquals("返信", model.draft(notice(2)))
+            reset()
+            assertEquals("", model.draft(a))
+        }
+    }
+
     @Test fun advanceOnceAndResetOnNewSnapshot() {
         val model = NoticeViewModel()
         val first = listOf(item("b"), item("a"))

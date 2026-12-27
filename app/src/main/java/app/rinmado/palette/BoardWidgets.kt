@@ -102,12 +102,13 @@ internal fun HomeWidgets(
     board: WidgetBoard,
     agenda: DeviceIndex.Entry? = null,
     count: Int = 0,
+    backPreview: Boolean = false,
     onAction: (String) -> Unit,
 ) {
     val externalOnly = placement.externalOnly
     val state by board.model.state.collectAsState()
     val generation = board.generation
-    LaunchedEffect(board, generation) {
+    if (!backPreview) LaunchedEffect(board, generation) {
         if (!board.editing && board.model.state.value.message == null) board.model.reload()
     }
     if (state.editing) return
@@ -129,7 +130,7 @@ internal fun HomeWidgets(
         val cell = (constraints.maxWidth / grid.columns).coerceAtLeast(1)
         val row = with(density) { grid.heightDp.dp.roundToPx() }
         val gap = with(density) { Space.xs.roundToPx() }
-        SideEffect {
+        if (!backPreview) SideEffect {
             placement.first = first
             if (!board.editing && board.a.page == Page.Home) board.cell = cell
         }
@@ -164,7 +165,10 @@ internal fun HomeWidgets(
                         val w = (t.w() * cell - gap).coerceAtLeast(1)
                         val h = t.h() * row - gap
                         // Detach the live child on hold. Only the persisted size reaches the provider.
-                        if (selected) WidgetPreview(board, t, w, h, board.label(t))
+                        // A predictive destination must not replace the live host view or its size.
+                        if (backPreview) Text(board.label(t), style = MaterialTheme.typography.labelMedium,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        else if (selected) WidgetPreview(board, t, w, h, board.label(t))
                         else {
                             val view = remember { board.host.view(t, w, h, false) }
                             if (view != null) AndroidView(factory = { view },

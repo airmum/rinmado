@@ -10,7 +10,7 @@ import java.util.*;
 import static app.rinmado.palette.BoardGrid.Tile;
 
 /** Keep only explicitly allocated ids. Never delete an id inferred from a provider name. */
-final class HostedWidgets {
+public final class HostedWidgets {
     static final int BIND=830,CONFIG=831;
     static final String OWNED="board.owned";
     final WidgetHostBoard board;
@@ -34,9 +34,12 @@ final class HostedWidgets {
     private ComponentName provider;
     private boolean listening;
     HostedWidgets(WidgetHostBoard board){
+        this(board,new AppWidgetHost(board.getA(),1849));
+    }
+    HostedWidgets(WidgetHostBoard board,AppWidgetHost host){
         this.board=board;
         manager=AppWidgetManager.getInstance(board.getA());
-        host=new AppWidgetHost(board.getA(),1849);
+        this.host=host;
     }
     static int id(String key){return BoardGrid.widgetId(key);}
     boolean waiting(){return current!=-1;}
@@ -100,6 +103,9 @@ final class HostedWidgets {
     // Candidates are specific to this transaction. An unknown owned id might
     // belong to a previous edit or to a placement this instance has not read.
     private void removeUnused(Set<Integer> candidates){
+        removeUnused(candidates,-1);
+    }
+    private void removeUnused(Set<Integer> candidates,int freshAllocation){
         if(candidates.isEmpty())return;
         var keep=new HashSet<>(pending);
         try{
@@ -118,7 +124,7 @@ final class HostedWidgets {
         boolean changed=false;
         for(int n:candidates){
             String key=Integer.toString(n);
-            if(keep.contains(n)||!owned.contains(key))continue;
+            if(keep.contains(n)||(n!=freshAllocation && !owned.contains(key)))continue;
             try{
                 host.deleteAppWidgetId(n);views.remove(n);owned.remove(key);changed=true;
             }catch(RuntimeException ignored){}
@@ -128,12 +134,22 @@ final class HostedWidgets {
     void begin(AppWidgetProviderInfo p){
         if(!board.getEditing() || waiting())return;
         try{
-            provider=p.provider;
-            current=host.allocateAppWidgetId();
-            pending.add(current);
             var owned=new HashSet<>(board.getPrefs().getStringSet(OWNED,Set.of()));
-            owned.add(""+current);
-            if(!board.getPrefs().edit().putStringSet(OWNED,owned).commit()){fail();return;}
+            int allocated=host.allocateAppWidgetId();
+            if(allocated<=0){fail();return;}
+            owned.add(Integer.toString(allocated));
+            boolean recorded=false;
+            try{
+                recorded=board.getPrefs().edit().putStringSet(OWNED,owned).commit();
+            }finally{
+                // A failed commit may or may not update the in-process preferences.
+                // Only this new, still unbound ID can be reclaimed without a stored record.
+                if(!recorded)removeUnused(Set.of(allocated),allocated);
+            }
+            if(!recorded){fail();return;}
+            current=allocated;
+            provider=p.provider;
+            pending.add(current);
             if(manager.bindAppWidgetIdIfAllowed(current,provider))configure();
             else{
                 setupRequest=BIND;

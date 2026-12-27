@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.TextFieldValue
 import app.rinmado.palette.DeviceIndex.Entry
@@ -141,6 +141,11 @@ class ScreenMatrixTest {
     @Test fun shortDark() = render(780, 360, true)
 
     @Test fun celadonHomes() = themedHomes(Palette.Celadon)
+    @Test fun twoInkHomes() {
+        themedHomes(Palette.Riso)
+        for (dark in listOf(false, true)) render(780, 360, dark, Palette.Riso)
+    }
+
     @Test fun signalHomes() = themedHomes(Palette.Signal)
 
     private fun themedHomes(palette: Palette) {
@@ -179,7 +184,7 @@ class ScreenMatrixTest {
                 val layout = LayoutOptions(a)
                 var screen by mutableStateOf<(@Composable () -> Unit)?>(null)
                 a.setContent {
-                    check(LocalDensity.current.fontScale == scale && LocalConfiguration.current.screenWidthDp == width)
+                    check(LocalDensity.current.fontScale == scale && LocalWindowInfo.current.containerSize.width == width)
                     RinmadoTheme(if (dark) Appearance.Dark else Appearance.Light, palette) {
                         Surface(Modifier.fillMaxSize()) { Box { screen?.invoke() } }
                     }
@@ -194,7 +199,15 @@ class ScreenMatrixTest {
                 @Composable fun home(state: HomeState) = HomeScreen(a, state, layout, data, Modifier, 0)
                 if (palette != Palette.Paper) {
                     capture(palette.name) { home(idle) }
-                    if (width == 360 && scale == 1f) capture("${palette.name}Search") { home(result) }
+                    if (palette == Palette.Riso || width == 360 && scale == 1f)
+                        capture("${palette.name}Search") { home(result) }
+                    if (palette == Palette.Riso && width == 360) {
+                        capture("RisoFn") { home(idle.copy(mode = app.rinmado.palette.ui.components.AbcKeyboardMode.Fn)) }
+                        capture("RisoEmpty") { home(HomeState(TextFieldValue("zzz"))) }
+                        a.prefs.edit().putInt("palette", palette.pref).apply()
+                        capture("RisoSettings") { SettingsScreen(a, entries, "home", {}, {}) }
+                        a.prefs.edit().remove("palette").apply()
+                    }
                     if (width == 360 && scale == 1f && palette == Palette.Signal)
                         capture("SignalFn") { home(idle.copy(mode = app.rinmado.palette.ui.components.AbcKeyboardMode.Fn)) }
                     if (width == 820 && scale == 1f) {
@@ -215,7 +228,10 @@ class ScreenMatrixTest {
                     }
                 }
                 capture("Results") { home(result) }
-                if (height < 480) continue
+                if (height < 480) {
+                    capture("Fn") { home(idle.copy(mode = app.rinmado.palette.ui.components.AbcKeyboardMode.Fn)) }
+                    continue
+                }
                 capture("Apps") { Library(a, entries) }
                 capture("Settings") { SettingsScreen(a, entries, "", {}, {}) }
                 capture("Detail") { NoticePage(a, {}, {}) }

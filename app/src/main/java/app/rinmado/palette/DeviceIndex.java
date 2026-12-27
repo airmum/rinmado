@@ -22,13 +22,13 @@ import java.util.TimeZone;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-final class DeviceIndex {
-    enum Kind {
+public final class DeviceIndex {
+    public enum Kind {
         APP("アプリ"), COMMAND("操作"), CONTACT("連絡先"), EVENT("予定"), FILE("ファイル"), CALC("計算・変換");
         final String label;
         Kind(String label) { this.label = label; }
     }
-    record Entry(String id, String title, String alias, Kind kind, Intent action, ComponentName icon,
+    public record Entry(String id, String title, String alias, Kind kind, Intent action, ComponentName icon,
                  String detail, Uri meeting, boolean hasPhone) {
         Entry(String id, String title, String alias, Kind kind, Intent action, ComponentName icon) {
             this(id, title, alias, kind, action, icon, "", null, false);
