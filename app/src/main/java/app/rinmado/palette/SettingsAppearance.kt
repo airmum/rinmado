@@ -28,7 +28,7 @@ internal fun SettingsState.AppearanceSettings() {
                 .padding(Space.s), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("配色とキーの見本", style = MaterialTheme.typography.labelMedium)
                 Surface(shape = MaterialTheme.shapes.medium) {
-                    if (LocalPalette.current == Palette.Signal || LocalPalette.current == Palette.Celadon)
+                    if (LocalHomeStyle.current.clock != ClockFace.Type)
                         ClockDisplay(ClockDisplayState(), Modifier.padding(Space.xs))
                     else Text("7:42", Modifier.padding(Space.xs), style = MaterialTheme.typography.headlineMedium)
                 }
@@ -54,13 +54,7 @@ internal fun SettingsState.AppearanceSettings() {
                     val colors = MaterialTheme.colorScheme
                     Row(Modifier.size(Size.touch, Size.iconSmall).clip(CircleShape)
                         .border(Size.outline, edge, CircleShape)) {
-                        val accent = when (palettes[index]) {
-                            Palette.Signal -> SignalRed
-                            Palette.Celadon -> if (colors.surface == CeladonLight.surface) colors.tertiaryContainer else colors.tertiary
-                            else -> colors.tertiary
-                        }
-                        val key = if (palettes[index] == Palette.Signal) colors.onSurface else colors.primary
-                        for (color in listOf(colors.surfaceContainerLow, key, accent)) {
+                        for (color in colors.swatch(LocalHomeStyle.current)) {
                             Spacer(Modifier.weight(1f).fillMaxHeight().background(color))
                         }
                     }

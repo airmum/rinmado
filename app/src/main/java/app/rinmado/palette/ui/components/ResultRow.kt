@@ -26,8 +26,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import app.rinmado.palette.ui.theme.LocalPalette
-import app.rinmado.palette.ui.theme.Palette
+import app.rinmado.palette.ui.theme.LocalHomeStyle
+import app.rinmado.palette.ui.theme.SelectionStyle
 import app.rinmado.palette.ui.theme.SignalRed
 import app.rinmado.palette.ui.theme.SignalOnRed
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -51,8 +51,8 @@ fun ResultRow(
     icon: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val signal = LocalPalette.current == Palette.Signal
-    val rounded = signal || LocalPalette.current == Palette.Celadon
+    val signal = LocalHomeStyle.current.selection == SelectionStyle.Pill
+    val rounded = signal || LocalHomeStyle.current.selection == SelectionStyle.Rounded
     val foreground = if (state.selected) colors.onSecondaryContainer else colors.onSurface
     Row(
         modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = Size.resultRow)

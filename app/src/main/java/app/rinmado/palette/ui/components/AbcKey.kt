@@ -7,8 +7,8 @@
 package app.rinmado.palette.ui.components
 
 import android.content.res.Configuration
-import app.rinmado.palette.ui.theme.LocalPalette
-import app.rinmado.palette.ui.theme.Palette
+import app.rinmado.palette.ui.theme.LocalHomeStyle
+import app.rinmado.palette.ui.theme.KeyStyle
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.graphics.luminance
@@ -146,8 +146,8 @@ fun AbcKey(
     val colors = MaterialTheme.colorScheme
     val down = state.enabled && (state.pressed || touched)
     val assignment = state.assignmentLabel.takeIf { state.fnVisible }
-    val celadon = LocalPalette.current == Palette.Celadon
-    val signal = LocalPalette.current == Palette.Signal
+    val celadon = LocalHomeStyle.current.keys == KeyStyle.Window
+    val signal = LocalHomeStyle.current.keys == KeyStyle.Round
     val darkSignal = signal && colors.surface.luminance() < 0.5f
     val signalLetter = signal && !state.functionKey && !state.fnVisible
     val round = signalLetter && LocalDensity.current.fontScale <= 1.3f

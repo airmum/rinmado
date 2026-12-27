@@ -53,8 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import app.rinmado.palette.ui.theme.Duration
-import app.rinmado.palette.ui.theme.LocalPalette
-import app.rinmado.palette.ui.theme.Palette
+import app.rinmado.palette.ui.theme.LocalHomeStyle
 import app.rinmado.palette.ui.theme.SignalOnRed
 import app.rinmado.palette.ui.theme.SignalRed
 import androidx.compose.foundation.shape.CircleShape
@@ -209,7 +208,7 @@ fun NoticeStrip(
                     TextButton(onClick = { interaction(false); onShowAll() },
                         modifier = Modifier.height(Size.touch).widthIn(min = Size.touch, max = Size.touch * 2),
                         contentPadding = PaddingValues(horizontal = Space.xxs)) {
-                        val signal = LocalPalette.current == Palette.Signal
+                        val signal = LocalHomeStyle.current.noticeBadge
                         val count = "${notices.size}件"
                         val compact = LocalDensity.current.fontScale > 1.3f || notices.size >= 100
                         Text(if (compact) count else "$count ▴", maxLines = 1, overflow = TextOverflow.Ellipsis,

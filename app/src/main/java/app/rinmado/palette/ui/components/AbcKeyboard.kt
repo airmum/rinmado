@@ -7,8 +7,8 @@
 package app.rinmado.palette.ui.components
 
 import android.content.res.Configuration
-import app.rinmado.palette.ui.theme.LocalPalette
-import app.rinmado.palette.ui.theme.Palette
+import app.rinmado.palette.ui.theme.LocalHomeStyle
+import app.rinmado.palette.ui.theme.KeyStyle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -51,7 +51,7 @@ fun AbcKeyboard(
     val mode = state.mode
     val short = windowArea().height < Size.compactHeight
     val rim = MaterialTheme.colorScheme.outlineVariant
-    val ruled = LocalPalette.current != Palette.Signal && LocalPalette.current != Palette.Celadon
+    val ruled = LocalHomeStyle.current.keys == KeyStyle.Ruled
     Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)
         .semantics { isTraversalGroup = true }) {
         val letters = listOf("QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM")

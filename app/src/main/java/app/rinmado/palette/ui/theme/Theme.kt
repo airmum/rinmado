@@ -36,7 +36,43 @@ enum class Palette(val pref: Int, val label: String) {
     }
 }
 
-internal val LocalPalette = staticCompositionLocalOf { Palette.Dynamic }
+// Palette IDs belong to saved settings. Components depend only on the appearance
+// of their own part. Input, hit testing and search behaviour remain theme independent.
+internal enum class KeyStyle { Ruled, Window, Round }
+internal enum class ClockFace { Type, Lake, Dots }
+internal enum class BandStyle { Flat, Inset, Pill }
+internal enum class SelectionStyle { Edge, Rounded, Pill }
+internal enum class Marker { Bar, Dot, RedDot }
+
+internal data class HomeStyle(
+    val keys: KeyStyle = KeyStyle.Ruled,
+    val clock: ClockFace = ClockFace.Type,
+    val band: BandStyle = BandStyle.Flat,
+    val selection: SelectionStyle = SelectionStyle.Edge,
+    val marker: Marker = Marker.Bar,
+    val noticeBadge: Boolean = false,
+)
+
+private val plain = HomeStyle()
+private val landscape = HomeStyle(KeyStyle.Window, ClockFace.Lake, BandStyle.Inset, SelectionStyle.Rounded, Marker.Dot)
+private val dots = HomeStyle(KeyStyle.Round, ClockFace.Dots, BandStyle.Pill, SelectionStyle.Pill, Marker.RedDot, noticeBadge = true)
+
+internal val Palette.homeStyle: HomeStyle get() = when (this) {
+    Palette.Dynamic, Palette.Paper, Palette.Brand -> plain
+    Palette.Celadon -> landscape
+    Palette.Signal -> dots
+}
+
+internal val LocalHomeStyle = staticCompositionLocalOf { plain }
+
+internal fun ColorScheme.swatch(style: HomeStyle): List<Color> {
+    val accent = when (style.marker) {
+        Marker.RedDot -> SignalRed
+        Marker.Dot -> if (surface == CeladonLight.surface) tertiaryContainer else tertiary
+        Marker.Bar -> tertiary
+    }
+    return listOf(surfaceContainerLow, if (style.keys == KeyStyle.Round) onSurface else primary, accent)
+}
 
 /**
  * アプリ全体のテーマ。画面コードは MaterialTheme.colorScheme のロール名だけを使う（指示書 §6.1）。
@@ -61,7 +97,7 @@ fun RinmadoTheme(
         Palette.Dynamic -> dynamicScheme(context, dark)
         Palette.Brand -> if (dark) BrandDark else BrandLight
     }
-    CompositionLocalProvider(LocalPalette provides palette) {
+    CompositionLocalProvider(LocalHomeStyle provides palette.homeStyle) {
         MaterialTheme(
             colorScheme = scheme,
             typography = RinmadoTypography,

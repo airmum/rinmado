@@ -184,9 +184,9 @@ private fun ClockHeader(a: PaletteActivity, layout: LayoutOptions, wide: Boolean
             Row(Modifier.fillMaxWidth().heightIn(min = Size.touch).clickable { a.open(item) },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                 val colors = MaterialTheme.colorScheme
-                when (LocalPalette.current) {
-                    Palette.Signal -> Box(Modifier.size(Space.s).background(SignalRed, androidx.compose.foundation.shape.CircleShape))
-                    Palette.Celadon -> Box(Modifier.size(Space.s).background(colors.tertiary, androidx.compose.foundation.shape.CircleShape))
+                when (LocalHomeStyle.current.marker) {
+                    Marker.RedDot -> Box(Modifier.size(Space.s).background(SignalRed, androidx.compose.foundation.shape.CircleShape))
+                    Marker.Dot -> Box(Modifier.size(Space.s).background(colors.tertiary, androidx.compose.foundation.shape.CircleShape))
                     else -> Box(Modifier.width(Space.xxs).height(Size.iconSmall).background(colors.tertiary))
                 }
                 Text(listOf(item.detail().orEmpty(), item.title()).filter { it.isNotBlank() }.joinToString("　"),
@@ -289,8 +289,8 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
         }
         val input: @Composable () -> Unit = {
             val colors = MaterialTheme.colorScheme
-            val celadon = LocalPalette.current == Palette.Celadon
-            val signal = LocalPalette.current == Palette.Signal
+            val celadon = LocalHomeStyle.current.band == BandStyle.Inset
+            val signal = LocalHomeStyle.current.band == BandStyle.Pill
             val dock = if (celadon) MaterialTheme.shapes.extraLarge.copy(
                 bottomStart = androidx.compose.foundation.shape.CornerSize(Size.zero),
                 bottomEnd = androidx.compose.foundation.shape.CornerSize(Size.zero))

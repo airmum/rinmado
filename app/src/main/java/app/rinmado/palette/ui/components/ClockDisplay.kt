@@ -7,8 +7,8 @@
 package app.rinmado.palette.ui.components
 
 import android.content.res.Configuration
-import app.rinmado.palette.ui.theme.LocalPalette
-import app.rinmado.palette.ui.theme.Palette
+import app.rinmado.palette.ui.theme.LocalHomeStyle
+import app.rinmado.palette.ui.theme.ClockFace
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,8 +47,8 @@ fun ClockDisplay(state: ClockDisplayState, modifier: Modifier = Modifier, tile: 
             letterSpacing = TypeMetric.clockLetterSpacing,
             textAlign = if (tile) androidx.compose.ui.text.style.TextAlign.Center else typography.displayLarge.textAlign,
         )
-        val celadon = !tile && LocalPalette.current == Palette.Celadon
-        val signal = !tile && LocalPalette.current == Palette.Signal &&
+        val celadon = !tile && LocalHomeStyle.current.clock == ClockFace.Lake
+        val signal = !tile && LocalHomeStyle.current.clock == ClockFace.Dots &&
             state.timeText.length in 4..5 && state.timeText[state.timeText.length - 3] == ':' &&
             state.timeText.count { it.isDigit() } == state.timeText.length - 1
         if (signal) {
