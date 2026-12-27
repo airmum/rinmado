@@ -96,9 +96,59 @@ internal object SettingsBackup {
         return settings.keys().asSequence().associateWith { validated(it, settings[it]) }
     }
 
+    private fun imported(values: Map<String, Any>): Map<String, Any> =
+        if (values.keys.any(levels::matches)) values + mapOf(
+            NoticeListener.MIGRATED to true, NoticeListener.VERSION to 2
+        ) else values
+
+    internal data class Preview(
+        val before: Set<String>, val after: Set<String>, val detail: String,
+    )
+
+    fun preview(current: Map<String, *>, values: Map<String, Any>, installed: Set<String>): Preview {
+        val merged = current + imported(values)
+        val effective = merged + NoticeListener.defaults(merged, installed)
+        fun bodies(settings: Map<String, *>): Set<String> {
+            if (settings[NoticeListener.ENABLED] == false || settings[NoticeListener.BODY] == false)
+                return emptySet()
+            // Previously configured packages can still post even without a launcher activity.
+            return settings.filter { (key, level) -> key.startsWith(NoticeListener.LEVEL) && level == 2 }
+                .keys.mapTo(sortedSetOf()) { it.removePrefix(NoticeListener.LEVEL) }
+        }
+        val before = bodies(current)
+        val after = bodies(effective)
+        val detail = buildString {
+            appendLine("${values.size} 項目を上書きします。通知アクセス許可時の本文表示対象は ${before.size} → ${after.size} アプリです。")
+            appendLine("未インストールの保存済み設定を含みます。")
+            fun flag(key: String, label: String, default: Boolean = true) {
+                fun status(map: Map<String, *>) = if (map[key] as? Boolean ?: default) "オン" else "オフ"
+                appendLine("$label　${status(current)} → ${status(effective)}")
+            }
+            flag(NoticeListener.ENABLED, "通知")
+            flag(NoticeListener.BODY, "本文")
+            flag(NoticeListener.AUTO, "今後の新規アプリを本文ありで追加")
+            flag(NoticeListener.SHOW_MUTED, "ミュート中も表示", false)
+            for ((key, label) in listOf("rememberLaunches" to "起動を記録", "contacts" to "連絡先を検索",
+                    "events" to "予定を検索")) if (key in values) flag(key, label, key == "rememberLaunches")
+            if (values.keys.any { it == "sites" || it == "webEngine" }) appendLine("Web検索先を読み込みます。")
+            if (values.keys.any { it.startsWith("fn.") || it.startsWith("gesture.") })
+                appendLine("キーやジェスチャーの割り当てを読み込みます。")
+            appendLine("履歴、フォルダ、配置は維持します。信頼できるファイルだけを適用してください。")
+            if (after != before) {
+                fun changes(label: String, packages: Set<String>) {
+                    packages.take(40).forEach { appendLine("$label　$it") }
+                    if (packages.size > 40) appendLine("$label　ほか ${packages.size - 40} 件")
+                }
+                changes("本文を表示", after - before)
+                changes("本文を非表示", before - after)
+            }
+        }
+        return Preview(before, after, detail)
+    }
+
     fun restore(prefs: SharedPreferences, values: Map<String, Any>) {
         val editor = prefs.edit()
-        for ((key, value) in values) {
+        for ((key, value) in imported(values)) {
             when (value) {
                 is Int -> editor.putInt(key, value)
                 is Boolean -> editor.putBoolean(key, value)
@@ -107,7 +157,6 @@ internal object SettingsBackup {
                 else -> error("Unsupported setting")
             }
         }
-        if (values.keys.any(levels::matches)) editor.putBoolean("notice.levelsMigrated", true).putInt(NoticeListener.VERSION, 2)
         editor.apply()
     }
 }

@@ -27,9 +27,9 @@ Rinmado は、日本語のアプリ名をローマ字で探せる Android ラン
 
 Android でこのページ上部の「Obtainium に追加」を開き、内容を確認して登録します。アプリ一覧を下に引いて更新を確認してください。
 
-手動で登録する場合は、[Obtainium](https://obtainium.imranr.dev/) に `https://github.com/airmum/rinmado` を追加し、「プレリリースを含める」をオフにします。
+手動で登録する場合は、[Obtainium](https://obtainium.imranr.dev/) に `https://github.com/airmum/rinmado` を追加し、「プレリリースを含める」をオフにします。並び順は公開日順、APKフィルターは `Rinmado-[0-9.]+[.]apk$`、アプリIDは `app.rinmado.palette` です。
 
-**「Rinmado 検証」をお使いの方へ**　正式版は別アプリです。試用版を残したまま正式版をインストールし、Obtainium の登録先も正式版に切り替えてください。設定は「ヘルプと復旧」で書き出して取り込めます。ウィジェットの配置や起動履歴、権限は引き継がれません。
+**「Rinmado 検証」「Rinmado 試用版」をお使いの方へ**　正式版は別アプリです。試用版を残したまま正式版をインストールし、Obtainium の登録先も正式版に切り替えてください。設定は「ヘルプと復旧」で書き出して取り込めます。ウィジェットの配置や起動履歴、権限は引き継がれません。試用版自身への固定やキー割り当ては、正式版のアプリ一覧から設定し直してください。通知アクセスを許可する前に、正式版の表示が「Rinmado 通知プレビュー」であることを確認してください。
 
 ## テーマを選ぶ
 
@@ -64,7 +64,9 @@ Android でこのページ上部の「Obtainium に追加」を開き、内容�
 
 ## データと権限
 
-端末内の検索に入力しただけで、検索語が外部に送られることはありません。**Web 検索を選んだときや、端末内の候補がない状態で Enter を押したとき**は、検索語を含む URL をブラウザーに渡します。端末内だけで使うには「設定」→「入力と検索」→「Web検索先」で選択をすべて外してください。
+開発中の 0.1.2 では、候補がないときの Enter は検索先の確認画面を開きます。検索先またはリンクを選ぶまでブラウザーに渡しません。
+
+公開版 0.1.1 では、端末内の検索に入力しただけで、検索語が外部に送られることはありません。**Web 検索を選んだときや、端末内の候補がない状態で Enter を押したとき**は、検索語を含む URL をブラウザーに渡します。端末内だけで使うには「設定」→「入力と検索」→「Web検索先」で選択をすべて外してください。
 
 「設定」→「おすすめと学習」で「起動履歴を記録」をオフにすると、過去の履歴も順位に使わなくなります。保存済みの起動履歴と短い検索語は「履歴の消去」で削除できます。通知本文や返信文は履歴に保存しません。
 
@@ -100,7 +102,7 @@ Rinmado is an Android launcher with a built-in keyboard. Type `ka` to find Japan
 1. On Android 13 or later, [download the APK](https://github.com/airmum/rinmado/releases/tag/v0.1.1) and open **Rinmado**. The trial is a separate app. You can keep your current launcher. For updates, add [Rinmado to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.rinmado.palette%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fairmum%2Frinmado%22%2C%22author%22%3A%22airmum%22%2C%22name%22%3A%22Rinmado%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22sortMethodChoice%5C%22%3A%5C%22date%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22Rinmado-%5B0-9.%5D%2B%5B.%5Dapk%24%5C%22%7D%22%7D).
 2. Tap the nine-dot icon to browse apps. Swipe down from the top of the list to return home. Touch and hold a widget to move it, then drag a handle to resize it.
 3. Notification access is optional. If granted, message text appears by default, including verification codes. To hide it, turn off **⋮ → 設定 → 通知 → 通知の本文を表示**.
-4. Pressing Enter with no local match can send the query to your browser. For local search only, deselect all providers under **⋮ → 設定 → 入力と検索 → Web検索先**.
+4. In the upcoming 0.1.2, Enter with no local match opens a chooser. In 0.1.1, pressing Enter with no local match can send the query to your browser. For local search only, deselect all providers under **⋮ → 設定 → 入力と検索 → Web検索先**.
 
 [Feedback in English is welcome](https://github.com/airmum/rinmado/issues). Please keep personal data and notification content out of public comments.
 

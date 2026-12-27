@@ -215,7 +215,10 @@ class ScreenMatrixTest {
                     }
                 }
                 capture("Results") { home(result) }
-                if (height < 480) continue
+                if (height < 480) {
+                    capture("Fn") { home(idle.copy(mode = app.rinmado.palette.ui.components.AbcKeyboardMode.Fn)) }
+                    continue
+                }
                 capture("Apps") { Library(a, entries) }
                 capture("Settings") { SettingsScreen(a, entries, "", {}, {}) }
                 capture("Detail") { NoticePage(a, {}, {}) }

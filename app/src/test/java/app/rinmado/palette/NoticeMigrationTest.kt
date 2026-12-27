@@ -12,6 +12,43 @@ import org.robolectric.annotation.Config
 class NoticeMigrationTest {
     private val prefs get() = RuntimeEnvironment.getApplication().getSharedPreferences("notice-test", 0)
 
+    @Test fun effectiveRestorePreviewMatchesLivePolicyWithoutWritingUntilApplied() {
+        val installed = setOf("a", "b", "new")
+        val cases = listOf(
+            mapOf("notice.showBody" to true),
+            mapOf("notice.enabled" to false, "notice.level:a" to 2),
+            mapOf("notice.showBody" to false, "notice.level:b" to 2),
+            mapOf("notice.auto" to false, "notice.showBody" to true),
+            mapOf("notice.level:b" to 1, "notice.showBody" to true),
+        )
+        for (legacy in listOf(true, false)) for (values in cases) {
+            val edit = prefs.edit().clear().putBoolean("notice.showBody", false)
+                .putInt("notice.level:a", 2).putInt("notice.level:b", 1)
+            if (legacy) edit.putStringSet("notice.hiddenBody", setOf("b"))
+                .putStringSet("notice.apps", setOf("a", "b"))
+            edit.apply()
+            val before = prefs.all.toMap()
+            val plan = SettingsBackup.preview(before, values, installed)
+            assertEquals(before, prefs.all)
+            assertTrue(plan.before.isEmpty())
+            SettingsBackup.restore(prefs, values)
+            NoticeListener.includeNew(prefs, installed)
+            val actual = installed.filter {
+                prefs.getBoolean(NoticeListener.ENABLED, true) && NoticeListener.displayLevel(prefs, it) == 2
+            }.toSet()
+            assertEquals(actual, plan.after)
+        }
+    }
+
+    @Test fun sameCountDoesNotHideReplacementOfBodyRecipients() {
+        val plan = SettingsBackup.preview(mapOf("notice.level:a" to 2),
+            mapOf("notice.level:a" to 1, "notice.level:b" to 2), setOf("a", "b"))
+        assertEquals(setOf("a"), plan.before)
+        assertEquals(setOf("b"), plan.after)
+        assertTrue(plan.detail.contains("本文を表示　b"))
+        assertTrue(plan.detail.contains("本文を非表示　a"))
+    }
+
     @Test fun stripCutoffPreservesEmojiSequence() {
         val sample = "あ".repeat(119) + "👩‍💻"
         assertEquals(sample, NoticeListener.preview(sample))

@@ -57,10 +57,23 @@ internal fun SettingsState.HelpSettings(board: () -> Unit) {
         "場面の機器名やWi-Fi名、アプリ別の通知設定、別名を含む平文のJSONです。安全な保存先を選んでください。",
         "保存先を選ぶ", { export = false }) { runAction { create.launch("Rinmado.json") } }
     pending?.let { values ->
-        val levels = values.count { it.key.startsWith("notice.level:") && it.value == 2 }
+        fun preview(): SettingsBackup.Preview? {
+            val packages = a.home.apps.value?.all()?.mapNotNull { it.icon()?.packageName }?.toSet()
+            if (packages.isNullOrEmpty()) return null
+            return SettingsBackup.preview(prefs.all, values, packages)
+        }
+        var plan by remember(values) { mutableStateOf(preview()) }
+        val shown = plan
         SettingsConfirm("設定を読み込む",
-            "${values.size} 項目を上書きします。通知本文を表示する設定は $levels 件です。履歴、フォルダ、配置、ファイルにない項目は維持します。信頼できるファイルだけを適用してください。",
-            "適用", { pending = null }) {
+            shown?.detail ?: "アプリ一覧を取得できません。読み込み後に再確認してください。",
+            if (shown == null) "再確認" else "適用", { pending = null }) {
+            val fresh = preview()
+            if (shown == null || fresh != shown) {
+                pending = values
+                plan = fresh
+                show("設定の適用前に、最新の内容を確認してください")
+                return@SettingsConfirm
+            }
             SettingsBackup.restore(prefs, values)
             AppCatalog.invalidate()
             if (prefs.getBoolean("notice.enabled", true)) NoticeListener.reconnect(a) else NoticeListener.disconnect()
@@ -88,13 +101,13 @@ internal fun SettingsState.HelpSettings(board: () -> Unit) {
         AlertDialog(onDismissRequest = { license = false }, properties = settingsSecure, title = { Text("ライセンス") },
             text = { Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("Rinmado © 2026 Rinmado contributors\nApache License 2.0")
-                TextButton({ runAction { a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.apache.org/licenses/LICENSE-2.0"))) } }) {
+                TextButton({ runAction { a.launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.apache.org/licenses/LICENSE-2.0"))) } }) {
                     Text("ライセンス本文を開く")
                 }
                 Text("読み辞書は Google Mozc 辞書を加工しています。\n$text")
             } }, confirmButton = { TextButton({ license = false }) { Text("閉じる") } })
     }
     Action("Issues", "不具合を報告", "GitHubを開きます。通知内容は書かないでください") {
-        runAction { a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/airmum/rinmado/issues"))) }
+        runAction { a.launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/airmum/rinmado/issues"))) }
     }
 }

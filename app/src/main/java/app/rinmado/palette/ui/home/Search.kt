@@ -117,7 +117,14 @@ internal fun Results(a: PaletteActivity, home: HomeState, layer: Boolean) {
     val ready = query.isNotBlank() && !home.busy && home.value.composition == null && home.failure == null
     val sites = if (ready) Destinations.order(a.prefs) else emptyList()
     // Home lays out index zero at the bottom. Read visible rows top to bottom.
-    LazyColumn(Modifier.fillMaxWidth().semantics { isTraversalGroup = true }, state = scroll, reverseLayout = !layer) {
+    LazyColumn(Modifier.fillMaxWidth().semantics {
+        isTraversalGroup = true
+        liveRegion = LiveRegionMode.Polite
+        if (ready) stateDescription = "端末の候補${home.hits.size}件"
+    }, state = scroll, reverseLayout = !layer) {
+        if (home.retryEnter) item {
+            Text("候補を確認して、もう一度決定してください", Modifier.padding(Space.xs))
+        }
         itemsIndexed(home.hits) { i, entry ->
             val alias = entry.alias().orEmpty().takeIf { it.isNotBlank() && it.contains(query, true) }
             val reading = alias ?: if (entry.icon() == null) "" else AppCatalog.key(entry).drop(1).takeUnless { it.equals(entry.title(), true) }.orEmpty()
@@ -127,10 +134,12 @@ internal fun Results(a: PaletteActivity, home: HomeState, layer: Boolean) {
                 { if (a.home.state.value == home) a.open(entry) },
                 Modifier.semantics { traversalIndex = if (layer) i.toFloat() else -(i + 1f) }, icon = { EntryIcon(entry) })
         }
+        if (home.catalogWarning != null) item { Text(home.catalogWarning, Modifier.padding(Space.xs)) }
         if (home.failure != null) item { Text(home.failure, Modifier.padding(Space.m)) }
         if (ready && home.hits.isEmpty()) item {
             Column(Modifier.padding(horizontal = Space.m, vertical = Space.xs)) {
-                Text("端末に一致する候補はありません", style = MaterialTheme.typography.bodyMedium)
+                Text(if (sites.isEmpty()) "端末に一致する候補はありません" else "端末に候補なし・決定でWeb検索先を選択",
+                    style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = { a.learning = query.trim(); a.go(Page.Apps) }) {
                     Text("アプリを選んで、今の入力を読みとして覚える")
                 }
@@ -138,8 +147,8 @@ internal fun Results(a: PaletteActivity, home: HomeState, layer: Boolean) {
         }
         itemsIndexed(sites) { i, id ->
             val site = Destinations.all[id]
-            ResultRow(ResultRowState(site.name() + " で検索", home.hits.isEmpty() && i == 0), {
-                if (a.home.state.value == home) a.web(URI.create(site.link(query)))
+            ResultRow(ResultRowState(site.name() + " で検索", false), {
+                if (a.home.state.value == home) a.web(query, URI.create(site.link(query)))
             }, Modifier.semantics {
                 val index = home.hits.size + i + 1f
                 traversalIndex = if (layer) index else -index

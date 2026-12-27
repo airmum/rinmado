@@ -24,11 +24,12 @@ import app.rinmado.palette.ui.theme.*
 
 @Composable
 internal fun EditHome(a: PaletteActivity, layout: LayoutOptions, preview: (LayoutOptions) -> Unit) {
+    val area = windowArea()
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     fun cancel() { preview(LayoutOptions(a)); a.overlay = null }
     fun apply() { layout.save(a); a.overlay = null }
     RinmadoBottomSheet(sheet, ::cancel, boardLeft = a.prefs.getBoolean("boardLeft", true),
-        isTwoPane = LocalConfiguration.current.screenWidthDp >= Size.wide.value && a.prefs.getBoolean("pair", true)) {
+        isTwoPane = area.width >= Size.wide && area.height >= Size.compactHeight && a.prefs.getBoolean("pair", true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = Space.m).verticalScroll(rememberScrollState())
             .navigationBarsPadding()) {
             Row(verticalAlignment = Alignment.CenterVertically) {

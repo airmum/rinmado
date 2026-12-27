@@ -15,8 +15,8 @@ android {
         applicationId = "app.rinmado.palette"
         minSdk = 33
         targetSdk = 36
-        versionCode = 85
-        versionName = "0.1.1"
+        versionCode = 86
+        versionName = "0.1.2"
         resValue("string", "app_name", "Rinmado")
         resValue("string", "notice_listener_label", "Rinmado 通知プレビュー")
     }
@@ -31,6 +31,8 @@ android {
         create("trial") {
             dimension = "variant"
             applicationIdSuffix = ".trial"
+            resValue("string", "app_name", "Rinmado 試用版")
+            resValue("string", "notice_listener_label", "Rinmado 試用版 通知プレビュー")
             // Opt in only for local or pre-release trials. Standard remains unsigned.
             if (providers.gradleProperty("signTrialForTesting").orNull == "true") {
                 signingConfig = signingConfigs.getByName("debug")

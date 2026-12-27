@@ -43,6 +43,7 @@ fun AppTile(
     onLongClick: (() -> Unit)? = null,
     wallpaper: Boolean = false,
     showName: Boolean = true,
+    interactive: Boolean = true,
     icon: @Composable () -> Unit,
 ) {
     val interactions = remember { MutableInteractionSource() }
@@ -50,7 +51,7 @@ fun AppTile(
     Box(
         modifier.widthIn(min = Size.touch).heightIn(min = Size.touch)
             .semantics(mergeDescendants = true) { if (!showName) contentDescription = state.label }
-            .combinedClickable(interactionSource = interactions, indication = null, role = Role.Button,
+            .combinedClickable(enabled = interactive, interactionSource = interactions, indication = null, role = Role.Button,
                 onLongClick = onLongClick, onLongClickLabel = "選択", hapticFeedbackEnabled = true, onClick = onClick),
         contentAlignment = Alignment.TopCenter,
     ) {

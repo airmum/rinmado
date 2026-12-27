@@ -49,6 +49,7 @@ fun AbcKeyboard(
 ) {
     // Swap in place. Keeping an outgoing Fn composition alive exposes stale shortcuts.
     val mode = state.mode
+    val short = windowArea().height < Size.compactHeight
     val rim = MaterialTheme.colorScheme.outlineVariant
     val ruled = LocalPalette.current != Palette.Signal && LocalPalette.current != Palette.Celadon
     Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)
@@ -61,7 +62,10 @@ fun AbcKeyboard(
         rows += listOf("Fn", if (mode == AbcKeyboardMode.Symbols) "ABC" else "123", "空白", "あ", "↵")
         rows.forEachIndexed { rowIndex, keys ->
             Row(
-                Modifier.fillMaxWidth().height(IntrinsicSize.Min)
+                // On low screens each row gets a fair share before enlarged Fn labels
+                // can consume the space reserved for the last row (including Enter).
+                Modifier.fillMaxWidth().then(if (short) Modifier.weight(1f, fill = false) else Modifier)
+                    .height(IntrinsicSize.Min)
                     .zIndex((rows.size - rowIndex).toFloat())
                     .drawBehind {
                         if (ruled && rowIndex > 0) {

@@ -3,6 +3,7 @@
 package app.rinmado.palette
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
@@ -83,7 +84,7 @@ internal fun RinmadoApp(a: PaletteActivity, version: Int) {
     val returnHome = a.page != Page.Home || (!a.layer && home.editing)
     val fnActive = a.page == Page.Home && home.mode == AbcKeyboardMode.Fn
     BackHandler(enabled = fnActive && a.overlay == null) { a.back() }
-    Box(Modifier.fillMaxSize().then(when {
+    Box(Modifier.fillMaxSize().onPreviewKeyEvent { a.handleHomeKey(it.nativeKeyEvent) }.then(when {
         a.layer && a.page == Page.Home -> Modifier
         paper -> Modifier.background(Brush.verticalGradient(
             0f to colors.scrim.copy(alpha = Alpha.scrim), 0.4f to colors.scrim.copy(alpha = 0f)))
@@ -195,10 +196,10 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
     val info by a.info.state.collectAsState()
     val p = a.prefs
     val left = p.getBoolean("boardLeft", true)
-    val config = LocalConfiguration.current
-    val compact = config.screenHeightDp < Size.compactHeight.value
-    val wide = !compact && config.screenWidthDp >= Size.wide.value && p.getBoolean("pair", true)
-    val placement = remember(a.session, wide, config.screenWidthDp, config.screenHeightDp, a.widgets.generation) {
+    val area = windowArea()
+    val compact = area.height < Size.compactHeight
+    val wide = !compact && area.width >= Size.wide && p.getBoolean("pair", true)
+    val placement = remember(a.session, wide, area, a.widgets.generation) {
         HomePlacement(externalOnly = !wide)
     }
     BackHandler(!preview && a.page == Page.Home && placement.selected >= 0) { placement.select(-1) }
@@ -225,99 +226,118 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                 }
             }
         }
-        Row(Modifier.fillMaxSize()) {
-            if (wide && left) infoPane()
-            Column(Modifier.weight(1f).fillMaxHeight().semantics { isTraversalGroup = true }) {
-                AnimatedContent(home.editing || compact, modifier = Modifier.weight(1f).fillMaxWidth(),
-                    transitionSpec = {
-                        (slideInVertically(motionTween(Duration.short3, Ease.emphasizedDecelerate)) { it / 24 } +
-                            fadeIn(motionTween(Duration.short3, Ease.standard))) togetherWith
-                            fadeOut(motionTween(Duration.short4, Ease.standard))
-                    }, label = "候補") { editing ->
-                    if (editing) Results(a, home, false)
-                    else BoxWithConstraints(Modifier.fillMaxSize().gestures(a)) {
-                        val columns = layout.columns.coerceIn(1, (maxWidth / Size.touch).toInt().coerceAtLeast(1))
-                        val items = data?.quick().orEmpty().take(layout.count.coerceIn(0, 100))
-                        // Large Fn labels grow the key rows. Leave room for two-line app names.
-                        val expandedFn = !wide && home.mode == AbcKeyboardMode.Fn && LocalDensity.current.fontScale > 1.3f
-                        // An empty scroll range must not intercept home swipes.
-                        val homeScroll = rememberScrollState()
-                        // Apply the minimum to the scroll content, keeping overflow reachable.
-                        Column(
-                            Modifier.fillMaxWidth().verticalScroll(homeScroll, enabled = homeScroll.maxValue > 0)
-                                .heightIn(min = maxHeight).padding(top = if (expandedFn) Space.xxs else Space.xl, bottom = Space.xs),
-                            verticalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Column(Modifier.fillMaxWidth()) {
-                                if (!wide && !layout.low) ClockHeader(a, layout, false)
-                                if (!wide && p.getBoolean("one.homeExternalWidgets", false))
-                                    HomeWidgets(placement, a.widgets, data?.event(), notices.items.size, a::perform)
-                                if (!wide && layout.low) { Spacer(Modifier.height(Space.xl)); ClockHeader(a, layout, false) }
-                            }
-                            Column(Modifier.fillMaxWidth()) {
-                                if (p.getBoolean("home.showScene", false)) SuggestionChip(onClick = { a.settings("scenes") },
-                                    colors = if (layout.wall == 4) SuggestionChipDefaults.suggestionChipColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = Alpha.wallpaperPill)
-                                    ) else SuggestionChipDefaults.suggestionChipColors(),
-                                    label = { Text(info.scene, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                                    modifier = Modifier.padding(horizontal = Space.m))
-                                if (items.isEmpty() && layout.count > 0) Text("おすすめはまだありません", Modifier.padding(Space.m))
-                                items.chunked(columns).forEach { row ->
-                                    Row(Modifier.fillMaxWidth().padding(horizontal = Space.xxs)) {
-                                        row.forEach { entry ->
-                                            val count = if (p.getBoolean("suggestionBadges", true))
-                                                notices.items.count { it.pkg() == entry.icon()?.packageName } else 0
-                                            AppTile(AppTileState(entry.title(), count), { a.open(entry) }, Modifier.weight(1f),
-                                                { a.options(entry) }, layout.wall == 4, p.getBoolean("suggestionNames", true)) {
-                                                EntryIcon(entry)
-                                            }
+        // On a short, wide screen the four key rows and the search band can otherwise
+        // consume all the space for matches. Use the measured width after display cutouts.
+        val besideKeys = compact && !home.ime && maxWidth >= Size.wide
+        val content: @Composable ColumnScope.() -> Unit = {
+            AnimatedContent(home.editing, modifier = Modifier.weight(1f).fillMaxWidth(),
+                transitionSpec = {
+                    (slideInVertically(motionTween(Duration.short3, Ease.emphasizedDecelerate)) { it / 24 } +
+                        fadeIn(motionTween(Duration.short3, Ease.standard))) togetherWith
+                        fadeOut(motionTween(Duration.short4, Ease.standard))
+                }, label = "候補") { editing ->
+                if (editing) Results(a, home, false)
+                else BoxWithConstraints(Modifier.fillMaxSize().gestures(a)) {
+                    val columns = layout.columns.coerceIn(1, (maxWidth / Size.touch).toInt().coerceAtLeast(1))
+                    val items = data?.quick().orEmpty().take(layout.count.coerceIn(0, 100))
+                    // Large Fn labels grow the key rows. Leave room for two-line app names.
+                    val expandedFn = !wide && home.mode == AbcKeyboardMode.Fn && LocalDensity.current.fontScale > 1.3f
+                    // An empty scroll range must not intercept home swipes.
+                    val homeScroll = rememberScrollState()
+                    val top = if (compact || expandedFn) Space.xxs else Space.xl
+                    // Apply the minimum to the scroll content, keeping overflow reachable.
+                    Column(
+                        Modifier.fillMaxWidth().verticalScroll(homeScroll, enabled = homeScroll.maxValue > 0,
+                            reverseScrolling = compact && items.size <= columns)
+                            .heightIn(min = maxHeight).padding(top = top, bottom = Space.xs),
+                        verticalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(Modifier.fillMaxWidth()) {
+                            if (!wide && !layout.low) ClockHeader(a, layout, false)
+                            if (!wide && p.getBoolean("one.homeExternalWidgets", false))
+                                HomeWidgets(placement, a.widgets, data?.event(), notices.items.size, a::perform)
+                            if (!wide && layout.low) { Spacer(Modifier.height(Space.xl)); ClockHeader(a, layout, false) }
+                        }
+                        Column(Modifier.fillMaxWidth()) {
+                            if (p.getBoolean("home.showScene", false)) SuggestionChip(onClick = { a.settings("scenes") },
+                                colors = if (layout.wall == 4) SuggestionChipDefaults.suggestionChipColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = Alpha.wallpaperPill)
+                                ) else SuggestionChipDefaults.suggestionChipColors(),
+                                label = { Text(info.scene, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                                modifier = Modifier.padding(horizontal = Space.m))
+                            if (items.isEmpty() && layout.count > 0) Text("おすすめはまだありません", Modifier.padding(Space.m))
+                            items.chunked(columns).forEach { row ->
+                                Row(Modifier.fillMaxWidth().padding(horizontal = Space.xxs)) {
+                                    row.forEach { entry ->
+                                        val count = if (p.getBoolean("suggestionBadges", true))
+                                            notices.items.count { it.pkg() == entry.icon()?.packageName } else 0
+                                        AppTile(AppTileState(entry.title(), count), { a.open(entry) }, Modifier.weight(1f),
+                                            { a.options(entry) }, layout.wall == 4, p.getBoolean("suggestionNames", true)) {
+                                            EntryIcon(entry)
                                         }
-                                        if (row.size < columns) Spacer(Modifier.weight((columns - row.size).toFloat()))
                                     }
+                                    if (row.size < columns) Spacer(Modifier.weight((columns - row.size).toFloat()))
                                 }
                             }
                         }
                     }
                 }
-                val colors = MaterialTheme.colorScheme
-                val celadon = LocalPalette.current == Palette.Celadon
-                val signal = LocalPalette.current == Palette.Signal
-                val dock = if (celadon) MaterialTheme.shapes.extraLarge.copy(
-                    bottomStart = androidx.compose.foundation.shape.CornerSize(Size.zero),
-                    bottomEnd = androidx.compose.foundation.shape.CornerSize(Size.zero))
-                else androidx.compose.ui.graphics.RectangleShape
-                Surface(color = colors.surfaceContainerLow, shape = dock) {
-                    Column(Modifier.windowInsetsPadding(insets.only(WindowInsetsSides.Bottom))) {
-                        val band = if (signal) {
-                            Modifier.padding(horizontal = Space.xxs, vertical = Space.xs)
-                                .clip(androidx.compose.foundation.shape.CircleShape)
-                                .background(colors.surface).padding(horizontal = Space.xs)
-                        } else if (celadon) {
-                            Modifier.padding(Space.xs).clip(MaterialTheme.shapes.large)
-                                .background(colors.surface).padding(horizontal = Space.xxs)
-                        } else Modifier.background(colors.surface)
-                            .drawWithContent {
-                                drawContent()
-                                val edge = Size.outline.toPx()
-                                drawRect(colors.outlineVariant, size = size.copy(height = edge))
-                                drawRect(colors.outlineVariant, androidx.compose.ui.geometry.Offset(0f, size.height - edge),
-                                    size.copy(height = edge))
-                                drawRect(colors.primary, size = size.copy(width = Space.xxs.toPx()))
-                            }.padding(start = Space.xxs)
-                        Crossfade(home.editing, modifier = Modifier.fillMaxWidth().then(band),
-                            animationSpec = motionTween(Duration.short2, Ease.standard), label = "入力帯") {
-                            if (it) Field(a, home)
-                            else Row(verticalAlignment = Alignment.CenterVertically) {
-                                NoticeBand(a, { a.perform("notices") }, { a.go(Page.Detail) },
-                                    Modifier.weight(1f).then(transform), !preview && a.overlay == null)
-                                LibraryButton(a)
-                                MoreButton(a)
-                            }
-                        }
-                        Keys(a, home, data?.all().orEmpty(), version)
+            }
+        }
+        val input: @Composable () -> Unit = {
+            val colors = MaterialTheme.colorScheme
+            val celadon = LocalPalette.current == Palette.Celadon
+            val signal = LocalPalette.current == Palette.Signal
+            val dock = if (celadon) MaterialTheme.shapes.extraLarge.copy(
+                bottomStart = androidx.compose.foundation.shape.CornerSize(Size.zero),
+                bottomEnd = androidx.compose.foundation.shape.CornerSize(Size.zero))
+            else androidx.compose.ui.graphics.RectangleShape
+            Surface(color = colors.surfaceContainerLow, shape = dock) {
+                Column(Modifier.windowInsetsPadding(insets.only(WindowInsetsSides.Bottom))) {
+                    val band = if (signal) {
+                        Modifier.padding(horizontal = Space.xxs, vertical = Space.xs)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(colors.surface).padding(horizontal = Space.xs)
+                    } else if (celadon) {
+                        Modifier.padding(Space.xs).clip(MaterialTheme.shapes.large)
+                            .background(colors.surface).padding(horizontal = Space.xxs)
+                    } else {
+                        Modifier.background(colors.surface).drawWithContent {
+                            drawContent()
+                            val edge = Size.outline.toPx()
+                            drawRect(colors.outlineVariant, size = size.copy(height = edge))
+                            drawRect(colors.outlineVariant, androidx.compose.ui.geometry.Offset(0f, size.height - edge),
+                                size.copy(height = edge))
+                            drawRect(colors.primary, size = size.copy(width = Space.xxs.toPx()))
+                        }.padding(start = Space.xxs)
                     }
+                    Crossfade(home.editing, modifier = Modifier.fillMaxWidth().then(band),
+                        animationSpec = motionTween(Duration.short2, Ease.standard), label = "入力帯") {
+                        if (it) Field(a, home)
+                        else Row(verticalAlignment = Alignment.CenterVertically) {
+                            NoticeBand(a, { a.perform("notices") }, { a.go(Page.Detail) },
+                                Modifier.weight(1f).then(transform), !preview && a.overlay == null)
+                            LibraryButton(a)
+                            MoreButton(a)
+                        }
+                    }
+                    Keys(a, home, data?.all().orEmpty(), version)
                 }
             }
+        }
+        val sideContent: @Composable () -> Unit = {
+            Column(Modifier.width(width).fillMaxHeight().navigationBarsPadding()
+                .semantics { isTraversalGroup = true }, content = content)
+        }
+        Row(Modifier.fillMaxSize()) {
+            if (wide && left) infoPane()
+            if (besideKeys && left) sideContent()
+            Column(Modifier.weight(1f).fillMaxHeight().semantics { isTraversalGroup = true },
+                verticalArrangement = Arrangement.Bottom) {
+                if (!besideKeys) content()
+                input()
+            }
+            if (besideKeys && !left) sideContent()
             if (wide && !left) infoPane()
         }
     }

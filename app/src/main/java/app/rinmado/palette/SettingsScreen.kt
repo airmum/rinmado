@@ -204,7 +204,7 @@ internal fun SettingsChoice(title: String, detail: String, labels: List<String>,
 internal fun SettingsConfirm(title: String, detail: String, label: String, dismiss: () -> Unit,
                              confirm: () -> Unit) {
     AlertDialog(onDismissRequest = dismiss, properties = settingsSecure,
-        title = { Text(title) }, text = { Text(detail) },
+        title = { Text(title) }, text = { Text(detail, Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = { TextButton(onClick = { dismiss(); confirm() }) { Text(label) } },
         dismissButton = { TextButton(onClick = dismiss) { Text("取消") } })
 }

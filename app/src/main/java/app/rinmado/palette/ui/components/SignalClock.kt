@@ -1,6 +1,7 @@
 package app.rinmado.palette.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -32,24 +33,28 @@ internal fun SignalClock(time: String, bold: Boolean) {
     val colors = MaterialTheme.colorScheme
     val label = time.padStart(5, '0')
     val width = Size.signalClock * LocalDensity.current.fontScale.coerceIn(1f, 1.35f)
-    Canvas(Modifier.width(width).aspectRatio(25f / 7f).semantics { contentDescription = time }) {
-        val step = size.width / 25f
-        val radius = step * if (bold) .49f else .395f
-        var start = 0
-        for (character in label) {
-            if (character == ':') {
-                for (row in 2..4 step 2) {
-                    drawCircle(SignalRed, step * .49f, Offset((start + .5f) * step, (row + .5f) * step))
-                }
-                start += 2
-            } else {
-                val digit = digits[character.digitToInt()]
-                for (row in digit.indices) for (column in 0..4) {
-                    if (digit[row] and (16 shr column) != 0) {
-                        drawCircle(colors.onSurface, radius, Offset((start + column + .5f) * step, (row + .5f) * step))
+    // Limit the preferred width outside the canvas so a short preview can also
+    // constrain its height. The last dot must fit even after pixel rounding.
+    Box(Modifier.width(width).semantics { contentDescription = time }) {
+        Canvas(Modifier.aspectRatio(25f / 7f)) {
+            val step = minOf(size.width / 25f, size.height / 7f)
+            val radius = step * if (bold) .49f else .395f
+            var start = 0
+            for (character in label) {
+                if (character == ':') {
+                    for (row in 2..4 step 2) {
+                        drawCircle(SignalRed, step * .49f, Offset((start + .5f) * step, (row + .5f) * step))
                     }
+                    start += 2
+                } else {
+                    val digit = digits[character.digitToInt()]
+                    for (row in digit.indices) for (column in 0..4) {
+                        if (digit[row] and (16 shr column) != 0) {
+                            drawCircle(colors.onSurface, radius, Offset((start + column + .5f) * step, (row + .5f) * step))
+                        }
+                    }
+                    start += 6
                 }
-                start += 6
             }
         }
     }

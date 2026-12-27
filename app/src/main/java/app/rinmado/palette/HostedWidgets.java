@@ -10,7 +10,7 @@ import java.util.*;
 import static app.rinmado.palette.BoardGrid.Tile;
 
 /** Keep only explicitly allocated ids. Never delete an id inferred from a provider name. */
-final class HostedWidgets {
+public final class HostedWidgets {
     static final int BIND=830,CONFIG=831;
     static final String OWNED="board.owned";
     final WidgetHostBoard board;

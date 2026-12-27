@@ -19,7 +19,9 @@ class SettingsMigrationTest {
             val catalog = Catalog(app, prefs)
             val data = catalog.load()
             val own = data.all().single { it.icon()?.packageName == app.packageName }
-            assertEquals("Rinmado", own.title())
+            val title = if (app.packageName.endsWith(".trial")) "Rinmado 試用版" else "Rinmado"
+            assertEquals(title, own.title())
+            assertEquals("$title 通知プレビュー", app.getString(R.string.notice_listener_label))
             assertTrue(catalog.find("rinmado").contains(own))
             assertFalse(data.quick().contains(own))
         } finally {

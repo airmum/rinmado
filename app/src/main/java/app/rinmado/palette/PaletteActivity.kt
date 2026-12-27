@@ -32,7 +32,13 @@ open class PaletteActivity : ComponentActivity() {
     private val controls by lazy { QuickControls(this) }
     internal val layer get() = this is SearchShortcut
     internal var page by mutableStateOf(Page.Home)
-    internal var overlay by mutableStateOf<Overlay?>(null)
+    private var currentOverlay by mutableStateOf<Overlay?>(null)
+    internal var overlay: Overlay?
+        get() = currentOverlay
+        set(value) {
+            if (value != null) home.cancelEnter()
+            currentOverlay = value
+        }
     internal var group by mutableStateOf("")
     internal var selectedApp by mutableStateOf<Entry?>(null)
     internal var learning by mutableStateOf("")
@@ -43,6 +49,7 @@ open class PaletteActivity : ComponentActivity() {
     private var active = false
     private val guard = Runnable { secure() }
     private var launched = false
+    private var externalInFlight = false
     private var serial = 0
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -125,6 +132,7 @@ open class PaletteActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         active = true
+        externalInFlight = false
         if (launched) reset()
         secure()
         if (!layer) { NoticeListener.observers.add(guard); notices.resume(this) }
@@ -157,20 +165,26 @@ open class PaletteActivity : ComponentActivity() {
         notices.touch(event.actionMasked)
         return super.dispatchTouchEvent(event)
     }
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
+        handleHomeKey(event) || super.onKeyDown(keyCode, event)
+
+    // Compose may focus a keyboard button and treat Enter as a click before Activity.onKeyDown.
+    internal fun handleHomeKey(event: KeyEvent): Boolean {
         if (page == Page.Home && overlay == null && !home.state.value.ime &&
-            event.action == KeyEvent.ACTION_DOWN && !event.isCtrlPressed && !event.isAltPressed) {
+            !event.isCtrlPressed && !event.isAltPressed) {
+            if (event.action != KeyEvent.ACTION_DOWN) return event.action == KeyEvent.ACTION_UP &&
+                (event.keyCode == KeyEvent.KEYCODE_ENTER || event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)
             when (event.keyCode) {
                 KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> if (event.repeatCount == 0) enter()
                 KeyEvent.KEYCODE_DEL -> home.type("")
                 KeyEvent.KEYCODE_DPAD_UP -> home.select(if (layer) -1 else 1)
                 KeyEvent.KEYCODE_DPAD_DOWN -> home.select(if (layer) 1 else -1)
                 else -> if (event.isPrintingKey && event.unicodeChar > 0)
-                    home.type(String(Character.toChars(event.unicodeChar))) else return super.dispatchKeyEvent(event)
+                    home.type(String(Character.toChars(event.unicodeChar))) else return false
             }
             return true
         }
-        return super.dispatchKeyEvent(event)
+        return false
     }
     fun changed() {
         revision++
@@ -181,10 +195,22 @@ open class PaletteActivity : ComponentActivity() {
     }
     fun say(text: String) { message = InlineMessageData((++serial).toString(), text) }
     fun requestTorchPermission() { overlay = Overlay.Torch }
-    fun launch(intent: Intent): Boolean = try {
+    internal fun launchOnce(start: () -> Boolean): Boolean {
+        if (!active || externalInFlight || launched) return false
+        externalInFlight = true
+        home.cancelEnter()
+        val started = try { start() } catch (_: RuntimeException) {
+            say("開けませんでした")
+            false
+        }
+        if (!started) externalInFlight = false
+        return started
+    }
+
+    fun launch(intent: Intent): Boolean = launchOnce {
         startActivity(intent)
         true
-    } catch (_: RuntimeException) { say("開けませんでした"); false }
+    }
 
     internal fun reset() {
         if (widgets.editing) widgets.discard()
@@ -221,7 +247,7 @@ open class PaletteActivity : ComponentActivity() {
         }
     }
     internal fun open(entry: Entry) {
-        if (launched || !active) return
+        if (launched || externalInFlight || !active) return
         if (entry.kind() == Kind.CALC) {
             getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("計算結果", entry.title()))
             return
@@ -232,7 +258,7 @@ open class PaletteActivity : ComponentActivity() {
                 reset()
                 return
             }
-            if (!DeviceIndex.launchApp(this, entry.icon())) {
+            if (!launchOnce { DeviceIndex.launchApp(this, entry.icon()) }) {
                 say("起動できませんでした。アプリ情報で状態を確認してください")
                 AppCatalog.invalidate()
                 home.reload()
@@ -244,17 +270,22 @@ open class PaletteActivity : ComponentActivity() {
         launched = true
         if (layer) finish()
     }
-    internal fun web(link: java.net.URI) {
-        if (WebBrowser.open(this, link)) {
+    internal fun web(query: String, link: java.net.URI) {
+        val value = home.state.value.value
+        if (value.composition != null || query.isBlank() || value.text != query) {
+            say("現在の検索語を確認してください")
+            return
+        }
+        if (launchOnce {
+                WebBrowser.open(this, link).also { if (!it) say("ブラウザーを開けませんでした") }
+            }) {
             launched = true
             if (layer) finish()
-        } else say("ブラウザーを開けませんでした")
+        }
     }
     internal fun enter() = home.enter submit@{ hit ->
         if (!active || page != Page.Home || overlay != null) return@submit
-        if (hit != null) open(hit) else Destinations.order(prefs).firstOrNull()?.let {
-            web(java.net.URI.create(Destinations.all[it].link(home.state.value.value.text)))
-        }
+        if (hit != null) open(hit) else overlay = Overlay.Web
     }
     internal fun perform(action: String) {
         when (action) {

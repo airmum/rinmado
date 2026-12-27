@@ -17,7 +17,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextOverflow
@@ -128,12 +127,12 @@ internal fun NoticePane(activity: PaletteActivity, onShowAll: () -> Unit, modifi
 
 private fun openOriginal(activity: PaletteActivity, item: Item): Boolean {
     if (NoticeListener.current(activity, item) == null) return false
-    if (item.canOpen()) return NoticeListener.open(activity, item)
+    if (item.canOpen()) return activity.launchOnce { NoticeListener.open(activity, item) }
     return runCatching {
         val intent = activity.packageManager.getLaunchIntentForPackage(item.pkg()) ?: return false
         if (intent.component?.packageName != item.pkg()) return false
-        activity.startActivity(intent)
-    }.isSuccess
+        activity.launch(intent)
+    }.getOrDefault(false)
 }
 
 private fun warning(message: String) = InlineMessageData(System.nanoTime().toString(), message, InlineMessageKind.Warning)
@@ -145,13 +144,28 @@ internal fun NoticeSheet(
 ) {
     val vm = activity.notices
     val state by vm.state.collectAsState()
-    var filter by remember { mutableStateOf<String?>(null) }
+    DisposableEffect(vm) { onDispose { vm.clearDrafts() } }
+    var filter by remember(state.active, state.enabled, state.permitted) {
+        mutableStateOf<Pair<String, String>?>(null)
+    }
+    var pending by remember(state.active, state.enabled, state.permitted, filter) {
+        mutableStateOf<Set<String>?>(null)
+    }
     var message by remember { mutableStateOf<InlineMessageData?>(null) }
     val packages = state.items.distinctBy { it.pkg() }
-    val chosen = filter?.takeIf { pkg -> packages.any { it.pkg() == pkg } }
-    val shown = state.items.filter { chosen == null || it.pkg() == chosen }
-    val config = LocalConfiguration.current
-    val split = config.screenWidthDp >= 600 && config.screenHeightDp >= 480 &&
+    val chosen = filter?.first
+    val shown = state.filtered(chosen)
+    val targets = shown.filter { it.clearable() }.map { it.identity }.toSet()
+    pending?.let { ids ->
+        val scope = filter?.second ?: "すべてのアプリ"
+        SettingsConfirm("通知を消去", "$scope の選択時の通知 ${ids.size} 件を消去します。後から届いた通知は残ります。",
+            "消去", { pending = null }) {
+            val fixed = vm.state.value.filtered(chosen).filter { it.identity in ids }
+            if (vm.dismiss(fixed) == 0) message = warning("対象の通知がないか、消去できませんでした")
+        }
+    }
+    val area = windowArea()
+    val split = area.width >= Size.wide && area.height >= Size.compactHeight &&
         activity.prefs.getBoolean("pair", true)
     RinmadoBottomSheet(rememberModalBottomSheetState(), onDismiss, isTwoPane = split, boardLeft = boardLeft) {
         Row(Modifier.fillMaxWidth().padding(horizontal = Space.m), verticalAlignment = Alignment.CenterVertically) {
@@ -168,11 +182,15 @@ internal fun NoticeSheet(
                     else -> "現在、届いている通知はありません"
                 }, Modifier.padding(Space.m), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (packages.size > 1) item {
+            if (packages.size > 1 || chosen != null) item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                     item { FilterChip(selected = chosen == null, onClick = { filter = null }, label = { Text("すべて") }) }
+                    if (chosen != null && shown.isEmpty()) item {
+                        FilterChip(selected = true, onClick = { filter = null },
+                            label = { Text("${filter?.second}　0件") })
+                    }
                     items(packages) { item ->
-                        FilterChip(selected = item.pkg() == chosen, onClick = { filter = item.pkg() },
+                        FilterChip(selected = item.pkg() == chosen, onClick = { filter = item.pkg() to item.name() },
                             label = { Text(item.name()) })
                     }
                 }
@@ -190,12 +208,12 @@ internal fun NoticeSheet(
                 }, icon = { NoticeIcon(item.pkg()) }, onSettings = onSettings,
                     actions = { NoticeActions(activity, item) {} })
             }
-            if (shown.any { it.clearable() }) item {
-                TextButton(onClick = {
-                    if (vm.dismiss(shown) == 0) message = warning("消去できませんでした")
-                }, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (chosen == null) "すべて消去" else "このアプリの通知をすべて消去",
-                        color = MaterialTheme.colorScheme.error)
+            if (targets.isNotEmpty()) item {
+                key(targets) {
+                    TextButton(onClick = { pending = targets }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (chosen == null) "すべて消去" else "このアプリの通知をすべて消去",
+                            color = MaterialTheme.colorScheme.error)
+                    }
                 }
             }
         }
@@ -208,6 +226,7 @@ internal fun NoticePage(
 ) {
     val vm = activity.notices
     val state by vm.state.collectAsState()
+    DisposableEffect(vm) { onDispose { vm.clearDrafts() } }
     val item = state.items.firstOrNull { it.identity == state.detailId }
     var message by remember { mutableStateOf<InlineMessageData?>(null) }
     Column(modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(Space.m),
@@ -245,14 +264,16 @@ private fun NoticeActions(activity: PaletteActivity, item: Item, afterSnooze: ()
     if (item.canReply()) {
         // Keep even the text field's internal editing state out of Activity and lazy-list saved state.
         CompositionLocalProvider(LocalSaveableStateRegistry provides null) {
-            var draft by remember(item) { mutableStateOf("") }
+            val draft = activity.notices.draft(item)
             val focus = LocalFocusManager.current
-            OutlinedTextField(value = draft, onValueChange = { draft = it }, modifier = Modifier.fillMaxWidth(),
+            OutlinedTextField(value = draft, onValueChange = { activity.notices.editDraft(item, it) }, modifier = Modifier.fillMaxWidth(),
                 maxLines = 4, label = { Text("返信") }, trailingIcon = {
                     TextButton(enabled = draft.isNotBlank(), onClick = {
                         val sent = NoticeListener.reply(activity, item, draft)
-                        draft = ""
-                        focus.clearFocus()
+                        if (sent) {
+                            activity.notices.editDraft(item, "")
+                            focus.clearFocus()
+                        }
                         message = if (sent) InlineMessageData(System.nanoTime().toString(), "送信しました")
                             else warning("送れませんでした")
                         activity.notices.refresh(activity)

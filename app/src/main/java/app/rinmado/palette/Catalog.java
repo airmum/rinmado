@@ -5,7 +5,7 @@ import java.util.*;
 import app.rinmado.palette.DeviceIndex.Entry;
 
 // Owned by a single worker. No view or activity state crosses the ranking boundary.
-final class Catalog {
+public final class Catalog {
  final Context app;
  final SharedPreferences prefs;
  final Personalization habits;
@@ -17,7 +17,7 @@ final class Catalog {
   app=c.getApplicationContext();prefs=p;habits=new Personalization(app,p);
   engine=new SearchEngine(p,habits);
  }
- record Data(List<Entry> all,List<Entry> quick,Entry event,String scene,boolean unavailable){}
+ public record Data(List<Entry> all,List<Entry> quick,Entry event,String scene,boolean unavailable){}
  Data load() throws InterruptedException {
   var snap=AppCatalog.read(app,prefs);
   var core=engine.apps(snap);
