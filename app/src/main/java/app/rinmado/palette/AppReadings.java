@@ -92,6 +92,7 @@ final class AppReadings {
         reading=Match.normalized(reading);
         if(reading.isEmpty())return "￿";
         char first=reading.charAt(0);
+        if (first == 'ゔ') first = 'う';
         if(first>='a' && first<='z')return Character.toUpperCase(first)+reading;
         if(first>='ぁ' && first<='ゖ'){
             String heads="ぁかさたなはまゃらゎ", names="あかさたなはまやらわ";

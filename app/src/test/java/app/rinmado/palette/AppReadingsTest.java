@@ -12,7 +12,7 @@ class AppReadingsTest {
     }
 
     public static void main(String[] args) throws InterruptedException {
-        for(String[] pair:new String[][]{{"Ｃalendar","C"},{"カレンダー","か"},{"三井住友","ま"},{"ガイド","か"},{"ぱん","は"},{"電","その他"},{"123","その他"},{"やま","や"},{"ワード","わ"}})
+        for(String[] pair:new String[][]{{"Ｃalendar","C"},{"カレンダー","か"},{"三井住友","ま"},{"ガイド","か"},{"ぱん","は"},{"電","その他"},{"123","その他"},{"やま","や"},{"ワード","わ"},{"ヴァイオリン","あ"},{"ゔぃ","あ"}})
             check(AppReadings.section(AppReadings.libraryKey(pair[0],null)).equals(pair[1]),pair[0]);
         check(AppReadings.libraryKey("三井住友",null).compareTo(AppReadings.libraryKey("やま",null))<0,"kana order");
         var engine = new Match(Transliterator.getInstance("Hiragana-Latin")::transliterate);

@@ -15,12 +15,26 @@ final class QuickControls {
     private String rear;
     private Boolean on;
     private boolean listening,busy;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable timeout = this::onTorchTimeout;
+    private void onTorchTimeout() {
+        if (!busy) return;
+        // A no-op request need not produce a callback. Re-read the actual state before retrying.
+        stop();
+        start();
+        a.say("ライトの状態を再確認しています");
+    }
+    private void observed(Boolean enabled) {
+        handler.removeCallbacks(timeout);
+        on = enabled;
+        busy = false;
+    }
     private final CameraManager.TorchCallback callback=new CameraManager.TorchCallback() {
         @Override public void onTorchModeChanged(String id,boolean enabled) {
-            if(id.equals(rear)){on=enabled;busy=false;}
+            if(id.equals(rear))observed(enabled);
         }
         @Override public void onTorchModeUnavailable(String id) {
-            if(id.equals(rear)){on=null;busy=false;}
+            if(id.equals(rear))observed(null);
         }
     };
     QuickControls(PaletteActivity a){this.a=a;manager=a.getSystemService(CameraManager.class);}
@@ -31,14 +45,14 @@ final class QuickControls {
                 var c=manager.getCameraCharacteristics(id);
                 if(Boolean.TRUE.equals(c.get(CameraCharacteristics.FLASH_INFO_AVAILABLE))
                     && Integer.valueOf(CameraCharacteristics.LENS_FACING_BACK).equals(c.get(CameraCharacteristics.LENS_FACING))){
-                    rear=id;manager.registerTorchCallback(callback,new Handler(Looper.getMainLooper()));listening=true;break;
+                    rear=id;manager.registerTorchCallback(callback,handler);listening=true;break;
                 }
             }
         } catch(Exception ignored){rear=null;}
     }
     void stop(){
         if(listening)try{manager.unregisterTorchCallback(callback);}catch(RuntimeException ignored){}
-        rear=null;listening=false;busy=false;on=null;
+        rear=null;listening=false;observed(null);
     }
     void light(){
         if(!a.getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH)){
@@ -50,7 +64,7 @@ final class QuickControls {
         }
         start();
         if(on==null || busy){a.say("カメラの使用中またはライトの状態を確認中です");return;}
-        try {busy=true;manager.setTorchMode(rear,!on);}
+        try {busy=true;manager.setTorchMode(rear,!on);handler.postDelayed(timeout,1500L);}
         catch(Exception ignored){busy=false;a.say("ライトを操作できませんでした");}
     }
     void sound(){
