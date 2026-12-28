@@ -22,7 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.zIndex
 import app.rinmado.palette.ui.theme.Size
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
@@ -67,7 +66,7 @@ fun AbcKeyboard(
                 // can consume the space reserved for the last row (including Enter).
                 Modifier.fillMaxWidth().then(if (short) Modifier.weight(1f, fill = false) else Modifier)
                     .height(IntrinsicSize.Min)
-                    .zIndex((rows.size - rowIndex).toFloat())
+                    // Later rows draw last so their upward previews cover the row above.
                     .drawBehind {
                         if (ruled && rowIndex > 0) {
                             val pad = Space.xs.toPx()
@@ -149,6 +148,7 @@ fun AbcKeyboard(
                         } else HapticFeedbackType.KeyboardTap,
                         roomy = state.roomy,
                         clearKeys = state.clearKeys,
+                        staggered = rowIndex > 0,
                         haptics = state.haptics,
                         feel = state.feel,
                         assignmentIcon = if (showAssignment) {

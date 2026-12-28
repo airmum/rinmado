@@ -6,6 +6,7 @@
  */
 package app.rinmado.palette.ui.components
 
+import app.rinmado.palette.ui.theme.LocalClearWallpaper
 import android.content.res.Configuration
 import app.rinmado.palette.ui.theme.LocalHomeStyle
 import app.rinmado.palette.ui.theme.KeyStyle
@@ -23,10 +24,8 @@ import app.rinmado.palette.ui.theme.SignalRed
 import app.rinmado.palette.ui.theme.SignalOnRed
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.layout.height
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.zIndex
@@ -45,6 +44,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.requiredWidthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -96,6 +96,7 @@ fun AbcKey(
     clickHaptic: HapticFeedbackType = HapticFeedbackType.KeyboardTap,
     interactive: Boolean = true,
     clearKeys: Boolean = false,
+    staggered: Boolean = false,
     assignmentIcon: (@Composable () -> Unit)? = null,
 ) {
     val interactions = remember { MutableInteractionSource() }
@@ -167,7 +168,8 @@ fun AbcKey(
     val printing = print && state.enterKey && state.enterAction != EnterAction.Idle
     val accent = down || state.toggled || (state.enterKey && (!print || printing))
     val bare = clearKeys && !down && !state.toggled
-    val shadow = if (bare) Shadow(WallpaperEdge, blurRadius = with(LocalDensity.current) {
+    val onPhoto = bare && LocalClearWallpaper.current
+    val shadow = if (onPhoto) Shadow(WallpaperEdge, blurRadius = with(LocalDensity.current) {
         Size.keyInset.toPx()
     }) else null
     val background = when {
@@ -188,7 +190,8 @@ fun AbcKey(
         else -> colors.surfaceContainerLow.copy(alpha = 0f)
     }
     val foreground = when {
-        bare -> WallpaperInk
+        onPhoto -> WallpaperInk
+        bare -> colors.onSurface
         signal && state.enterKey && !down -> SignalOnRed
         signal && down -> colors.surface
         celadon && state.enterKey && !down -> if (colors.surface.luminance() < 0.5f) colors.onTertiary else colors.onTertiaryContainer
@@ -300,7 +303,7 @@ fun AbcKey(
                         else -> null
                     }
                     if (symbol != null) Box {
-                        if (bare) Icon(painterResource(symbol), null,
+                        if (onPhoto) Icon(painterResource(symbol), null,
                             Modifier.offset(y = Size.outline).size(Size.icon), tint = WallpaperEdge)
                         Icon(painterResource(symbol), null, Modifier.size(Size.icon), tint = foreground)
                     }
@@ -323,9 +326,13 @@ fun AbcKey(
         }
         // Overlay is excluded from intrinsic measurement, hit testing and TalkBack.
         if (opacity > 0f) {
+            // Staggered keys point between two letters. Cover both without widening the hit area.
             Box(Modifier.matchParentSize().clearAndSetSemantics {}
-                .wrapContentHeight(Alignment.Top, unbounded = true).offset(y = -Size.touch)
-                .height(Size.touch).alpha(opacity)
+                .then(if (staggered) Modifier.requiredWidthIn(min = Size.keyRowRoomy) else Modifier)
+                .graphicsLayer {
+                    translationY = -size.height
+                    alpha = opacity
+                }
                 .background(colors.primary, keyShape),
                 contentAlignment = Alignment.Center) {
                 Text(

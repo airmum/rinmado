@@ -89,29 +89,33 @@ internal fun SettingsState.AppearanceSettings() {
             }.fillMaxWidth().background(color ?: MaterialTheme.colorScheme.surface)
                 .clearAndSetSemantics { contentDescription = "ホームの縮小見本" },
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(Modifier.height(Space.l))
-                if (int("face", 0) != 3) Surface(shape = MaterialTheme.shapes.medium) {
-                    ClockDisplay(ClockDisplayState(style = if (int("face", 0) == 1) ClockStyle.Bold else ClockStyle.Light))
-                }
-                Spacer(Modifier.height(Size.clockDial))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    repeat(int("suggestionCount", 4).coerceIn(0, 4)) {
-                        Surface(Modifier.size(Size.appIcon), shape = MaterialTheme.shapes.large,
-                            color = MaterialTheme.colorScheme.primaryContainer) {}
+                val clear = flag("home.clearKeys", false)
+                CompositionLocalProvider(LocalClearWallpaper provides (wallpaper && clear)) {
+                    Spacer(Modifier.height(Space.l))
+                    if (int("face", 0) != 3) Surface(shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = if (wallpaper && clear) 0f else 1f)) {
+                        ClockDisplay(ClockDisplayState(style = if (int("face", 0) == 1) ClockStyle.Bold else ClockStyle.Light))
                     }
+                    Spacer(Modifier.height(Size.clockDial))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        repeat(int("suggestionCount", 4).coerceIn(0, 4)) {
+                            Surface(Modifier.size(Size.appIcon), shape = MaterialTheme.shapes.large,
+                                color = MaterialTheme.colorScheme.primaryContainer) {}
+                        }
+                    }
+                    Spacer(Modifier.height(Space.l))
+                    Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
+                        Text("アプリを検索", Modifier.fillMaxWidth().padding(Space.m))
+                    }
+                    AbcKeyboard(AbcKeyboardState(enabled = false, roomy = int("home.abcSize.v2", 48) == 56,
+                        clearKeys = clear),
+                        {}, {}, {}, {}, {}, {}, {}, {}, assignmentIcon = {})
                 }
-                Spacer(Modifier.height(Space.l))
-                Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
-                    Text("アプリを検索", Modifier.fillMaxWidth().padding(Space.m))
-                }
-                AbcKeyboard(AbcKeyboardState(enabled = false, roomy = int("home.abcSize.v2", 48) == 56,
-                    clearKeys = wallpaper && flag("home.clearKeys", false)),
-                    {}, {}, {}, {}, {}, {}, {}, {}, assignmentIcon = {})
             }
         }
     }) {
         Choice("wall", "壁紙", "ホームの背景を選びます", 3, listOf("端末の壁紙", "単色"), listOf(4, 3))
-        Toggle("home.clearKeys", "待機中のキーボードを透過", "端末の壁紙を使うとき、入力前はキーの文字と記号だけを表示します", false)
+        Toggle("home.clearKeys", "待機中のキーボードを透過", "単色でも壁紙でも、入力前はキーの文字と記号だけを表示します。壁紙では時計とアプリ名の背景も消えます", false)
     }
 
     Preview(setOf("face", "one.clockLow"), "時計の書体 時計を下に置く 位置", {

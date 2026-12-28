@@ -4,7 +4,7 @@
 
 Rinmado は、日本語のアプリ名をローマ字で探せる Android ランチャーです。ホームには専用の ABC キーボードが常にあり、入力していないときは検索欄で通知を確認できます。折りたたみ端末の内画面では、時計や予定と検索欄を左右に並べられます。
 
-**Android 13 以降 · 日本語 UI · 0.2.1** 0.2.1では検索改善と、ウィジェット・待機時の透過・通知保護の改善を行いました。　[English quick start](#english-quick-start)
+**Android 13 以降 · 日本語 UI · 正式版 0.2.1（91）**　検索とウィジェットの復旧を改善し、待機時の透過設定を追加しました。通知の表示制限は移行時も保持します。　[English quick start](#english-quick-start)
 
 [Obtainium に追加](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.rinmado.palette%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fairmum%2Frinmado%22%2C%22author%22%3A%22airmum%22%2C%22name%22%3A%22Rinmado%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22sortMethodChoice%5C%22%3A%5C%22date%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22Rinmado-%5B0-9.%5D%2B%5B.%5Dapk%24%5C%22%7D%22%7D) · [正式版 APK](https://github.com/airmum/rinmado/releases/download/v0.2.1/Rinmado-0.2.1.apk) · [リリース情報](https://github.com/airmum/rinmado/releases/tag/v0.2.1) · [配布版のソース](https://github.com/airmum/rinmado/tree/v0.2.1) · [SHA-256](https://github.com/airmum/rinmado/releases/download/v0.2.1/SHA256SUMS.txt)
 
@@ -35,7 +35,8 @@ Android でこのページ上部の「Obtainium に追加」を開き、内容�
 
 ## 入力前の背景を変える
 
-- **ホーム**　「設定」→「見た目」で壁紙を「端末の壁紙」にして「待機中のキーボードを透過」をオンにします。通知帯とキーの文字・記号を残し、壁紙を見せます。初期設定はオフです。
+- **ホーム（正式版 0.2.1）**　「設定」→「見た目」で「端末の壁紙」を選び、「待機中のキーボードを透過」をオンにします。通知帯とキーの文字・記号が残ります。初期設定はオフです。単色では透過せず、壁紙でも時計やアプリ名の背景は残ります。
+- **開発版 0.2.2-preview.1（未配布）**　同じ設定を単色でも使えます。単色ではホームの地色が、壁紙では時計やアプリ名の後ろまで壁紙が見えます。Fn や検索中は通常表示に戻ります。外部ホーム用の「おすすめ」は、個別の背景設定に従います。
 - **検索ショートカット**　初期設定ではキーボードだけを表示し、直前の画面が見えます。背景のタップで検索を閉じます。従来の表示に戻すには「設定」→「入力と検索」で「入力前はキーボードだけを表示」をオフにします。
 
 どちらも文字を入力すると通常の検索表示に切り替わります。ショートカットの背後には他のアプリの内容がそのまま見えるため、画面共有時は注意してください。

@@ -14,6 +14,9 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.net.Uri;
 import android.os.Bundle;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.TextAppearanceSpan;
 import android.util.Log;
 import android.util.SizeF;
 import android.util.TypedValue;
@@ -143,21 +146,25 @@ public final class RecommendedWidget extends AppWidgetProvider {
         return AppOrder.arrange(apps, pins, hidden, scores, prefs, mode);
     }
 
-    private record AppCard(DeviceIndex.Entry app, Bitmap icon) {}
+    record AppCard(DeviceIndex.Entry app, Bitmap icon) {}
 
-    private static void wallpaperLabel(Context context, RemoteViews views, int id) {
-        views.setTextColor(id, context.getColor(R.color.widget_on_scrim));
-        views.setInt(id, "setBackgroundColor", context.getColor(R.color.widget_scrim));
+    // RemoteViews transports framework spans to the launcher. Keep opaque labels unstyled.
+    private static CharSequence label(Context context, String text, boolean background) {
+        if (background || text.isEmpty()) return text;
+        var result = new SpannableString(text);
+        result.setSpan(new TextAppearanceSpan(context, R.style.WidgetWallpaperLabel),
+                0, result.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return result;
     }
 
-    private static RemoteViews render(Context context, List<AppCard> cards, WidgetLayout fit, boolean background) {
+    static RemoteViews render(Context context, List<AppCard> cards, WidgetLayout fit, boolean background) {
         String pkg = context.getPackageName();
         var views = new RemoteViews(pkg, background ? R.layout.recommended_widget : R.layout.recommended_clear_widget);
         views.removeAllViews(R.id.recommended_grid);
         views.setViewVisibility(R.id.recommended_empty, cards.isEmpty() ? View.VISIBLE : View.GONE);
         if (cards.isEmpty()) {
-            views.setTextViewText(R.id.recommended_empty, context.getString(R.string.widget_recommended_empty));
-            if (!background) wallpaperLabel(context, views, R.id.recommended_empty);
+            views.setTextViewText(R.id.recommended_empty,
+                    label(context, context.getString(R.string.widget_recommended_empty), background));
             views.setOnClickPendingIntent(R.id.recommended_empty, PaletteWidgets.paletteLink(context, SETTINGS));
             return views;
         }
@@ -176,8 +183,7 @@ public final class RecommendedWidget extends AppWidgetProvider {
                     item.setViewLayoutHeight(R.id.recommended_icon, fit.iconSize(), TypedValue.COMPLEX_UNIT_DIP);
                     item.setImageViewBitmap(R.id.recommended_icon, card.icon());
                     item.setViewVisibility(R.id.recommended_app_label, fit.labels() ? View.VISIBLE : View.GONE);
-                    item.setTextViewText(R.id.recommended_app_label, card.app().title());
-                    if (!background) wallpaperLabel(context, item, R.id.recommended_app_label);
+                    item.setTextViewText(R.id.recommended_app_label, label(context, card.app().title(), background));
                     item.setContentDescription(R.id.recommended_cell, card.app().title() + " を開く");
                     item.setOnClickPendingIntent(R.id.recommended_cell, appLink(context, card.app().icon()));
                 }

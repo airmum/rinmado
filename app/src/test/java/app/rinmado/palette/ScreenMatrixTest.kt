@@ -227,11 +227,24 @@ class ScreenMatrixTest {
                         HomeScreen(a, idle, layout.copy(wall = 4), data, Modifier, 0)
                     }
                 }
-                if (height >= 480 && scale == 1f) {
+                if (scale == 1f) {
                     a.prefs.edit().putBoolean("home.clearKeys", true).apply()
+                    capture("ClearSolid") { home(idle) }
                     capture("ClearKeys") {
                         Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.tertiaryContainer) {
                             HomeScreen(a, idle, layout.copy(wall = 4), data, Modifier, 0)
+                        }
+                    }
+                    if (width == 820) {
+                        val fn = idle.copy(mode = app.rinmado.palette.ui.components.AbcKeyboardMode.Fn)
+                        for ((name, state) in listOf("WallpaperFn" to fn, "WallpaperSearch" to result)) {
+                            capture(name) {
+                                // A photo changes the backdrop, not the home content color.
+                                val colors = androidx.compose.material3.MaterialTheme.colorScheme
+                                Surface(color = colors.inverseSurface, contentColor = colors.onSurface) {
+                                    HomeScreen(a, state, layout.copy(wall = 4), data, Modifier, 0)
+                                }
+                            }
                         }
                     }
                     a.prefs.edit().remove("home.clearKeys").apply()

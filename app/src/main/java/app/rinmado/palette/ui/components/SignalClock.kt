@@ -1,5 +1,8 @@
 package app.rinmado.palette.ui.components
 
+import app.rinmado.palette.ui.theme.LocalClearWallpaper
+import app.rinmado.palette.ui.theme.WallpaperEdge
+import app.rinmado.palette.ui.theme.WallpaperInk
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -30,7 +33,8 @@ private val digits = arrayOf(
 
 @Composable
 internal fun SignalClock(time: String, bold: Boolean) {
-    val colors = MaterialTheme.colorScheme
+    val bare = LocalClearWallpaper.current
+    val ink = if (bare) WallpaperInk else MaterialTheme.colorScheme.onSurface
     val label = time.padStart(5, '0')
     val width = Size.signalClock * LocalDensity.current.fontScale.coerceIn(1f, 1.35f)
     // Limit the preferred width outside the canvas so a short preview can also
@@ -50,7 +54,9 @@ internal fun SignalClock(time: String, bold: Boolean) {
                     val digit = digits[character.digitToInt()]
                     for (row in digit.indices) for (column in 0..4) {
                         if (digit[row] and (16 shr column) != 0) {
-                            drawCircle(colors.onSurface, radius, Offset((start + column + .5f) * step, (row + .5f) * step))
+                            val center = Offset((start + column + .5f) * step, (row + .5f) * step)
+                            if (bare) drawCircle(WallpaperEdge, radius + Size.outline.toPx(), center)
+                            drawCircle(ink, radius, center)
                         }
                     }
                     start += 6

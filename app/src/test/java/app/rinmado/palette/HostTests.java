@@ -22,6 +22,42 @@ import static org.junit.Assert.assertEquals;
 public class HostTests {
     private static final Path DATA = Path.of("src/test/data");
 
+    @Test public void recommendedLabelsDoNotPaintPlates() {
+        android.content.Context context = org.robolectric.RuntimeEnvironment.getApplication();
+        var icon = new android.content.ComponentName(context, PaletteActivity.class);
+        var entry = new DeviceIndex.Entry("test", "地図", "", DeviceIndex.Kind.APP, null, icon);
+        var card = new RecommendedWidget.AppCard(entry,
+                android.graphics.Bitmap.createBitmap(4, 4, android.graphics.Bitmap.Config.ARGB_8888));
+        var fit = new WidgetLayout(1, 1, 72, 40, true);
+        for (boolean empty : new boolean[]{false, true}) {
+            for (boolean background : new boolean[]{false, true}) {
+                var remote = RecommendedWidget.render(context, empty ? java.util.List.of() : java.util.List.of(card),
+                        fit, background);
+                var parcel = android.os.Parcel.obtain();
+                try {
+                    remote.writeToParcel(parcel, 0);
+                    parcel.setDataPosition(0);
+                    remote = android.widget.RemoteViews.CREATOR.createFromParcel(parcel);
+                } finally {
+                    parcel.recycle();
+                }
+                var root = remote.apply(context, new android.widget.FrameLayout(context));
+                assertEquals(background, root.getBackground() != null);
+                android.widget.TextView label = root.findViewById(empty ? R.id.recommended_empty : R.id.recommended_app_label);
+                assertEquals(null, label.getBackground());
+                var text = label.getText();
+                var spans = text instanceof android.text.Spanned styled
+                        ? styled.getSpans(0, text.length(), android.text.style.TextAppearanceSpan.class)
+                        : new android.text.style.TextAppearanceSpan[0];
+                assertEquals(background ? 0 : 1, spans.length);
+                if (!background) {
+                    assertEquals(android.graphics.Color.WHITE, spans[0].getTextColor().getDefaultColor());
+                    assertEquals(true, spans[0].getShadowRadius() > 0);
+                }
+            }
+        }
+    }
+
     @Test public void search() throws Exception { SearchTest.main(new String[0]); }
     @Test public void appReadings() throws Exception { AppReadingsTest.main(new String[0]); }
     @Test public void dictionary() throws Exception { DictionaryTest.main(new String[0]); }
