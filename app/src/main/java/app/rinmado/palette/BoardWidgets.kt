@@ -172,7 +172,7 @@ internal fun HomeWidgets(
                         else {
                             val view = remember { board.host.view(t, w, h, false) }
                             if (view != null) AndroidView(
-                                factory = { WidgetSlot(it, false).apply { mount(view) } },
+                                factory = { WidgetSlot(it).apply { mount(view) } },
                                 onRelease = { it.removeAllViews() },
                                 modifier = Modifier.fillMaxSize().clip(MaterialTheme.shapes.medium))
                             else Text("提供元とサイズを確認", style = MaterialTheme.typography.labelMedium,
@@ -228,6 +228,8 @@ internal fun BoardPart(kind: String, caption: String, detail: String?, count: In
 // A new Compose node may be created before the old one is released. Only move the
 // activity-local child between our own slots, and only in the committed factory.
 private class WidgetSlot(context: android.content.Context, private val preview: Boolean) : FrameLayout(context) {
+    constructor(context: android.content.Context) : this(context, false)
+
     override fun dispatchTouchEvent(event: MotionEvent) = !preview && super.dispatchTouchEvent(event)
 
     fun mount(child: View) {

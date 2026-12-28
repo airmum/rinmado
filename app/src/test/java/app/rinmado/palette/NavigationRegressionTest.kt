@@ -154,6 +154,17 @@ class NavigationRegressionTest {
             gesture(dx, dy)
             check(a.page == Page.Home) { "Return from $i" }
         }
+        // A reverse swipe that starts away from the edge must only scroll, even if it reaches the edge.
+        a.prefs.edit().putString(BoardViewModel.CURRENT, "grid3:3:76\nlight\t0\t11\t1\t1").commit()
+        a.gesture(0)
+        settle()
+        gesture(0f, -360f)
+        settle(800)
+        gesture(0f, 360f)
+        settle(800)
+        check(a.page == Page.Board)
+        gesture(0f, 180f)
+        check(a.page == Page.Home)
         a.gesture(2)
         settle()
         gesture(0f, 0f, hold = true)
