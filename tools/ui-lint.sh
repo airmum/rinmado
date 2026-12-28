@@ -34,6 +34,11 @@ check "トークン以外の dp/sp 直書き（Tokens.kt に定義して使う�
 check "Color(0x...) / Color.White 等の直書き（MaterialTheme.colorScheme のロールを使う）" "$theme/Theme.kt" \
     'Color\(0x|Color\.(White|Black|Red|Blue|Green|Gray|LightGray|DarkGray|Yellow|Cyan|Magenta|Transparent)\b'
 
+check "Color の引数指定と色生成" "$theme/Theme.kt" \
+    'Color\([[:space:]]*(red[[:space:]]*=|[0-9]+[fF]?[[:space:]]*,)|Color\.(hsl|hsv)\('
+check "Dp の直接生成" "$theme/Tokens.kt" '(^|[^[:alnum:]_])Dp\([[:space:]]*[0-9]'
+check "バネ定数の直書き" "$theme/Motion.kt" 'spring[^()]*\([^)]*(stiffness|dampingRatio)[[:space:]]*=[[:space:]]*[0-9]'
+
 # 3. 直書きの tween / 時間（型引数付きと durationMillis = 数値 を含む）
 check "tween(数値) の直書き（Motion.kt の Duration / Ease / motionTween を使う）" "$theme/Motion.kt" \
     'tween(<[^>]*>)?\([0-9]|durationMillis *= *[0-9]'
@@ -41,12 +46,13 @@ check "tween(数値) の直書き（Motion.kt の Duration / Ease / motionTween 
 # 4. Toast
 check "Toast の使用（InlineMessage / Snackbar を使う。§3-3）" "" 'Toast\.'
 
-# 5. ログ出力。§4.3-10: 通知の本文をログに出さない。ui/ 全体で Log.d/v/i を禁止、ui/notice/ では Log. 自体を禁止
+# 5. ログ出力。§4.3-10: 通知の本文をログに出さない。ui/ 全体で Log.d/v/i を禁止、通知処理 では Log. 自体を禁止
 check "Log.d/v/i の使用（ui/ ではログを出さない。§4.3-10）" "" 'Log\.[dvi]\('
-if [[ -d "$ui/notice" ]]; then
-    out=$(grep -rn 'Log\.' "$ui/notice" --include='*.kt' 2>&1); status=$?
-    if [[ $status -ge 2 ]]; then printf '\n[ERROR] notice/ のログ検査で grep が失敗\n%s\n' "$out"; fail=2
-    elif [[ -n "$out" ]]; then printf '\n[NG] ui/notice/ での Log. 使用（通知本文の漏えい経路。§4.3-10）\n%s\n' "$out"; [[ $fail -eq 0 ]] && fail=1; fi
+# Notification handling spans both Compose components and Java service code.
+if [[ -d "$ui" ]]; then
+    out=$(grep -rnE 'Log[.][a-zA-Z]+[[:space:]]*\(' "$ui/.." --include='Notice*.kt' --include='Notice*.java' 2>&1); status=$?
+    if [[ $status -ge 2 ]]; then printf '\n[ERROR] 通知処理のログ検査で grep が失敗\n%s\n' "$out"; fail=2
+    elif [[ -n "$out" ]]; then printf '\n[NG] 通知処理 での Log. 使用（通知本文の漏えい経路。§4.3-10）\n%s\n' "$out"; [[ $fail -eq 0 ]] && fail=1; fi
 fi
 
 # 6. 影（elevation shadow）。§6.5 で禁止
