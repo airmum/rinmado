@@ -118,6 +118,44 @@ class NavigationRegressionTest {
         check(a.home.state.value.ime && a.home.state.value.value == value)
     }
 
+    @Test fun boardOpensWithoutEditorAndOnlyOppositeSwipeReturns() = withActivity(resume = true) { a ->
+        val touch = (a.window.decorView as android.view.ViewGroup).descendants.first { it is RootForTest }
+        fun gesture(dx: Float, dy: Float, hold: Boolean = false) {
+            val down = SystemClock.uptimeMillis()
+            fun send(action: Int, f: Float) {
+                val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, 180f + dx * f, 540f + dy * f, 0)
+                try { touch.dispatchTouchEvent(event) } finally { event.recycle() }
+            }
+            send(MotionEvent.ACTION_DOWN, 0f)
+            settle(if (hold) android.view.ViewConfiguration.getLongPressTimeout() + 200L else 30)
+            send(MotionEvent.ACTION_MOVE, 0.4f)
+            settle(40)
+            send(MotionEvent.ACTION_MOVE, 1f)
+            settle(40)
+            send(MotionEvent.ACTION_UP, 1f)
+            settle()
+        }
+        settle()
+        for ((i, direction) in listOf(0f to 120f, 0f to -120f, 120f to 0f, -120f to 0f).withIndex()) {
+            val (dx, dy) = direction
+            a.prefs.edit().putInt("gesture.$i", 2).commit()
+            a.gesture(i)
+            settle()
+            check(a.page == Page.Board && !a.widgets.editing)
+            gesture(-dx, -dy)
+            gesture(dx / 5, dy / 5)
+            check(a.page == Page.Board)
+            gesture(dx, dy)
+            check(a.page == Page.Home) { "Return from $i" }
+        }
+        a.gesture(2)
+        settle()
+        gesture(0f, 0f, hold = true)
+        check(a.widgets.editing) { "Long press did not open editor: ${a.page}, ${a.widgets.data?.encode()}" }
+        gesture(120f, 0f)
+        check(a.page == Page.Board && a.widgets.editing)
+    }
+
     @Test fun moveAfterHomeReopensUsesTheNewPlacement() = changeWidgetAfterReopen(resize = false)
 
     @Test fun resizeAfterHomeReopensUsesTheNewPlacement() = changeWidgetAfterReopen(resize = true)

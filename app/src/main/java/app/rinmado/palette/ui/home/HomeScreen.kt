@@ -125,7 +125,7 @@ internal fun RinmadoApp(a: PaletteActivity, version: Int) {
                             Page.Home -> if (a.layer) SearchLayer(a, home, apps, version)
                                 else HomeScreen(a, home, layout, data, transform, version)
                             Page.Apps -> Library(a, apps)
-                            Page.Board -> BoardScreen(a.widgets, onClose = { a.reset() })
+                            Page.Board -> BoardPage(a.widgets) { a.reset() }
                             Page.Detail -> NoticePage(a, a::back, { a.settings("notifications") }, transform)
                             Page.Settings -> SettingsScreen(a, apps, a.group, a::back, { a.go(Page.Board) })
                         }

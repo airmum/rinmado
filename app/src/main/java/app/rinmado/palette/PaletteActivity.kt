@@ -228,7 +228,11 @@ open class PaletteActivity : ComponentActivity() {
         message = null
         home.reset(layer && !prefs.getBoolean("shortcutABC", false))
     }
+    internal var boardFrom: Int? = null
+        private set
+
     internal fun go(target: Page) {
+        boardFrom = null
         overlay = null
         home.cancelEnter()
         if (target != Page.Home) home.keyboard(app.rinmado.palette.ui.components.AbcKeyboardMode.Letters)
@@ -326,7 +330,7 @@ open class PaletteActivity : ComponentActivity() {
         when (if (code == 0 && prefs.getBoolean("$key.system", false)) 12 else code) {
             0 -> perform("notices")
             1 -> go(Page.Apps)
-            2 -> go(Page.Board)
+            2 -> { go(Page.Board); boardFrom = i }
             3 -> home.input(false, true)
             4 -> home.input(true)
             5 -> home.input(false)
