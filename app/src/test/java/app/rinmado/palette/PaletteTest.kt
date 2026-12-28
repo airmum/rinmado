@@ -21,6 +21,10 @@ class PaletteTest {
             val ratio = (maxOf(a, b) + .05f) / (minOf(a, b) + .05f)
             check(ratio >= 4.5f) { "$ink on $paper = $ratio" }
         }
+        // ResultRow uses primary on secondaryContainer for the selected row action.
+        for (scheme in listOf(Paper, Ink, RisoLight, RisoDark)) with(scheme) {
+            readable(primary, secondaryContainer)
+        }
         readable(SignalOnRed, SignalRed)
         for (scheme in listOf(CeladonLight, CeladonDark, SignalLight, SignalDark, Paper, Ink, RisoLight, RisoDark, BrandLight, BrandDark)) with(scheme) {
             for (surfaceColor in listOf(surface, surfaceContainerLow, surfaceContainerHighest)) {
