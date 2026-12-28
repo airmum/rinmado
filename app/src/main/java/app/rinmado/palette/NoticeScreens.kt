@@ -33,10 +33,10 @@ import java.time.format.DateTimeFormatter
 
 private val noticeClock = DateTimeFormatter.ofPattern("HH:mm")
 
-private fun Item.presentation(): NoticeData {
+internal fun Item.presentation(detail: Boolean = false): NoticeData {
     val body = text().ifBlank { reason() }
     return NoticeData(identity, name(), noticeClock.format(Instant.ofEpochMilli(time()).atZone(ZoneId.systemDefault())),
-        title(), body.replace('\n', ' '), fullText().ifBlank { reason() }, bodyHidden = reason().isNotBlank(), dismissible = clearable())
+        if (detail) title() else NoticeListener.preview(title()), body.replace('\n', ' '), fullText().ifBlank { reason() }, bodyHidden = reason().isNotBlank(), dismissible = clearable())
 }
 
 @Composable
@@ -243,7 +243,7 @@ internal fun NoticePage(
             TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("ホームに戻る") }
             return@Column
         }
-        val data = item?.presentation() ?: NoticeData("", "通知", "", "", "", "", dismissible = false)
+        val data = item?.presentation(detail = true) ?: NoticeData("", "通知", "", "", "", "", dismissible = false)
         NoticeDetail(data, ended = item == null, onSettings = onSettings, onOpenApp = {
             if (item != null && openOriginal(activity, item)) onBack() else {
                 message = warning("通知を開けませんでした")

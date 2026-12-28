@@ -88,7 +88,7 @@ class NoticeProtectionTest {
         access(false)
     }
 
-    private fun post(id: Int, text: CharSequence, time: Long = 1L): String {
+    private fun post(id: Int, text: CharSequence, time: Long = 1L, title: String = ""): String {
         fun intent(action: String, flags: Int) = PendingIntent.getActivity(
             app, id, Intent(app, PaletteActivity::class.java).setAction(action), flags,
         ).also {
@@ -97,6 +97,7 @@ class NoticeProtectionTest {
         }
         val notification = Notification().apply {
             extras.putCharSequence(Notification.EXTRA_TEXT, text)
+            extras.putCharSequence(Notification.EXTRA_TITLE, title)
             contentIntent = intent("open", PendingIntent.FLAG_IMMUTABLE)
             actions = arrayOf(Notification.Action.Builder(null, "返信", intent("reply", PendingIntent.FLAG_MUTABLE))
                 .addRemoteInput(RemoteInput.Builder("message").build()).build())
@@ -136,6 +137,17 @@ class NoticeProtectionTest {
         verify { guard.setKeyguardLocked(it) }
         verify { guard.setIsDeviceLocked(it) }
         verify { power.setIsInteractive(!it) }
+    }
+
+    @Test fun titleTailIsVisibleOnlyInDetailAndParticipatesInRevalidation() {
+        val prefix = "題".repeat(130)
+        val key = post(1, "本文", title = prefix + "旧")
+        val shown = NoticeListener.snapshot(app).single()
+        assertEquals(NoticeListener.preview(prefix), shown.presentation().title)
+        assertEquals(prefix + "旧", shown.presentation(detail = true).title)
+        service.cancelNotification(key)
+        assertEquals(key, post(1, "本文", title = prefix + "新"))
+        assertEquals(0, NoticeListener.dismiss(app, listOf(shown)))
     }
 
     @Test fun changedBodyWithSameKeyAndTimeRejectsEveryAction() {
