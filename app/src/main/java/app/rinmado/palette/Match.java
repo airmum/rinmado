@@ -44,6 +44,9 @@ final class Match {
         }
 
         T item() { return item; }
+        Indexed<T> rebind(T current, int count) {
+            return new Indexed<>(current, name, alias, inferred, priority, count);
+        }
         Indexed<T> withUsage(int count) {
             return count == usage ? this : new Indexed<>(item, name, alias, inferred, priority, count);
         }

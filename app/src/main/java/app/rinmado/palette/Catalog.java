@@ -18,7 +18,32 @@ public final class Catalog {
     private List<Match.Indexed<Entry>> search = List.of();
     private List<Habits.Use> history = List.of();
     private int version;
-    private boolean needsSources;
+    private List<Match.Indexed<Entry>> previous = List.of();
+    private record Access(boolean contacts, boolean granted, String folder, boolean treeGrant) {}
+    private Access indexed;
+    private volatile boolean needsSources;
+    boolean preparingSources() { return needsSources; }
+
+    private Access access() {
+        boolean contacts = prefs.getBoolean("contacts", false);
+        String folder = prefs.getString("folder", null);
+        boolean grant = false;
+        if (folder != null) {
+            try {
+                for (var permission : app.getContentResolver().getPersistedUriPermissions()) {
+                    if (permission.isReadPermission() && folder.equals(permission.getUri().toString())) {
+                        grant = true;
+                        break;
+                    }
+                }
+            } catch (SecurityException denied) { grant = false; }
+        }
+        return new Access(contacts, contacts && DeviceIndex.granted(app, Manifest.permission.READ_CONTACTS), folder, grant);
+    }
+    private boolean calendar;
+    boolean canReadEvents() {
+        return prefs.getBoolean("events", false) && DeviceIndex.granted(app, Manifest.permission.READ_CALENDAR);
+    }
     private boolean incomplete;
 
     Catalog(Context context, SharedPreferences preferences) {
@@ -31,7 +56,8 @@ public final class Catalog {
     public record Data(List<Entry> all, List<Entry> quick, Entry event, String scene, boolean unavailable) {}
 
     void invalidate() {
-        base = search = List.of();
+        base = search = previous = List.of();
+        indexed = null;
         needsSources = false;
         incomplete = false;
     }
@@ -41,7 +67,9 @@ public final class Catalog {
     }
 
     Data load(boolean clockTick) throws InterruptedException {
-        invalidate();
+        // The previous provider keys are never used for ranking until the rows have been read again.
+        base = search = List.of();
+        incomplete = false;
         var core = engine.apps(AppCatalog.read(app, prefs));
         history = prefs.getBoolean("rememberLaunches", true)
                 ? habits.historySnapshot(System.currentTimeMillis()) : List.of();
@@ -49,8 +77,9 @@ public final class Catalog {
         var quick = engine.find(core, "", false, prefs.getInt("habitMode", Habits.CONTEXT), history, version);
         var all = engine.find(core, "", true, AppOrder.NAME, history, version);
         var events = new ArrayList<Entry>();
+        calendar = canReadEvents();
         if (prefs.getBoolean("events", false)) {
-            if (DeviceIndex.granted(app, Manifest.permission.READ_CALENDAR)) {
+            if (calendar) {
                 incomplete = !readSource(events, new DeviceIndex(app, prefs)::events);
             } else incomplete = true;
         }
@@ -59,7 +88,7 @@ public final class Catalog {
         // Keep initial/resume preloading. Idle ticks should not walk contacts and folders every minute.
         needsSources = true;
         if (!clockTick) prepareSearch();
-        return new Data(all.entries(), quick.entries(), events.isEmpty() ? null : events.get(0),
+        return new Data(all.entries(), quick.entries(), events.isEmpty() || !canReadEvents() ? null : events.get(0),
                 quick.scene().id(), incomplete);
     }
 
@@ -81,15 +110,25 @@ public final class Catalog {
         var provider = new DeviceIndex(app, prefs);
         var extras = new ArrayList<Entry>();
         boolean missing = false;
-        if (prefs.getBoolean("contacts", false)) {
-            missing = !DeviceIndex.granted(app, Manifest.permission.READ_CONTACTS)
+        var current = access();
+        if (current.contacts()) {
+            missing = !current.granted()
                     || !readSource(extras, provider::contacts);
         }
-        String folder = prefs.getString("folder", null);
-        if (folder != null) missing |= !readSource(extras, rows -> provider.files(rows, Uri.parse(folder)));
+        String folder = current.folder();
+        if (folder != null) missing |= !current.treeGrant() || !readSource(extras, rows -> provider.files(rows, Uri.parse(folder)));
         var combined = new ArrayList<>(base);
-        engine.append(combined, extras);
+        engine.append(combined, extras, previous);
         if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+        if (!current.equals(access())) {
+            previous = List.of();
+            search = base;
+            incomplete = true;
+            needsSources = true;
+            return;
+        }
+        indexed = current;
+        previous = new ArrayList<>(combined.subList(base.size(), combined.size()));
         search = combined;
         incomplete |= missing;
         needsSources = false;
@@ -98,7 +137,17 @@ public final class Catalog {
     boolean incomplete() { return incomplete; }
 
     List<Entry> find(String text) throws InterruptedException {
-        if (needsSources) prepareSearch();
-        return engine.find(search, text, false, prefs.getInt("habitMode", Habits.CONTEXT), history, version).entries();
+        if (calendar && !canReadEvents()) load(true);
+        if (indexed != null && !indexed.equals(access())) needsSources = true;
+        if (needsSources) {
+            if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+            prepareSearch();
+        }
+        var hits = engine.find(search, text, false, prefs.getInt("habitMode", Habits.CONTEXT), history, version).entries();
+        if (calendar && !canReadEvents()) {
+            incomplete = true;
+            return hits.stream().filter(e -> e.kind() != DeviceIndex.Kind.EVENT).collect(java.util.stream.Collectors.toList());
+        }
+        return hits;
     }
 }
