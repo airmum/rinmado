@@ -48,18 +48,22 @@ public final class NoticeListener extends NotificationListenerService {
         boolean upgrade = !(saved.get(VERSION) instanceof Integer version) || version < 2;
         var hidden = saved.get("notice.hiddenBody") instanceof Set<?> set ? set : Set.of();
         var apps = saved.get("notice.apps") instanceof Set<?> set ? set : Set.of();
-        if (upgrade) {
-            saved.forEach((key, value) -> {
-                if (key.startsWith(LEVEL) && Integer.valueOf(1).equals(value)
-                        && !hidden.contains(key.substring(LEVEL.length()))) changes.put(key, 2);
-            });
-            changes.put(VERSION, 2);
-        }
+        // A legacy "name only" may be an explicit decision. Never widen an existing level.
+        if (upgrade) changes.put(VERSION, 2);
         int fallback = Boolean.FALSE.equals(saved.get(AUTO)) ? 0 : 2;
         for (String pkg : installed) {
             if (saved.containsKey(LEVEL + pkg)) continue;
             int value = legacy ? PreviewPolicy.migrate(apps.contains(pkg), hidden.contains(pkg)) : fallback;
             changes.put(LEVEL + pkg, value);
+        }
+        // Launcher enumeration can omit a disabled or temporarily unavailable package.
+        if (legacy) {
+            var known = saved.get("notice.known") instanceof Set<?> set ? set : Set.of();
+            for (var group : List.of(known, hidden)) for (var item : group) {
+                if (!(item instanceof String pkg) || saved.containsKey(LEVEL + pkg)) continue;
+                int level = PreviewPolicy.migrate(apps.contains(pkg), hidden.contains(pkg));
+                if (level < 2) changes.put(LEVEL + pkg, level);
+            }
         }
         if (first) changes.put(MIGRATED, true);
         return changes;

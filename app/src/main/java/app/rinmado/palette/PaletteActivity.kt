@@ -71,7 +71,8 @@ open class PaletteActivity : ComponentActivity() {
                         !intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) {
                         intent.data?.schemeSpecificPart?.let { pkg ->
                             prefs.edit {
-                                remove(NoticeListener.LEVEL + pkg)
+                                // Keep stricter choices across reinstall, never carry over a body opt-in.
+                                if (NoticeListener.level(prefs, pkg) == 2) remove(NoticeListener.LEVEL + pkg)
                                 for ((key, value) in prefs.all) {
                                     if ((key.startsWith("fn.") || key.startsWith("gesture.") || key == "clockApp")
                                         && value is String && KeyInput.belongsTo(value, pkg)) remove(key)
