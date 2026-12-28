@@ -13,7 +13,10 @@
     <color name="widget_text">#191C20</color>
     <color name="widget_accent">#405F90</color>
     <color name="widget_ripple">#1F405F90</color>
-    <!-- Transparent tile labels use the same dark scrim on any wallpaper. -->
-    <color name="widget_scrim">#B3000000</color>
-    <color name="widget_on_scrim">#FFFFFF</color>
+    <style name="WidgetWallpaperLabel">
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:shadowColor">#B3000000</item>
+        <item name="android:shadowDy">1</item>
+        <item name="android:shadowRadius">2</item>
+    </style>
 </resources>
