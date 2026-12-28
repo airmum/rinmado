@@ -238,7 +238,10 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                 verticalArrangement = Arrangement.spacedBy(Space.l)) {
                 Box { if (!layout.low) ClockHeader(a, layout, true) }
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    HomeWidgets(placement, a.widgets, data?.event(), notices.items.size, preview, a::perform)
+                    // Board parts have no plate, even when typing or holding Fn.
+                    CompositionLocalProvider(LocalClearWallpaper provides (layout.wall == 4)) {
+                        HomeWidgets(placement, a.widgets, data?.event(), notices.items.size, preview, a::perform)
+                    }
                     if (layout.low) ClockHeader(a, layout, true)
                 }
             }

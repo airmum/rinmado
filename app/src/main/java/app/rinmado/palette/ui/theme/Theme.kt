@@ -24,7 +24,7 @@ import androidx.compose.ui.text.TextStyle
 internal val WallpaperInk = Color.White
 internal val WallpaperEdge = Color.Black
 
-// Only the idle home and its appearance preview can put bare text over a photo.
+// Scoped to content drawn directly over a photo, including borderless home widgets.
 internal val LocalClearWallpaper = androidx.compose.runtime.compositionLocalOf { false }
 
 @Composable

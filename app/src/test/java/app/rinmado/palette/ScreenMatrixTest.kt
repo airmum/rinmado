@@ -235,6 +235,16 @@ class ScreenMatrixTest {
                             HomeScreen(a, idle, layout.copy(wall = 4), data, Modifier, 0)
                         }
                     }
+                    if (width == 820) {
+                        val fn = idle.copy(mode = app.rinmado.palette.ui.components.AbcKeyboardMode.Fn)
+                        for ((name, state) in listOf("WallpaperFn" to fn, "WallpaperSearch" to result)) {
+                            capture(name) {
+                                Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.inverseSurface) {
+                                    HomeScreen(a, state, layout.copy(wall = 4), data, Modifier, 0)
+                                }
+                            }
+                        }
+                    }
                     a.prefs.edit().remove("home.clearKeys").apply()
                 }
                 capture("Results") { home(result) }

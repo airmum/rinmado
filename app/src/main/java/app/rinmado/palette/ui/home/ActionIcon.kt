@@ -4,10 +4,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 
 @Composable
-internal fun ActionIcon(action: String, modifier: Modifier) {
+internal fun ActionIcon(action: String, modifier: Modifier, tint: Color = MaterialTheme.colorScheme.primary) {
     val resource = when (action) {
         "camera" -> R.drawable.action_camera
         "light" -> R.drawable.action_light
@@ -20,5 +21,5 @@ internal fun ActionIcon(action: String, modifier: Modifier) {
         else -> R.drawable.rinmado_mark
     }
     Icon(painterResource(resource), contentDescription = null, modifier = modifier,
-        tint = MaterialTheme.colorScheme.primary)
+        tint = tint)
 }

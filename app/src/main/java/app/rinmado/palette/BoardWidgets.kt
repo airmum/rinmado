@@ -1,6 +1,5 @@
 package app.rinmado.palette
 
-import app.rinmado.palette.ui.theme.overWallpaper
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -37,6 +36,10 @@ import app.rinmado.palette.ui.components.ClockDisplayState
 import app.rinmado.palette.ui.components.ClockStyle
 import app.rinmado.palette.ui.components.InlineMessage
 import app.rinmado.palette.ui.components.RinmadoBottomSheet
+import app.rinmado.palette.ui.theme.LocalClearWallpaper
+import app.rinmado.palette.ui.theme.WallpaperInk
+import app.rinmado.palette.ui.theme.WallpaperEdge
+import app.rinmado.palette.ui.theme.overWallpaper
 import app.rinmado.palette.ui.theme.Size
 import app.rinmado.palette.ui.theme.Space
 import java.text.Collator
@@ -218,7 +221,10 @@ internal fun BoardPart(kind: String, caption: String, detail: String?, count: In
                 Text(count.toString())
             }
             "date", "day" -> Unit
-            else -> ActionIcon(kind, Modifier.size(Size.icon))
+            else -> if (LocalClearWallpaper.current) Box {
+                ActionIcon(kind, Modifier.offset(y = Size.outline).size(Size.icon), WallpaperEdge)
+                ActionIcon(kind, Modifier.size(Size.icon), WallpaperInk)
+            } else ActionIcon(kind, Modifier.size(Size.icon))
         }
         Text(caption, maxLines = if (kind == "agenda") 2 else 1, textAlign = TextAlign.Center,
             overflow = TextOverflow.Ellipsis, style = (if (kind == "day" || kind == "date")
