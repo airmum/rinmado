@@ -41,7 +41,7 @@ public final class Catalog {
         return new Access(contacts, contacts && DeviceIndex.granted(app, Manifest.permission.READ_CONTACTS), folder, grant);
     }
     private boolean calendar;
-    private boolean canReadEvents() {
+    boolean canReadEvents() {
         return prefs.getBoolean("events", false) && DeviceIndex.granted(app, Manifest.permission.READ_CALENDAR);
     }
     private boolean incomplete;
@@ -88,7 +88,7 @@ public final class Catalog {
         // Keep initial/resume preloading. Idle ticks should not walk contacts and folders every minute.
         needsSources = true;
         if (!clockTick) prepareSearch();
-        return new Data(all.entries(), quick.entries(), events.isEmpty() ? null : events.get(0),
+        return new Data(all.entries(), quick.entries(), events.isEmpty() || !canReadEvents() ? null : events.get(0),
                 quick.scene().id(), incomplete);
     }
 
@@ -143,6 +143,11 @@ public final class Catalog {
             if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
             prepareSearch();
         }
-        return engine.find(search, text, false, prefs.getInt("habitMode", Habits.CONTEXT), history, version).entries();
+        var hits = engine.find(search, text, false, prefs.getInt("habitMode", Habits.CONTEXT), history, version).entries();
+        if (calendar && !canReadEvents()) {
+            incomplete = true;
+            return hits.stream().filter(e -> e.kind() != DeviceIndex.Kind.EVENT).collect(java.util.stream.Collectors.toList());
+        }
+        return hits;
     }
 }

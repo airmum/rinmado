@@ -38,6 +38,34 @@ class CatalogRefreshTest {
         }
     }
 
+    @Test fun disablingCalendarDuringProviderReadDropsAgendaAndEventHits() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(Manifest.permission.READ_CALENDAR, Manifest.permission.READ_CONTACTS)
+        val prefs = app.getSharedPreferences("calendar-refresh", 0)
+        val events = object : Provider() {
+            override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, order: String?) =
+                android.database.MatrixCursor(requireNotNull(projection)).apply {
+                    addRow(arrayOf<Any>(37L, "fixtureevent", System.currentTimeMillis() + 60000, 0, "", ""))
+                }
+        }
+        val contacts = object : Provider() {
+            override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, order: String?): android.database.Cursor? {
+                prefs.edit().putBoolean("events", false).commit()
+                return super.query(uri, projection, selection, args, order)
+            }
+        }
+        events.attachInfo(app, null)
+        contacts.attachInfo(app, null)
+        ShadowContentResolver.registerProviderInternal("com.android.calendar", events)
+        ShadowContentResolver.registerProviderInternal("com.android.contacts", contacts)
+        prefs.edit().clear().putBoolean("events", true).putBoolean("contacts", true).commit()
+        val catalog = Catalog(app, prefs)
+        check(catalog.load(true).event()?.id() == "event:37")
+        check(catalog.find("fixtureevent").none { it.kind() == DeviceIndex.Kind.EVENT })
+        prefs.edit().putBoolean("events", true).commit()
+        check(catalog.load().event() == null)
+    }
+
     @Test fun refreshRebindsActionsAndDropsUnavailableProviders() {
         val app = RuntimeEnvironment.getApplication()
         shadowOf(app).grantPermissions(Manifest.permission.READ_CONTACTS)

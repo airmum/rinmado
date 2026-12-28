@@ -70,7 +70,9 @@ internal class HomeViewModel(private val injected: Finder? = null) : ViewModel()
                 main.post {
                     if (job == loadId) {
                         if (NoticeListener.includeNew(model.prefs, packages)) NoticeListener.changed()
-                        catalog.value = data
+                        catalog.value = if (data.event() != null && !model.canReadEvents())
+                            Catalog.Data(data.all(), data.quick(), null, data.scene(), data.unavailable())
+                        else data
                         current = current.copy(catalogWarning =
                             if (data.unavailable()) "一部の検索先を読み込めませんでした" else null)
                     }
@@ -146,9 +148,19 @@ internal class HomeViewModel(private val injected: Finder? = null) : ViewModel()
                 val found = finder.find(v.text)
                 val partial = source?.incomplete() == true
                 main.post {
-                    if (generation == id && partial)
+                    if (generation != id) return@post
+                    // A settings change can race the provider or the main-thread message queue.
+                    val agenda = catalog.value
+                    val revoked = (agenda?.event() != null || found.any { it.kind() == DeviceIndex.Kind.EVENT }) &&
+                        source?.canReadEvents() == false
+                    if (revoked) {
+                        pending = null
+                        if (agenda != null) catalog.value = Catalog.Data(agenda.all(), agenda.quick(), null,
+                            agenda.scene(), agenda.unavailable())
+                    }
+                    if (partial || revoked)
                         current = current.copy(catalogWarning = "一部の検索先を読み込めませんでした")
-                    publish(id, found)
+                    publish(id, if (revoked) found.filterNot { it.kind() == DeviceIndex.Kind.EVENT } else found)
                 }
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
