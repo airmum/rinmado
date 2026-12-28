@@ -35,9 +35,23 @@ final class SearchEngine {
     }
 
     void append(List<Match.Indexed<Entry>> target, List<Entry> entries) {
-        for (var e : entries) {
+        append(target, entries, List.of());
+    }
+
+    void append(List<Match.Indexed<Entry>> target, List<Entry> entries, List<Match.Indexed<Entry>> prior) {
+        // Reuse only normalization. A new lookup URI, MIME type or usage must take effect
+        // even if the display name and pronunciation have not changed.
+        for (int i = 0; i < entries.size(); i++) {
             if (Thread.currentThread().isInterrupted()) return;
-            target.add(MATCH.index(e, e.title(), e.alias(), 2, prefs.getInt("usage:" + e.id(), 0)));
+            var e = entries.get(i);
+            int usage = prefs.getInt("usage:" + e.id(), 0);
+            var old = i < prior.size() ? prior.get(i) : null;
+            if (old != null && old.item().id().equals(e.id()) && old.item().title().equals(e.title())
+                    && old.item().alias().equals(e.alias())) {
+                target.add(old.rebind(e, usage));
+            } else {
+                target.add(MATCH.index(e, e.title(), e.alias(), 2, usage));
+            }
         }
     }
 
