@@ -4,7 +4,7 @@ import androidx.core.content.edit
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.semantics.onLongClick
 import kotlin.math.abs
 
 import androidx.compose.animation.core.animateIntOffsetAsState
@@ -68,6 +68,12 @@ internal fun BoardPage(board: WidgetBoard, onClose: () -> Unit) {
         BoardScreen(board) { if (from == null) onClose() else edit = false }
         return
     }
+    fun startEditing() {
+        if (a.page == Page.Board && a.overlay == null) {
+            board.begin()
+            edit = true
+        }
+    }
     val area = windowArea()
     val placement = remember(board.generation, area) { HomePlacement(false, Page.Board) }
     val scroll = rememberScrollState()
@@ -75,33 +81,39 @@ internal fun BoardPage(board: WidgetBoard, onClose: () -> Unit) {
     val notices by a.notices.state.collectAsState()
     BackHandler(a.page == Page.Board && a.overlay == null && placement.selected >= 0) { placement.select(-1) }
     // Let children take the gesture first. Never turn a scroll that hits an edge into a page change.
-    Box(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(scroll).heightIn(min = area.height).fillMaxWidth()
-        .combinedClickable(interactionSource = null, indication = null,
-            onLongClickLabel = "配置を編集", onLongClick = { edit = true },
-            onClickLabel = "選択を解除", onClick = { placement.select(-1) })
+    Box(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(scroll, enabled = scroll.maxValue > 0).heightIn(min = area.height).fillMaxWidth()
+        .semantics { onLongClick("配置を編集") { startEditing(); true } }
         .pointerInput(placement, from) {
-            if (from !in 0..3) return@pointerInput
+            val timer = android.os.Handler(android.os.Looper.getMainLooper())
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
-                if (placement.selected >= 0 || (from == 0 && scroll.canScrollBackward) ||
-                    (from == 1 && scroll.canScrollForward)) return@awaitEachGesture
+                val background = !down.isConsumed
                 val start = scroll.value
+                val canReturn = from != null && placement.selected < 0 &&
+                    (from != 0 || !scroll.canScrollBackward) && (from != 1 || !scroll.canScrollForward)
                 var moved = false
-                while (true) {
-                    val change = awaitPointerEvent().changes.singleOrNull() ?: break
-                    if (change.id != down.id || change.isConsumed || placement.selected >= 0 || scroll.value != start) break
-                    val delta = change.position - down.position
-                    if (!moved && change.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) break
-                    if (!moved && delta.getDistance() > viewConfiguration.touchSlop) {
-                        if (!boardReturns(requireNotNull(from), delta, 0f)) break
-                        moved = true
+                val hold = Runnable { if (scroll.value == start) startEditing() }
+                if (background) timer.postDelayed(hold, viewConfiguration.longPressTimeoutMillis)
+                try {
+                    while (true) {
+                        val change = awaitPointerEvent().changes.singleOrNull() ?: break
+                        if (change.id != down.id || change.isConsumed || placement.preview != null || scroll.value != start) break
+                        val delta = change.position - down.position
+                        if (!moved && delta.getDistance() > viewConfiguration.touchSlop) {
+                            timer.removeCallbacks(hold)
+                            if (!canReturn || !boardReturns(requireNotNull(from), delta, 0f)) break
+                            moved = true
+                        }
+                        if (!change.pressed) {
+                            if (!moved && background) placement.select(-1)
+                            if (moved && a.page == Page.Board && a.overlay == null && placement.selected < 0 &&
+                                boardReturns(requireNotNull(from), delta, Size.touch.toPx())) onClose()
+                            break
+                        }
+                        if (moved) change.consume()
                     }
-                    if (!change.pressed) {
-                        if (moved && a.page == Page.Board && a.overlay == null &&
-                            boardReturns(requireNotNull(from), delta, Size.touch.toPx())) onClose()
-                        break
-                    }
-                    if (moved) change.consume()
+                } finally {
+                    timer.removeCallbacks(hold)
                 }
             }
         }) {

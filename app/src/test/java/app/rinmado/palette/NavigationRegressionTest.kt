@@ -127,7 +127,13 @@ class NavigationRegressionTest {
                 try { touch.dispatchTouchEvent(event) } finally { event.recycle() }
             }
             send(MotionEvent.ACTION_DOWN, 0f)
-            settle(if (hold) android.view.ViewConfiguration.getLongPressTimeout() + 200L else 30)
+            settle(30)
+            if (hold) {
+                repeat(android.view.ViewConfiguration.getLongPressTimeout() / 16 + 15) {
+                    settle(16)
+                }
+                check(a.widgets.editing) { "No editor during hold: ${a.page}, ${a.overlay}, ${a.boardFrom}, ${a.widgets.model.state.value.message}" }
+            }
             send(MotionEvent.ACTION_MOVE, 0.4f)
             settle(40)
             send(MotionEvent.ACTION_MOVE, 1f)
