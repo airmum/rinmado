@@ -239,7 +239,9 @@ class ScreenMatrixTest {
                         val fn = idle.copy(mode = app.rinmado.palette.ui.components.AbcKeyboardMode.Fn)
                         for ((name, state) in listOf("WallpaperFn" to fn, "WallpaperSearch" to result)) {
                             capture(name) {
-                                Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.inverseSurface) {
+                                // A photo changes the backdrop, not the home content color.
+                                val colors = androidx.compose.material3.MaterialTheme.colorScheme
+                                Surface(color = colors.inverseSurface, contentColor = colors.onSurface) {
                                     HomeScreen(a, state, layout.copy(wall = 4), data, Modifier, 0)
                                 }
                             }
