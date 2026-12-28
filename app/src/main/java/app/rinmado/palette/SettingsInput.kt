@@ -83,6 +83,8 @@ internal fun SettingsState.InputSettings() {
     } else fn?.let { SettingsFnDialog(a, apps, it) { fn = null } }
     Toggle("shortcutABC", "検索ショートカットで専用ABCを使う", "オフにすると端末のキーボードを使います", false)
 
+    Toggle("shortcut.clear", "入力前はキーボードだけを表示", "検索ショートカットの背後に元の画面が見えます。文字を入力すると検索欄が現れます", true)
+
     var aliases by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<String?>(null) }
     Action("alias:", "アプリの別名", "好きな読みでアプリを検索できるようにします") { aliases = true }

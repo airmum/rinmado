@@ -52,8 +52,8 @@ fun AbcKeyboard(
     val short = windowArea().height < Size.compactHeight
     val rim = MaterialTheme.colorScheme.outlineVariant
     val keysStyle = LocalHomeStyle.current.keys
-    val ruled = keysStyle == KeyStyle.Ruled || keysStyle == KeyStyle.Print
-    Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)
+    val ruled = !state.clearKeys && (keysStyle == KeyStyle.Ruled || keysStyle == KeyStyle.Print)
+    Column(modifier.fillMaxWidth().then(if (state.clearKeys) Modifier else Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow))
         .semantics { isTraversalGroup = true }) {
         val letters = listOf("QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM")
         val symbols = listOf("1234567890", "-/:()@#?!", ".,+*=_%")
@@ -148,6 +148,7 @@ fun AbcKeyboard(
                             if (toggled) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn
                         } else HapticFeedbackType.KeyboardTap,
                         roomy = state.roomy,
+                        clearKeys = state.clearKeys,
                         haptics = state.haptics,
                         feel = state.feel,
                         assignmentIcon = if (showAssignment) {

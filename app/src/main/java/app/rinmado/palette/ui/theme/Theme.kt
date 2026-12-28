@@ -17,6 +17,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
+// A light glyph and dark edge stay distinct on both light and dark parts of a photo.
+internal val WallpaperInk = Color.White
+internal val WallpaperEdge = Color.Black
+
 /** 設定「配色」の値。SharedPreferences キー "theme" の整数と 1:1（0 = 端末に合わせる, 1 = ライト, 2 = ダーク は旧版互換）。 */
 enum class Appearance(val pref: Int) {
     System(0), Light(1), Dark(2);

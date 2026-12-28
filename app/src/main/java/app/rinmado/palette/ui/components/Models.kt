@@ -53,6 +53,7 @@ data class AbcKeyboardState(
     val enabled: Boolean = true,
     val assignments: List<FnAssignment> = emptyList(),
     val feel: Int = 1,
+    val clearKeys: Boolean = false,
     val enterAction: EnterAction = EnterAction.Open,
 )
 data class SearchFieldState(

@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
@@ -60,6 +62,7 @@ fun SearchField(
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
     autofocus: Boolean = false,
+    inputOnly: Boolean = false,
     webIcon: @Composable () -> Unit,
     libraryIcon: @Composable () -> Unit,
 ) {
@@ -79,7 +82,9 @@ fun SearchField(
             if (deviceIme) nextHandler.startInputMethod(request) else awaitCancellation()
         }
     }
-    BoxWithConstraints(modifier.fillMaxWidth()) {
+    // Keep the same text editor and IME connection when the first composing character arrives.
+    val field = if (inputOnly) modifier.height(Size.zero).clipToBounds() else modifier
+    BoxWithConstraints(field.fillMaxWidth()) {
         // Four full-width characters and the caret take priority over the duplicate library shortcut.
         val fontSize = MaterialTheme.typography.titleLarge.fontSize
         val textWidth = with(LocalDensity.current) { fontSize.toDp() } * 4
@@ -90,7 +95,7 @@ fun SearchField(
                 .padding(horizontal = Space.xxs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack, modifier = Modifier.size(Size.touch).semantics { contentDescription = "入力をやめる" }) {
+            if (!inputOnly) IconButton(onClick = onBack, modifier = Modifier.size(Size.touch).semantics { contentDescription = "入力をやめる" }) {
                 Text("←", style = MaterialTheme.typography.titleLarge)
             }
             Column(Modifier.weight(1f).padding(vertical = Space.xxs)) {
@@ -108,7 +113,7 @@ fun SearchField(
                         decorationBox = { input ->
                             Column {
                                 Box(Modifier.heightIn(min = Size.touch), contentAlignment = Alignment.CenterStart) {
-                                    if (state.value.text.isEmpty()) {
+                                    if (!inputOnly && state.value.text.isEmpty()) {
                                         BoxWithConstraints(Modifier.fillMaxWidth()) {
                                             val style = MaterialTheme.typography.bodyMedium
                                             val measure = rememberTextMeasurer()
@@ -129,6 +134,7 @@ fun SearchField(
                     )
                 }
             }
+            if (inputOnly) return@Row
             IconButton(onClick = { feedback.performHapticFeedback(HapticFeedbackType.Confirm); onClear() }, enabled = state.value.text.isNotEmpty(), modifier = Modifier.size(Size.touch).semantics { contentDescription = "消去" }) {
                 Text("×", style = MaterialTheme.typography.titleLarge)
             }
