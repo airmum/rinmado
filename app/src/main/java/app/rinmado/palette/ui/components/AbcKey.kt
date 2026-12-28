@@ -24,10 +24,8 @@ import app.rinmado.palette.ui.theme.SignalRed
 import app.rinmado.palette.ui.theme.SignalOnRed
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.layout.height
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.zIndex
@@ -46,6 +44,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.requiredWidthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -97,6 +96,7 @@ fun AbcKey(
     clickHaptic: HapticFeedbackType = HapticFeedbackType.KeyboardTap,
     interactive: Boolean = true,
     clearKeys: Boolean = false,
+    staggered: Boolean = false,
     assignmentIcon: (@Composable () -> Unit)? = null,
 ) {
     val interactions = remember { MutableInteractionSource() }
@@ -326,9 +326,13 @@ fun AbcKey(
         }
         // Overlay is excluded from intrinsic measurement, hit testing and TalkBack.
         if (opacity > 0f) {
+            // Staggered keys point between two letters. Cover both without widening the hit area.
             Box(Modifier.matchParentSize().clearAndSetSemantics {}
-                .wrapContentHeight(Alignment.Top, unbounded = true).offset(y = -Size.touch)
-                .height(Size.touch).alpha(opacity)
+                .then(if (staggered) Modifier.requiredWidthIn(min = Size.keyRowRoomy) else Modifier)
+                .graphicsLayer {
+                    translationY = -size.height
+                    alpha = opacity
+                }
                 .background(colors.primary, keyShape),
                 contentAlignment = Alignment.Center) {
                 Text(
