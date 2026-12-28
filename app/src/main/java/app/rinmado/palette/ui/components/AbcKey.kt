@@ -6,6 +6,7 @@
  */
 package app.rinmado.palette.ui.components
 
+import app.rinmado.palette.ui.theme.LocalClearWallpaper
 import android.content.res.Configuration
 import app.rinmado.palette.ui.theme.LocalHomeStyle
 import app.rinmado.palette.ui.theme.KeyStyle
@@ -167,7 +168,8 @@ fun AbcKey(
     val printing = print && state.enterKey && state.enterAction != EnterAction.Idle
     val accent = down || state.toggled || (state.enterKey && (!print || printing))
     val bare = clearKeys && !down && !state.toggled
-    val shadow = if (bare) Shadow(WallpaperEdge, blurRadius = with(LocalDensity.current) {
+    val onPhoto = bare && LocalClearWallpaper.current
+    val shadow = if (onPhoto) Shadow(WallpaperEdge, blurRadius = with(LocalDensity.current) {
         Size.keyInset.toPx()
     }) else null
     val background = when {
@@ -188,7 +190,8 @@ fun AbcKey(
         else -> colors.surfaceContainerLow.copy(alpha = 0f)
     }
     val foreground = when {
-        bare -> WallpaperInk
+        onPhoto -> WallpaperInk
+        bare -> colors.onSurface
         signal && state.enterKey && !down -> SignalOnRed
         signal && down -> colors.surface
         celadon && state.enterKey && !down -> if (colors.surface.luminance() < 0.5f) colors.onTertiary else colors.onTertiaryContainer
@@ -300,7 +303,7 @@ fun AbcKey(
                         else -> null
                     }
                     if (symbol != null) Box {
-                        if (bare) Icon(painterResource(symbol), null,
+                        if (onPhoto) Icon(painterResource(symbol), null,
                             Modifier.offset(y = Size.outline).size(Size.icon), tint = WallpaperEdge)
                         Icon(painterResource(symbol), null, Modifier.size(Size.icon), tint = foreground)
                     }

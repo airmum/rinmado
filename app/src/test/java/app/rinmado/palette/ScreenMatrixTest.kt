@@ -227,8 +227,9 @@ class ScreenMatrixTest {
                         HomeScreen(a, idle, layout.copy(wall = 4), data, Modifier, 0)
                     }
                 }
-                if (height >= 480 && scale == 1f) {
+                if (scale == 1f) {
                     a.prefs.edit().putBoolean("home.clearKeys", true).apply()
+                    capture("ClearSolid") { home(idle) }
                     capture("ClearKeys") {
                         Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.tertiaryContainer) {
                             HomeScreen(a, idle, layout.copy(wall = 4), data, Modifier, 0)

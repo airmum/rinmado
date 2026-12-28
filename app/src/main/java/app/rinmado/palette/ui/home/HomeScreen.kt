@@ -168,10 +168,10 @@ private fun Modifier.gestures(a: PaletteActivity, clock: Boolean = false) =
 private fun ClockHeader(a: PaletteActivity, layout: LayoutOptions, wide: Boolean) {
     val info by a.info.state.collectAsState()
     // A wallpaper may be bright at the clock even when its overall colour is dark.
-    // Keep the contrast surface local to the text, including the optional event.
+    // Keep padding stable when the idle text shadow replaces the contrast surface.
     val plate = if (layout.wall == 4 && (layout.face != 3 || info.agenda != null)) {
         Modifier.width(IntrinsicSize.Max)
-            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = Alpha.wallpaperPill),
+            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = if (LocalClearWallpaper.current) 0f else Alpha.wallpaperPill),
                 MaterialTheme.shapes.large)
             .padding(horizontal = Space.s, vertical = Space.xs)
     } else Modifier.fillMaxWidth()
@@ -199,7 +199,7 @@ private fun ClockHeader(a: PaletteActivity, layout: LayoutOptions, wide: Boolean
                     Marker.Bar -> Box(Modifier.width(Space.xxs).height(Size.iconSmall).background(colors.tertiary))
                 }
                 Text(listOf(item.detail().orEmpty(), item.title()).filter { it.isNotBlank() }.joinToString("　"),
-                    style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    style = MaterialTheme.typography.titleMedium.overWallpaper(), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -211,6 +211,7 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
     val notices by a.notices.state.collectAsState()
     val info by a.info.state.collectAsState()
     val p = a.prefs
+    val clearKeys = !home.editing && home.mode != AbcKeyboardMode.Fn && p.getBoolean("home.clearKeys", false)
     val left = p.getBoolean("boardLeft", true)
     val area = windowArea()
     val compact = area.height < Size.compactHeight
@@ -272,12 +273,13 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                         }
                         Column(Modifier.fillMaxWidth()) {
                             if (p.getBoolean("home.showScene", false)) SuggestionChip(onClick = { a.settings("scenes") },
-                                colors = if (layout.wall == 4) SuggestionChipDefaults.suggestionChipColors(
+                                colors = if (layout.wall == 4 && !clearKeys) SuggestionChipDefaults.suggestionChipColors(
                                     containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = Alpha.wallpaperPill)
                                 ) else SuggestionChipDefaults.suggestionChipColors(),
-                                label = { Text(info.scene, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                                label = { Text(info.scene, style = LocalTextStyle.current.overWallpaper(), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                                 modifier = Modifier.padding(horizontal = Space.m))
-                            if (items.isEmpty() && layout.count > 0) Text("おすすめはまだありません", Modifier.padding(Space.m))
+                            if (items.isEmpty() && layout.count > 0) Text("おすすめはまだありません",
+                                Modifier.padding(Space.m), style = LocalTextStyle.current.overWallpaper())
                             items.chunked(columns).forEach { row ->
                                 Row(Modifier.fillMaxWidth().padding(horizontal = Space.xxs)) {
                                     row.forEach { entry ->
@@ -304,8 +306,6 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                 bottomStart = androidx.compose.foundation.shape.CornerSize(Size.zero),
                 bottomEnd = androidx.compose.foundation.shape.CornerSize(Size.zero))
             else androidx.compose.ui.graphics.RectangleShape
-            val clearKeys = layout.wall == 4 && !home.editing && home.mode != AbcKeyboardMode.Fn &&
-                p.getBoolean("home.clearKeys", false)
             Surface(color = colors.surfaceContainerLow.copy(alpha = if (clearKeys) 0f else 1f), shape = dock) {
                 Column(Modifier.windowInsetsPadding(insets.only(WindowInsetsSides.Bottom))) {
                     val band = if (signal) {
@@ -342,16 +342,18 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
             Column(Modifier.width(width).fillMaxHeight().navigationBarsPadding()
                 .semantics { isTraversalGroup = true }, content = content)
         }
-        Row(Modifier.fillMaxSize()) {
-            if (wide && left) infoPane()
-            if (besideKeys && left) sideContent()
-            Column(Modifier.weight(1f).fillMaxHeight().semantics { isTraversalGroup = true },
-                verticalArrangement = Arrangement.Bottom) {
-                if (!besideKeys) content()
-                input()
+        CompositionLocalProvider(LocalClearWallpaper provides (clearKeys && layout.wall == 4)) {
+            Row(Modifier.fillMaxSize()) {
+                if (wide && left) infoPane()
+                if (besideKeys && left) sideContent()
+                Column(Modifier.weight(1f).fillMaxHeight().semantics { isTraversalGroup = true },
+                    verticalArrangement = Arrangement.Bottom) {
+                    if (!besideKeys) content()
+                    input()
+                }
+                if (besideKeys && !left) sideContent()
+                if (wide && !left) infoPane()
             }
-            if (besideKeys && !left) sideContent()
-            if (wide && !left) infoPane()
         }
     }
 }

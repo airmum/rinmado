@@ -1,5 +1,6 @@
 package app.rinmado.palette
 
+import app.rinmado.palette.ui.theme.overWallpaper
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -211,7 +212,7 @@ internal fun BoardPart(kind: String, caption: String, detail: String?, count: In
         }
         when (kind) {
             "agenda" -> if (!detail.isNullOrBlank()) Text(detail, maxLines = 1,
-                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.primary).overWallpaper(),
                 overflow = TextOverflow.Ellipsis)
             "notices" -> Badge(Modifier.clearAndSetSemantics { contentDescription = "${count}件" }) {
                 Text(count.toString())
@@ -220,8 +221,8 @@ internal fun BoardPart(kind: String, caption: String, detail: String?, count: In
             else -> ActionIcon(kind, Modifier.size(Size.icon))
         }
         Text(caption, maxLines = if (kind == "agenda") 2 else 1, textAlign = TextAlign.Center,
-            overflow = TextOverflow.Ellipsis, style = if (kind == "day" || kind == "date")
-                MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelMedium)
+            overflow = TextOverflow.Ellipsis, style = (if (kind == "day" || kind == "date")
+                MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelMedium).overWallpaper())
     }
 }
 

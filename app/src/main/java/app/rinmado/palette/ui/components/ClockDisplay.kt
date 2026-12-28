@@ -6,6 +6,7 @@
  */
 package app.rinmado.palette.ui.components
 
+import app.rinmado.palette.ui.theme.overWallpaper
 import android.content.res.Configuration
 import app.rinmado.palette.ui.theme.LocalHomeStyle
 import app.rinmado.palette.ui.theme.ClockFace
@@ -54,7 +55,7 @@ fun ClockDisplay(state: ClockDisplayState, modifier: Modifier = Modifier, tile: 
             fontWeight = if (state.style == ClockStyle.Bold) FontWeight.Bold else FontWeight.Light,
             letterSpacing = TypeMetric.clockLetterSpacing,
             textAlign = if (tile) androidx.compose.ui.text.style.TextAlign.Center else typography.displayLarge.textAlign,
-        )
+        ).overWallpaper()
         val celadon = !tile && LocalHomeStyle.current.clock == ClockFace.Lake
         val signal = !tile && LocalHomeStyle.current.clock == ClockFace.Dots &&
             state.timeText.length in 4..5 && state.timeText[state.timeText.length - 3] == ':' &&
@@ -91,9 +92,9 @@ fun ClockDisplay(state: ClockDisplayState, modifier: Modifier = Modifier, tile: 
             Text(listOfNotNull(state.dateText.takeIf { state.showDate }, state.weekdayText.takeIf { state.showWeekday })
                 .joinToString(if (signal) "  /  " else "　"),
                 modifier = if (signal) Modifier.padding(top = Space.s) else Modifier,
-                style = if (signal) typography.titleMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
-                    else typography.titleMedium.copy(fontSize = TypeMetric.date),
-                color = if (celadon) colors.primary else colors.onSurface)
+                style = (if (signal) typography.titleMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                    else typography.titleMedium.copy(fontSize = TypeMetric.date))
+                    .copy(color = if (celadon) colors.primary else colors.onSurface).overWallpaper())
         }
     }
 }

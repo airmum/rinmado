@@ -5,6 +5,8 @@
  */
 package app.rinmado.palette.ui.components
 
+import app.rinmado.palette.ui.theme.LocalClearWallpaper
+import app.rinmado.palette.ui.theme.overWallpaper
 import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -77,11 +79,10 @@ fun AppTile(
             if (showName) Text(
                 state.label,
                 modifier = Modifier.padding(top = Space.xxs).then(if (wallpaper)
-                    Modifier.background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = Alpha.wallpaperPill),
+                    Modifier.background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = if (LocalClearWallpaper.current) 0f else Alpha.wallpaperPill),
                         MaterialTheme.shapes.extraLarge).padding(horizontal = Space.xxs)
                     else Modifier),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelMedium.copy(color = MaterialTheme.colorScheme.onSurface).overWallpaper(),
                 textAlign = TextAlign.Center,
                 minLines = 2,
                 maxLines = 2,
