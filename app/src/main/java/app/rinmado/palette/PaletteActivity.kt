@@ -71,7 +71,8 @@ open class PaletteActivity : ComponentActivity() {
                         !intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) {
                         intent.data?.schemeSpecificPart?.let { pkg ->
                             prefs.edit {
-                                remove(NoticeListener.LEVEL + pkg)
+                                // Keep stricter choices across reinstall, never carry over a body opt-in.
+                                if (NoticeListener.level(prefs, pkg) == 2) remove(NoticeListener.LEVEL + pkg)
                                 for ((key, value) in prefs.all) {
                                     if ((key.startsWith("fn.") || key.startsWith("gesture.") || key == "clockApp")
                                         && value is String && KeyInput.belongsTo(value, pkg)) remove(key)
@@ -227,7 +228,11 @@ open class PaletteActivity : ComponentActivity() {
         message = null
         home.reset(layer && !prefs.getBoolean("shortcutABC", false))
     }
+    internal var boardFrom: Int? = null
+        private set
+
     internal fun go(target: Page) {
+        boardFrom = null
         overlay = null
         home.cancelEnter()
         if (target != Page.Home) home.keyboard(app.rinmado.palette.ui.components.AbcKeyboardMode.Letters)
@@ -325,7 +330,7 @@ open class PaletteActivity : ComponentActivity() {
         when (if (code == 0 && prefs.getBoolean("$key.system", false)) 12 else code) {
             0 -> perform("notices")
             1 -> go(Page.Apps)
-            2 -> go(Page.Board)
+            2 -> { go(Page.Board); boardFrom = i }
             3 -> home.input(false, true)
             4 -> home.input(true)
             5 -> home.input(false)

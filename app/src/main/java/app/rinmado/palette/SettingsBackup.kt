@@ -12,8 +12,29 @@ import java.io.InputStream
 /** Only portable settings cross the SAF boundary. Never transfer URI grants, widget IDs or history. */
 internal object SettingsBackup {
     private const val MAX_BYTES = 1_048_576
+    private const val MAX_TEXT = 256
+    // App IDs contain both a package and a class name, also used in alias keys.
+    private const val MAX_ID = 1024
+    private const val MAX_ITEMS = 500
+    class InvalidSettings(message: String) : IllegalArgumentException(message)
+
+    private inline fun <T> validate(block: () -> T): T = try {
+        block()
+    } catch (e: InvalidSettings) {
+        throw e
+    } catch (_: Exception) {
+        throw InvalidSettings("設定の形式、型、または値が正しくありません。")
+    } catch (_: StackOverflowError) {
+        throw InvalidSettings("設定の構造が複雑すぎます。")
+    }
+
+    private fun checkedString(value: Any, limit: Int = MAX_TEXT): String {
+        require(value is String)
+        if (value.length > limit) throw InvalidSettings("設定に${limit}文字を超える項目があります。")
+        return value
+    }
     private val switches = setOf("one.clockLow", "statusBarVisible", "pair", "boardLeft", "keyHaptics",
-        "shortcutABC", "notice.enabled", "notice.showDuringMute", "notice.auto", "notice.showBody", "home.showScene", "notice.autoAdvance",
+        "home.clearKeys", "shortcut.clear", "shortcutABC", "notice.enabled", "notice.showDuringMute", "notice.auto", "notice.showBody", "home.showScene", "notice.autoAdvance",
         "suggestionNames", "suggestionBadges", "rememberLaunches", "events", "contacts",
         "one.homeExternalWidgets", "recommendedWidgetLabels", "recommendedWidgetCompact",
         "recommendedWidgetBackground")
@@ -23,7 +44,7 @@ internal object SettingsBackup {
         "innerColumns" to 0..10, "outerColumns" to 0..10, "home.abcSize.v2" to listOf(48, 56),
         "suggestionCount" to 0..24, "suggestionColumns" to 3..6,
         "habitMode" to listOf(0, 1, 2, 4), "recommendedWidgetShape" to 0..2,
-        "recommendedWidgetMode" to -1..4
+        "recommendedWidgetMode" to listOf(-1, 0, 1, 2, 4)
     )
     private val gestures = Regex("gesture\\.[0-4]")
     private val strings = Regex("fn\\.[A-Z]|gesture\\.[0-4]\\.app|(?:alias|scene\\.bt|scene\\.wifi):.+")
@@ -35,33 +56,67 @@ internal object SettingsBackup {
         key in listOf("clockApp", "activeScene", "scenes", "sites", "webEngine") ||
         strings.matches(key) || stringSets.matches(key) || levels.matches(key)
 
-    private fun validateScenes(raw: String) {
-        val scenes = JSONArray(raw)
-        val ids = mutableSetOf("auto", "default")
+    private fun sceneRows(raw: String): JSONArray {
+        val parser = JSONTokener(raw)
+        val scenes = parser.nextValue() as JSONArray
+        require(parser.nextClean() == '\u0000')
+        if (scenes.length() > MAX_ITEMS) throw InvalidSettings("場面が${MAX_ITEMS}件を超えています。")
+        return scenes
+    }
+
+    // Only local legacy preferences may omit numeric fields or store them as text.
+    // Canonicalize a copy for export, never coerce untrusted imports.
+    private fun exportScenes(raw: String): String {
+        val scenes = sceneRows(raw)
         for (i in 0 until scenes.length()) {
             val row = scenes.getJSONArray(i)
-            require(row.length() == 5 && row[0] is String && row[1] is String)
-            require(row.getString(0).isNotBlank() && ids.add(row.getString(0)))
-            require(row.getString(1).isNotBlank() && row.getString(1).length <= 24)
+            require(row.length() in 2..5)
+            for (field in 2..4) {
+                if (field >= row.length()) row.put(0)
+                else if (row[field] is String) row.put(field, row.getString(field).toInt())
+            }
+        }
+        return scenes.toString()
+    }
+
+    private fun sceneIds(raw: String): Set<String> {
+        val scenes = sceneRows(raw)
+        val ids = mutableSetOf("default")
+        for (i in 0 until scenes.length()) {
+            val row = scenes.getJSONArray(i)
+            require(row.length() == 5)
+            val id = checkedString(row[0])
+            require(id.isNotBlank() && id != "auto" && ids.add(id))
+            require(checkedString(row[1], 24).isNotBlank())
             require(row[2] as Int in 0..3 && row[3] as Int in 0..1439 && row[4] as Int in 0..1439)
         }
+        return ids
     }
 
     private fun validated(key: String, value: Any): Any {
-        require(key.length <= 1024 && portable(key))
+        require(key.length <= MAX_ID && portable(key))
         when {
             key in switches || selfAuto.matches(key) || key.endsWith(".system") && gestures.matches(key.removeSuffix(".system")) ->
                 require(value is Boolean)
-            key in ranges -> require(value is Int && value in ranges.getValue(key))
+            key in ranges -> {
+                // Older v1 backups could include the retired widget mode.
+                if (key == "recommendedWidgetMode" && value == 3)
+                    return SettingsMigration.replacements(mapOf(key to value)).getValue(key)
+                require(value is Int && value in ranges.getValue(key))
+            }
             levels.matches(key) -> require(value is Int && value in 0..2)
             gestures.matches(key) -> require(value is Int && value in 0..12)
             stringSets.matches(key) -> {
                 require(value is JSONArray)
-                return (0 until value.length()).map { value[it] as String }.toSet()
+                if (value.length() > MAX_ITEMS) throw InvalidSettings("固定または除外が1場面で${MAX_ITEMS}件を超えています。")
+                return (0 until value.length()).mapTo(mutableSetOf()) { checkedString(value[it], MAX_ID) }
             }
             else -> {
                 require(value is String)
-                if (key == "scenes") validateScenes(value)
+                if (key != "scenes") {
+                    val appId = key == "clockApp" || key.startsWith("fn.") || key.endsWith(".app") && key.startsWith("gesture.")
+                    checkedString(value, if (appId) MAX_ID else MAX_TEXT)
+                }
                 if (key == "sites" && value.isNotEmpty()) {
                     val ids = value.split(",").map(String::toInt)
                     require(ids.distinct() == ids && ids.all { it in Destinations.all.indices })
@@ -71,19 +126,37 @@ internal object SettingsBackup {
         return value
     }
 
-    fun encode(values: Map<String, *>): ByteArray {
+    private fun orphaned(key: String, ids: Set<String>): Boolean =
+        (stringSets.matches(key) || selfAuto.matches(key) || key.startsWith("scene.")) &&
+            key.substringAfter(':') !in ids
+
+    fun encode(values: Map<String, *>): ByteArray = validate {
         val data = JSONObject()
+        val scenes = values["scenes"]?.let { exportScenes(it as String) }
+        val ids = sceneIds(scenes ?: "[]")
         values.filterKeys(::portable).forEach { (key, value) ->
-            data.put(key, if (value is Set<*>) JSONArray(value.toList()) else value)
+            // Merging a different scene list can leave dormant local rules behind.
+            if (orphaned(key, ids)) return@forEach
+            val portableValue = when {
+                value is Set<*> -> JSONArray(value.toList())
+                key == "scenes" -> scenes
+                key == "recommendedWidgetMode" && value == 3 -> SettingsMigration.replacements(values).getValue(key)
+                else -> value
+            }
+            data.put(key, portableValue)
         }
         val bytes = JSONObject().put("rinmado", 1).put("settings", data).toString().toByteArray()
         decode(bytes.inputStream())
-        return bytes
+        bytes
     }
 
     fun decode(input: InputStream): Map<String, Any> {
         val bytes = input.readNBytes(MAX_BYTES + 1)
-        require(bytes.size <= MAX_BYTES)
+        if (bytes.size > MAX_BYTES) throw InvalidSettings("設定ファイルが1 MiBを超えています。")
+        return validate { parse(bytes) }
+    }
+
+    private fun parse(bytes: ByteArray): Map<String, Any> {
         val parser = JSONTokener(bytes.decodeToString(throwOnInvalidSequence = true))
         val root = parser.nextValue() as JSONObject
         require(parser.nextClean() == '\u0000' && root["rinmado"] == 1)
@@ -95,7 +168,14 @@ internal object SettingsBackup {
             settings.remove("fnHints")
             require(settings.length() > 0)
         }
-        return settings.keys().asSequence().associateWith { validated(it, settings[it]) }
+        val values = settings.keys().asSequence().associateWith { validated(it, settings[it]) }
+        val ids = sceneIds(values["scenes"] as? String ?: "[]")
+        val selected = values["activeScene"] as? String ?: "auto"
+        if (selected != "auto" && selected !in ids)
+            throw InvalidSettings("選択された場面が設定ファイルにありません。")
+        if (values.keys.any { orphaned(it, ids) })
+            throw InvalidSettings("設定ファイルにない場面を参照しています。")
+        return values
     }
 
     private fun imported(values: Map<String, Any>): Map<String, Any> =
@@ -149,6 +229,12 @@ internal object SettingsBackup {
     }
 
     fun restore(prefs: SharedPreferences, values: Map<String, Any>) {
+        // An older export may omit the selection. Do not orphan a local manual selection.
+        if ("scenes" in values && "activeScene" !in values) {
+            val selected = prefs.getString("activeScene", "auto") ?: "auto"
+            if (selected != "auto" && selected !in sceneIds(values.getValue("scenes") as String))
+                throw InvalidSettings("今の場面がファイルにありません。自動に切り替えてから読み込んでください。")
+        }
         prefs.edit {
             for ((key, value) in imported(values)) {
                 when (value) {

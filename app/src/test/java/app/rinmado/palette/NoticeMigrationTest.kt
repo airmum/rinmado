@@ -55,6 +55,15 @@ class NoticeMigrationTest {
         assertEquals(sample + "…", NoticeListener.preview(sample + "続き"))
     }
 
+    @Test fun absentLegacyPackagesKeepRestrictionsOnReturn() {
+        prefs.edit().clear().putStringSet("notice.apps", setOf("private"))
+            .putStringSet("notice.known", setOf("off"))
+            .putStringSet("notice.hiddenBody", setOf("private")).commit()
+        NoticeListener.includeNew(prefs, setOf("visible"))
+        NoticeListener.includeNew(prefs, setOf("new", "off", "private"))
+        assertEquals(listOf(2, 0, 1), listOf("new", "off", "private").map { NoticeListener.level(prefs, it) })
+    }
+
     @Test fun oldModesAndListsAreReadOnce() {
         for (mode in 0..2) {
             prefs.edit().clear().putStringSet("notice.apps", setOf("hidden", "selected", "other"))
@@ -72,7 +81,7 @@ class NoticeMigrationTest {
         }
     }
 
-    @Test fun v2UpgradesOnceWithAndWithoutLegacyHiddenList() {
+    @Test fun v2PreservesRestrictionsEvenWhenLegacyProvenanceIsMissing() {
         for (hidden in listOf(false, true)) {
             val edit = prefs.edit().clear().putBoolean("notice.levelsMigrated", true)
                 .putInt("notice.level:a", 1).putInt("notice.level:b", 1).putInt("notice.level:c", 0)
@@ -80,7 +89,7 @@ class NoticeMigrationTest {
             if (hidden) edit.putStringSet("notice.hiddenBody", setOf("b"))
             edit.apply()
             NoticeListener.includeNew(prefs, setOf("a", "b", "c", "d"))
-            assertEquals(listOf(2, if (hidden) 1 else 2, 0, 2),
+            assertEquals(listOf(1, 1, 0, 2),
                 listOf("a", "b", "c", "d").map { NoticeListener.level(prefs, it) })
             prefs.edit().putInt("notice.level:a", 1).apply()
             NoticeListener.includeNew(prefs, setOf("a", "b", "c", "d", "e"))

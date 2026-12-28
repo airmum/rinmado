@@ -195,6 +195,11 @@ public final class RecommendedWidget extends AppWidgetProvider {
         return PendingIntent.getActivity(context, 0, launch, PendingIntent.FLAG_IMMUTABLE);
     }
 
+    static boolean launchable(Context context, ComponentName component) {
+        return component != null && (!component.getPackageName().equals(context.getPackageName())
+            || component.equals(new ComponentName(context, PaletteActivity.class)));
+    }
+
     public static final class Launch extends Activity {
         @Override protected void onCreate(Bundle state) {
             super.onCreate(state);
@@ -202,7 +207,7 @@ public final class RecommendedWidget extends AppWidgetProvider {
                 var data = getIntent().getData();
                 var component = data == null || !APP_LINK.equals(data.getScheme())
                     ? null : ComponentName.unflattenFromString(data.getSchemeSpecificPart());
-                if (component == null || component.getPackageName().equals(getPackageName())) return;
+                if (!launchable(this, component)) return;
                 if(!DeviceIndex.launchApp(this,component)){
                     Toast.makeText(this,R.string.widget_app_unavailable,Toast.LENGTH_SHORT).show();
                     return;

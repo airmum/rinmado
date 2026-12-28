@@ -62,7 +62,7 @@ internal fun SettingsState.AppearanceSettings() {
             }) { index -> update { putInt("palette", palettes[index].pref) } }
         }
     }
-    Preview(setOf("wall"), "壁紙 ホームの背景", {
+    Preview(setOf("wall", "home.clearKeys"), "壁紙 ホームの背景 キーボード 透過", {
         val wallpaper = int("wall", 3) == 4
         val color = remember(wallpaper) {
             if (wallpaper) runCatching {
@@ -104,12 +104,14 @@ internal fun SettingsState.AppearanceSettings() {
                 Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
                     Text("アプリを検索", Modifier.fillMaxWidth().padding(Space.m))
                 }
-                AbcKeyboard(AbcKeyboardState(enabled = false, roomy = int("home.abcSize.v2", 48) == 56),
+                AbcKeyboard(AbcKeyboardState(enabled = false, roomy = int("home.abcSize.v2", 48) == 56,
+                    clearKeys = wallpaper && flag("home.clearKeys", false)),
                     {}, {}, {}, {}, {}, {}, {}, {}, assignmentIcon = {})
             }
         }
     }) {
         Choice("wall", "壁紙", "ホームの背景を選びます", 3, listOf("端末の壁紙", "単色"), listOf(4, 3))
+        Toggle("home.clearKeys", "待機中のキーボードを透過", "端末の壁紙を使うとき、入力前はキーの文字と記号だけを表示します", false)
     }
 
     Preview(setOf("face", "one.clockLow"), "時計の書体 時計を下に置く 位置", {

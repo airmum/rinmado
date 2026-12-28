@@ -33,8 +33,13 @@ internal fun SearchLayer(a: PaletteActivity, home: HomeState, apps: List<Entry>,
     val scope = rememberCoroutineScope()
     val motion = rememberMotionScale()
     val blur = with(LocalDensity.current) { Size.layerBlur.roundToPx() }
+    val keyboardOnly = home.value.text.isEmpty() && a.prefs.getBoolean("shortcut.clear", true)
+    if (!preview && !keyboardOnly) DisposableEffect(a, blur) {
+        val enabled = a.windowManager.isCrossWindowBlurEnabled
+        if (enabled) a.window.setBackgroundBlurRadius(blur)
+        onDispose { if (enabled) a.window.setBackgroundBlurRadius(0) }
+    }
     if (!preview) LaunchedEffect(Unit) {
-        if (a.windowManager.isCrossWindowBlurEnabled) a.window.setBackgroundBlurRadius(blur)
         progress.animateTo(1f, motionTween(Duration.medium2, Ease.emphasizedDecelerate, motion))
     }
     fun close() {
@@ -52,14 +57,18 @@ internal fun SearchLayer(a: PaletteActivity, home: HomeState, apps: List<Entry>,
         }
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = Alpha.scrim * progress.value))
+        val dim = if (keyboardOnly) 0f else Alpha.scrim * progress.value
+        Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = dim))
             .clickable(interactionSource = null, indication = null, onClickLabel = "検索を閉じる") { close() })
         Surface(Modifier.safeDrawingPadding().padding(Space.xs).widthIn(max = Size.sheetWidth).fillMaxWidth()
             .graphicsLayer { translationY = size.height * (1f - progress.value) },
-            shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh
+                .copy(alpha = if (keyboardOnly) 0f else 1f)) {
             Column {
-                Field(a, home)
-                Box(Modifier.weight(1f, fill = false).heightIn(max = Size.resultRow * 5)) { Results(a, home, true) }
+                if (!keyboardOnly || home.ime) Field(a, home, inputOnly = keyboardOnly)
+                if (!keyboardOnly) Box(Modifier.weight(1f, fill = false).heightIn(max = Size.resultRow * 5)) {
+                    Results(a, home, true)
+                }
                 Keys(a, home, apps, version)
             }
         }

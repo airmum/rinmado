@@ -57,6 +57,10 @@ final class KeyInputTest {
         edit("a🪟b", 3, 3, "", "ab");
         edit("a🪟b", 1, 3, "", "ab");
         check(KeyInput.change("", 0, 0, "") == null);
+        for (var cluster : new String[]{"が", "👩‍💻", "🇯🇵", "👍🏽"}) {
+            int cursor = 1 + cluster.length();
+            edit("A" + cluster + "B", cursor, cursor, "", "AB");
+        }
         check(KeyInput.change("abcd", -1, 0, "x") == null);
         check(KeyInput.change("abc", 0, 4, "x") == null);
         for(int i=0; i<16; i++) {

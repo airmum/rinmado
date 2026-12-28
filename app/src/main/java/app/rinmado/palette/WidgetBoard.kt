@@ -75,9 +75,15 @@ internal class WidgetBoard(override val a: PaletteActivity) : DefaultLifecycleOb
     })[BoardViewModel::class.java]
     val host = HostedWidgets(this)
     override val editing get() = model.state.value.editing
+    val recovering get() = model.state.value.recovering
     override val original get() = model.original
     override val data get() = model.state.value.grid
+    private val recovery = WidgetRecovery(a, prefs)
     private var saved = false
+    private var interrupted = false
+    private var damaged = false
+    var conflict = false
+        private set
     var generation by mutableIntStateOf(0)
         private set
     override var gridWidth = 0
@@ -90,34 +96,82 @@ internal class WidgetBoard(override val a: PaletteActivity) : DefaultLifecycleOb
     override fun warn(reason: String) = model.warn(reason)
     override fun add(key: String, width: Int, height: Int) = model.add(key, width, height)
 
+    private fun snapshot() = Bundle().apply {
+        putBundle("host", host.saveState())
+        putBoolean("editing", editing)
+        putString("original", original)
+        putString("draft", data?.encode())
+        putInt("selected", model.state.value.selected)
+    }
+
+    fun checkpoint(): Boolean {
+        if (damaged || !editing) return false
+        return try { recovery.reserve(snapshot()) } catch (_: Exception) { false }
+    }
+
+    fun releaseCheckpoint() {
+        if (!damaged) recovery.release()
+    }
+
     init {
         val registry = a.savedStateRegistry
-        val state = registry.consumeRestoredStateForKey("widgetEdit")
-        if (state != null) {
+        val restored = registry.consumeRestoredStateForKey("widgetEdit")
+        recovery.readReservation(restored)
+        val state = try { recovery.restore() ?: recovery.current(restored) } catch (_: Exception) {
+            damaged = true
+            warn("編集中の配置を読み込めません。ウィジェットの削除を保留しています")
+            null
+        }
+        if (state != null || editing) {
             model.reload()
-            if (host.restoreState(state.getBundle("host"))) {
+            if (state != null && host.restoreState(state.getBundle("host"))) {
                 if (state.getBoolean("editing") && model.restore(
                         state.getString("original"), state.getString("draft"), state.getInt("selected", -1)
-                    )) host.startEdit()
-                else host.discard()
+                    )) {
+                    host.startEdit()
+                    interrupted = host.awaitingResult()
+                } else if (state.getBoolean("editing")) {
+                    damaged = true
+                    conflict = !recovering && original != null && original != state.getString("original") &&
+                        runCatching {
+                            val ids = mutableSetOf<Int>()
+                            WidgetRecovery.collect(BoardGrid.decode(state.getString("original")), ids)
+                            WidgetRecovery.collect(BoardGrid.decode(state.getString("draft")), ids)
+                        }.isSuccess && WidgetRecovery.references(prefs) != null
+                    if (!conflict) WidgetRecovery.deferCleanup()
+                } else host.abortRestoration()
+            } else if (state?.containsKey("host") == true || state?.getBoolean("editing") == true) {
+                // A temporarily missing provider is not proof that its ID is unused.
+                damaged = true
+                WidgetRecovery.deferCleanup()
             }
-            if (state.getBoolean("editing") && !editing) warn("配置を再開できませんでした。保存済みの配置を確認してください")
+            if (!editing && state?.getBoolean("editing") == true)
+                warn("配置を再開できませんでした。保存済みの配置を確認してください")
+            if (!editing && !damaged && state?.containsKey("host") == true) releaseCheckpoint()
         }
+        recovery.pruneRemovedTasks()
+        host.reconcile()
         registry.registerSavedStateProvider("widgetEdit") {
             saved = editing || host.waiting()
-            Bundle().apply {
-                if (saved) {
-                    putBundle("host", host.saveState())
-                    putBoolean("editing", editing)
-                    if (editing) {
-                        putString("original", original)
-                        putString("draft", data?.encode())
-                        putInt("selected", model.state.value.selected)
-                    }
+            if (saved) {
+                val persisted = editing && checkpoint()
+                snapshot().apply {
+                    putBoolean("checkpointed", persisted)
+                    recovery.writeReservation(this)
                 }
-            }
+            } else Bundle()
         }
         a.lifecycle.addObserver(this)
+    }
+
+    override fun onResume(owner: LifecycleOwner) {
+        host.foreground()
+        // Results are delivered before resume. A restored external request with no result
+        // must not leave the editor permanently blocked or assume configuration succeeded.
+        if (interrupted) {
+            interrupted = false
+            host.interrupted()
+        }
     }
 
     override fun onStart(owner: LifecycleOwner) {
@@ -125,17 +179,39 @@ internal class WidgetBoard(override val a: PaletteActivity) : DefaultLifecycleOb
         host.listen(true)
         generation++
     }
-    override fun onStop(owner: LifecycleOwner) = host.listen(false)
-    override fun onDestroy(owner: LifecycleOwner) = host.close(saved && !a.isFinishing)
+    override fun onStop(owner: LifecycleOwner) {
+        if (editing && !a.isFinishing) {
+            saved = checkpoint() || saved
+            if (!saved) warn("編集中の配置を一時保存できませんでした")
+        }
+        host.listen(false)
+    }
+    override fun onDestroy(owner: LifecycleOwner) {
+        if (a.isFinishing && (editing || host.waiting())) releaseCheckpoint()
+        host.close(saved && !a.isFinishing)
+    }
 
     fun result(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
         if (requestCode != HostedWidgets.BIND && requestCode != HostedWidgets.CONFIG) return false
+        if (host.matches(requestCode)) interrupted = false
         host.result(requestCode, resultCode, data)
         return true
     }
 
+    fun discardConflict() {
+        if (!conflict || WidgetRecovery.references(prefs) == null) return
+        conflict = false
+        damaged = false
+        releaseCheckpoint()
+        host.abortRestoration()
+        host.reconcile()
+        begin()
+    }
+
     fun begin() {
         if (editing) return
+        if (conflict) return
+        if (damaged) return warn("編集中の配置を読み込めません。保存データを確認してください")
         cell = 0
         model.begin()
         if (editing) host.startEdit()
@@ -150,6 +226,7 @@ internal class WidgetBoard(override val a: PaletteActivity) : DefaultLifecycleOb
             return false
         }
         val expired = model.save() ?: return false
+        releaseCheckpoint()
         host.finishEdit(expired)
         return true
     }

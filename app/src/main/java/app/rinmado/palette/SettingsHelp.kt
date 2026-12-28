@@ -14,6 +14,15 @@ import app.rinmado.palette.ui.components.*
 import app.rinmado.palette.ui.theme.Space
 import kotlinx.coroutines.*
 
+internal fun backupFailure(error: Exception, writing: Boolean): String {
+    val action = if (writing) "書き出せませんでした。" else "読み込めませんでした。"
+    return action + when {
+        error is SettingsBackup.InvalidSettings -> error.message
+        writing -> "保存先と空き容量を確認してください"
+        else -> "ファイルへのアクセスを確認してください"
+    }
+}
+
 @Composable
 internal fun SettingsState.HelpSettings(board: () -> Unit) {
     var message by remember { mutableStateOf<InlineMessageData?>(null) }
@@ -33,7 +42,7 @@ internal fun SettingsState.HelpSettings(board: () -> Unit) {
                 }
                 show("設定を書き出しました")
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { show("書き出せませんでした。保存先と空き容量を確認してください") }
+            catch (e: Exception) { show(backupFailure(e, writing = true)) }
         }
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -43,8 +52,7 @@ internal fun SettingsState.HelpSettings(board: () -> Unit) {
                     checkNotNull(a.contentResolver.openInputStream(uri)).use(SettingsBackup::decode)
                 }
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { show("読み込めませんでした。Rinmadoの設定ファイルを選んでください") }
-            catch (_: StackOverflowError) { show("ファイルの構造が複雑すぎます") }
+            catch (e: Exception) { show(backupFailure(e, writing = false)) }
         }
     }
     Action("board.previous3 board.owned", "配置の復旧", "保存済みのウィジェット配置を確認します", click = board)
@@ -74,7 +82,12 @@ internal fun SettingsState.HelpSettings(board: () -> Unit) {
                 show("設定の適用前に、最新の内容を確認してください")
                 return@SettingsConfirm
             }
-            SettingsBackup.restore(prefs, values)
+            try {
+                SettingsBackup.restore(prefs, values)
+            } catch (e: SettingsBackup.InvalidSettings) {
+                show(backupFailure(e, writing = false))
+                return@SettingsConfirm
+            }
             AppCatalog.invalidate()
             if (prefs.getBoolean("notice.enabled", true)) NoticeListener.reconnect(a) else NoticeListener.disconnect()
             a.notices.refresh(a)

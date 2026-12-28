@@ -26,6 +26,14 @@ public class HostTests {
     @Test public void appReadings() throws Exception { AppReadingsTest.main(new String[0]); }
     @Test public void dictionary() throws Exception { DictionaryTest.main(new String[0]); }
     @Test public void interaction() throws Exception { InteractionTest.main(new String[0]); }
+    @Test public void widgetAllowsOnlyThePublicLauncherInOurOwnPackage() {
+        var context = org.robolectric.RuntimeEnvironment.getApplication();
+        assertEquals(true, RecommendedWidget.launchable(context, new android.content.ComponentName(context, PaletteActivity.class)));
+        assertEquals(false, RecommendedWidget.launchable(context, new android.content.ComponentName(context, RecommendedWidget.Launch.class)));
+        assertEquals(false, RecommendedWidget.launchable(context, new android.content.ComponentName(context, HomeActivity.class)));
+        assertEquals(false, RecommendedWidget.launchable(context, null));
+    }
+
     @Test public void keyInput() { KeyInputTest.main(new String[0]); }
     @Test public void home() { HomeTest.main(new String[0]); }
     @Test public void design() throws Exception { DesignTest.main(new String[0]); }

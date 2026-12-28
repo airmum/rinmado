@@ -227,6 +227,15 @@ class ScreenMatrixTest {
                         HomeScreen(a, idle, layout.copy(wall = 4), data, Modifier, 0)
                     }
                 }
+                if (height >= 480 && scale == 1f) {
+                    a.prefs.edit().putBoolean("home.clearKeys", true).apply()
+                    capture("ClearKeys") {
+                        Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.tertiaryContainer) {
+                            HomeScreen(a, idle, layout.copy(wall = 4), data, Modifier, 0)
+                        }
+                    }
+                    a.prefs.edit().remove("home.clearKeys").apply()
+                }
                 capture("Results") { home(result) }
                 if (height < 480) {
                     capture("Fn") { home(idle.copy(mode = app.rinmado.palette.ui.components.AbcKeyboardMode.Fn)) }
@@ -242,7 +251,10 @@ class ScreenMatrixTest {
                 capture("Edit") { home(idle); EditHome(a, layout, {}) }
                 capture("Scenes") { SettingsScreen(a, entries, "scenes", {}, {}) }
                 capture("NoticeSettings") { SettingsScreen(a, entries, "notifications", {}, {}) }
+                a.prefs.edit().putBoolean("shortcut.clear", false).apply()
                 capture("Hint") { SearchLayer(a, HomeState(), entries, 0) }
+                a.prefs.edit().remove("shortcut.clear").apply()
+                if (scale == 1f) capture("KeyboardOnly") { SearchLayer(a, HomeState(), entries, 0) }
                 capture("SearchLayer") { SearchLayer(a, result, entries, 0) }
                 a.page = Page.Board
                 capture("Parts") {

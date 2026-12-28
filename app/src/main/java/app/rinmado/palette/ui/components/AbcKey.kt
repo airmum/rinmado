@@ -13,6 +13,9 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.graphics.luminance
 import app.rinmado.palette.ui.theme.WindowKey
+import app.rinmado.palette.ui.theme.WallpaperInk
+import app.rinmado.palette.ui.theme.WallpaperEdge
+import androidx.compose.ui.graphics.Shadow
 import app.rinmado.palette.ui.theme.ApricotKey
 import app.rinmado.palette.ui.theme.SignalDarkKey
 import app.rinmado.palette.ui.theme.SignalDarkFunction
@@ -92,6 +95,7 @@ fun AbcKey(
     onRepeat: (() -> Unit)? = null,
     clickHaptic: HapticFeedbackType = HapticFeedbackType.KeyboardTap,
     interactive: Boolean = true,
+    clearKeys: Boolean = false,
     assignmentIcon: (@Composable () -> Unit)? = null,
 ) {
     val interactions = remember { MutableInteractionSource() }
@@ -162,7 +166,12 @@ fun AbcKey(
     }
     val printing = print && state.enterKey && state.enterAction != EnterAction.Idle
     val accent = down || state.toggled || (state.enterKey && (!print || printing))
+    val bare = clearKeys && !down && !state.toggled
+    val shadow = if (bare) Shadow(WallpaperEdge, blurRadius = with(LocalDensity.current) {
+        Size.keyInset.toPx()
+    }) else null
     val background = when {
+        bare -> colors.surface.copy(alpha = 0f)
         print && state.enterKey && !accent -> colors.surfaceContainerHighest
         signal && state.enterKey && !down -> SignalRed
         signal && down -> colors.onSurface
@@ -179,6 +188,7 @@ fun AbcKey(
         else -> colors.surfaceContainerLow.copy(alpha = 0f)
     }
     val foreground = when {
+        bare -> WallpaperInk
         signal && state.enterKey && !down -> SignalOnRed
         signal && down -> colors.surface
         celadon && state.enterKey && !down -> if (colors.surface.luminance() < 0.5f) colors.onTertiary else colors.onTertiaryContainer
@@ -229,7 +239,7 @@ fun AbcKey(
                     else Modifier.clip(keyShape).background(background)),
             contentAlignment = Alignment.Center,
         ) {
-            if (print && (state.label == "空白" || printing)) {
+            if (!bare && print && (state.label == "空白" || printing)) {
                 Box(Modifier.matchParentSize().drawBehind {
                     val stroke = Size.keyInset.toPx()
                     if (printing) {
@@ -245,7 +255,7 @@ fun AbcKey(
                     }
                 })
             }
-            if (ripple) {
+            if (!bare && ripple) {
                 // Echo the lake on the clock. The middle of the key stays clear for the label.
                 Box(Modifier.matchParentSize().drawBehind {
                     val gap = size.width * .04f
@@ -289,10 +299,14 @@ fun AbcKey(
                         "⌫" -> R.drawable.key_delete
                         else -> null
                     }
-                    if (symbol != null) Icon(painterResource(symbol), null, Modifier.size(Size.icon), tint = foreground)
+                    if (symbol != null) Box {
+                        if (bare) Icon(painterResource(symbol), null,
+                            Modifier.offset(y = Size.outline).size(Size.icon), tint = WallpaperEdge)
+                        Icon(painterResource(symbol), null, Modifier.size(Size.icon), tint = foreground)
+                    }
                     else if (state.functionKey && state.label.length == 3) {
                         val style = MaterialTheme.typography.titleMedium
-                        BasicText(state.label, maxLines = 1, style = style.copy(color = foreground,
+                        BasicText(state.label, maxLines = 1, style = style.copy(color = foreground, shadow = shadow,
                             fontFamily = if (signal) FontFamily.Monospace else style.fontFamily),
                             autoSize = TextAutoSize.StepBased(minFontSize = TypeMetric.keyHint, maxFontSize = style.fontSize))
                     } else Text(state.label, style = when {
@@ -303,7 +317,7 @@ fun AbcKey(
                         signal -> MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace, fontSize = TypeMetric.key)
                         state.functionKey -> MaterialTheme.typography.titleMedium
                         else -> MaterialTheme.typography.titleLarge.copy(fontSize = TypeMetric.key)
-                    }, color = foreground, textAlign = TextAlign.Center)
+                    }.copy(shadow = shadow), color = foreground, textAlign = TextAlign.Center)
                 }
             }
         }

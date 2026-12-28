@@ -69,7 +69,7 @@ internal fun BoardExtent(heightPx: Int) {
     }
 }
 
-internal class HomePlacement(val externalOnly: Boolean) {
+internal class HomePlacement(val externalOnly: Boolean, val page: Page = Page.Home) {
     var selected by mutableIntStateOf(-1)
     var preview by mutableStateOf<Tile?>(null)
     var first = 0
@@ -89,7 +89,7 @@ internal class HomePlacement(val externalOnly: Boolean) {
 
     fun commit(board: WidgetBoard, grid: BoardGrid, index: Int, next: Tile) {
         preview = null
-        if (selected != index || board.a.page != Page.Home || board.host.waiting()) return
+        if (selected != index || board.a.page != page || board.editing || board.host.waiting()) return
         val problem = problem(board, grid, index, next)
         if (problem != null) board.a.say(problem)
         else board.model.placeOnHome(grid, index, next)?.let { board.host.finishEdit(it) }
@@ -116,7 +116,7 @@ internal fun HomeWidgets(
     val grid = state.grid ?: return
     // The initial clock occupies the same slot as the home clock. As in the old
     // projection, only suppress that exact default. Moving or resizing it opts in.
-    val skip = if (grid.items.firstOrNull() == Tile("clock", 0, 0, grid.columns, 2)) 2 else 0
+    val skip = if (placement.page == Page.Home && grid.items.firstOrNull() == Tile("clock", 0, 0, grid.columns, 2)) 2 else 0
     val tiles = grid.items.withIndex().filter { (_, tile) ->
         tile.y() >= skip && (!externalOnly || tile.key().startsWith("widget:"))
     }
@@ -132,7 +132,7 @@ internal fun HomeWidgets(
         val gap = with(density) { Space.xs.roundToPx() }
         if (!backPreview) SideEffect {
             placement.first = first
-            if (!board.editing && board.a.page == Page.Home) board.cell = cell
+            if (!board.editing && board.a.page == placement.page) board.cell = cell
         }
         val homeState = state.copy(selected = placement.selected, preview = placement.preview)
         BoardExtent((last - first) * row)
@@ -171,7 +171,9 @@ internal fun HomeWidgets(
                         else if (selected) WidgetPreview(board, t, w, h, board.label(t))
                         else {
                             val view = remember { board.host.view(t, w, h, false) }
-                            if (view != null) AndroidView(factory = { view },
+                            if (view != null) AndroidView(
+                                factory = { WidgetSlot(it).apply { mount(view) } },
+                                onRelease = { it.removeAllViews() },
                                 modifier = Modifier.fillMaxSize().clip(MaterialTheme.shapes.medium))
                             else Text("提供元とサイズを確認", style = MaterialTheme.typography.labelMedium,
                                 textAlign = TextAlign.Center)
@@ -223,6 +225,19 @@ internal fun BoardPart(kind: String, caption: String, detail: String?, count: In
     }
 }
 
+// A new Compose node may be created before the old one is released. Only move the
+// activity-local child between our own slots, and only in the committed factory.
+private class WidgetSlot(context: android.content.Context, private val preview: Boolean) : FrameLayout(context) {
+    constructor(context: android.content.Context) : this(context, false)
+
+    override fun dispatchTouchEvent(event: MotionEvent) = !preview && super.dispatchTouchEvent(event)
+
+    fun mount(child: View) {
+        (child.parent as? WidgetSlot)?.removeView(child)
+        if (child.parent == null) addView(child, LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+    }
+}
+
 /** A draft must never launch a RemoteViews action or publish a temporary size. */
 @Composable
 internal fun WidgetPreview(board: WidgetBoard, tile: Tile, width: Int, height: Int, fallback: String) {
@@ -235,14 +250,13 @@ internal fun WidgetPreview(board: WidgetBoard, tile: Tile, width: Int, height: I
         } else {
             AndroidView(
                 factory = { context ->
-                    object : FrameLayout(context) {
-                        override fun dispatchTouchEvent(event: MotionEvent) = false
-                    }.apply {
+                    WidgetSlot(context, true).apply {
                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                         descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-                        addView(view, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                        mount(view)
                     }
                 },
+                onRelease = { it.removeAllViews() },
                 modifier = Modifier.fillMaxSize().clip(MaterialTheme.shapes.medium),
             )
         }

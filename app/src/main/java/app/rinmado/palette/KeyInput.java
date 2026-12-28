@@ -42,7 +42,10 @@ final class KeyInput {
         int start = Math.min(a, b), end = Math.max(a, b);
         if (text.isEmpty() && start == end) {
             if (start == 0) return null;
-            start = Character.offsetByCodePoints(value, start, -1);
+            var boundaries = android.icu.text.BreakIterator.getCharacterInstance(java.util.Locale.ROOT);
+            boundaries.setText(value.toString());
+            if (!boundaries.isBoundary(end)) end = boundaries.following(end);
+            start = boundaries.preceding(end);
         }
         return new Change(start, end, text);
     }

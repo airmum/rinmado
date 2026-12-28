@@ -79,6 +79,7 @@ class SettingsMigrationTest {
 
     @Test fun backupRoundTripDoesNotTransferHistoryOrHostState() {
         val keep = mapOf(
+            "home.clearKeys" to true, "shortcut.clear" to false,
             "theme" to 1, "palette" to 3, "notice.level:com.example" to 2, "fn.C" to "camera", "sites" to "",
             "gesture.1.system" to true, "alias:app:a/b" to "時計", "pin:default" to setOf("app:a/b"),
             "scenes" to """[["s","朝",1,420,540]]""", "activeScene" to "auto",

@@ -1,6 +1,11 @@
 package app.rinmado.palette
 
 import androidx.core.content.edit
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.semantics.onLongClick
+import kotlin.math.abs
 
 import androidx.compose.animation.core.animateIntOffsetAsState
 import androidx.compose.animation.core.snap
@@ -41,7 +46,80 @@ import app.rinmado.palette.ui.theme.dragSpring
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
-private enum class BoardDialog { Add, Columns, Height, Adjust, Clock, Recover }
+private enum class BoardDialog { Add, Columns, Height, Adjust, Clock, Recover, Conflict }
+
+internal fun boardReturns(from: Int, delta: Offset, threshold: Float): Boolean {
+    val (x, y) = delta
+    return when (from) {
+        0 -> y > maxOf(threshold, abs(x))
+        1 -> -y > maxOf(threshold, abs(x))
+        2 -> x > maxOf(threshold, abs(y))
+        3 -> -x > maxOf(threshold, abs(y))
+        else -> false
+    }
+}
+
+@Composable
+internal fun BoardPage(board: WidgetBoard, onClose: () -> Unit) {
+    val a = board.a
+    val from = remember { a.boardFrom }
+    var edit by rememberSaveable { mutableStateOf(from == null || board.editing) }
+    if (edit) {
+        BoardScreen(board) { if (from == null) onClose() else edit = false }
+        return
+    }
+    fun startEditing() {
+        if (a.page == Page.Board && a.overlay == null) {
+            board.begin()
+            edit = true
+        }
+    }
+    val area = windowArea()
+    val placement = remember(board.generation, area) { HomePlacement(false, Page.Board) }
+    val scroll = rememberScrollState()
+    val info by a.info.state.collectAsState()
+    val notices by a.notices.state.collectAsState()
+    BackHandler(a.page == Page.Board && a.overlay == null && placement.selected >= 0) { placement.select(-1) }
+    // Let children take the gesture first. Never turn a scroll that hits an edge into a page change.
+    Box(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(scroll, enabled = scroll.maxValue > 0).heightIn(min = area.height).fillMaxWidth()
+        .semantics { onLongClick("配置を編集") { startEditing(); true } }
+        .pointerInput(placement, from) {
+            val timer = android.os.Handler(android.os.Looper.getMainLooper())
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val background = !down.isConsumed
+                val start = scroll.value
+                val canReturn = from != null && placement.selected < 0 &&
+                    (from != 0 || !scroll.canScrollBackward) && (from != 1 || !scroll.canScrollForward)
+                var moved = false
+                val hold = Runnable { if (scroll.value == start) startEditing() }
+                if (background) timer.postDelayed(hold, viewConfiguration.longPressTimeoutMillis)
+                try {
+                    while (true) {
+                        val change = awaitPointerEvent().changes.singleOrNull() ?: break
+                        if (change.id != down.id || change.isConsumed || placement.preview != null || scroll.value != start) break
+                        val delta = change.position - down.position
+                        if (!moved && delta.getDistance() > viewConfiguration.touchSlop) {
+                            timer.removeCallbacks(hold)
+                            if (!canReturn || !boardReturns(requireNotNull(from), delta, 0f)) break
+                            moved = true
+                        }
+                        if (!change.pressed) {
+                            if (!moved && background) placement.select(-1)
+                            if (moved && a.page == Page.Board && a.overlay == null && placement.selected < 0 &&
+                                boardReturns(requireNotNull(from), delta, Size.touch.toPx())) onClose()
+                            break
+                        }
+                        if (moved) change.consume()
+                    }
+                } finally {
+                    timer.removeCallbacks(hold)
+                }
+            }
+        }) {
+        HomeWidgets(placement, board, info.agenda, notices.items.size, onAction = a::perform)
+    }
+}
 
 @Composable
 internal fun BoardScreen(board: WidgetBoard, onClose: () -> Unit) {
@@ -71,6 +149,10 @@ internal fun BoardScreen(board: WidgetBoard, onClose: () -> Unit) {
                     }) { Text("完了") }
                 }
                 when {
+                    board.conflict -> {
+                        Text("別の画面で配置が保存されました。以前の下書きが残っています。")
+                        TextButton(onClick = { dialog = BoardDialog.Conflict }) { Text("下書きを破棄して編集") }
+                    }
                     grid == null -> Text("保存済みの配置を読み込めません。データは変更していません。")
                     state.recovering -> {
                         Text("現在の配置を読み込めないため、前回の配置を表示しています。")
@@ -139,6 +221,14 @@ internal fun BoardScreen(board: WidgetBoard, onClose: () -> Unit) {
         when (val open = dialog) {
             null -> Unit
             BoardDialog.Add -> AddWidgetSheet(board, split, dismiss)
+            BoardDialog.Conflict -> AlertDialog(
+                properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+                onDismissRequest = dismiss,
+                title = { Text("以前の下書きを破棄しますか？") },
+                text = { Text("保存済みの配置を残し、以前の画面で未保存だった変更だけを破棄します。") },
+                confirmButton = { TextButton(onClick = { dismiss(); board.discardConflict() }) { Text("破棄") } },
+                dismissButton = { TextButton(onClick = dismiss) { Text("取消") } },
+            )
             BoardDialog.Recover -> AlertDialog(
                 properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
                 onDismissRequest = dismiss,

@@ -125,7 +125,7 @@ internal fun RinmadoApp(a: PaletteActivity, version: Int) {
                             Page.Home -> if (a.layer) SearchLayer(a, home, apps, version)
                                 else HomeScreen(a, home, layout, data, transform, version)
                             Page.Apps -> Library(a, apps)
-                            Page.Board -> BoardScreen(a.widgets, onClose = { a.reset() })
+                            Page.Board -> BoardPage(a.widgets) { a.reset() }
                             Page.Detail -> NoticePage(a, a::back, { a.settings("notifications") }, transform)
                             Page.Settings -> SettingsScreen(a, apps, a.group, a::back, { a.go(Page.Board) })
                         }
@@ -304,7 +304,9 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                 bottomStart = androidx.compose.foundation.shape.CornerSize(Size.zero),
                 bottomEnd = androidx.compose.foundation.shape.CornerSize(Size.zero))
             else androidx.compose.ui.graphics.RectangleShape
-            Surface(color = colors.surfaceContainerLow, shape = dock) {
+            val clearKeys = layout.wall == 4 && !home.editing && home.mode != AbcKeyboardMode.Fn &&
+                p.getBoolean("home.clearKeys", false)
+            Surface(color = colors.surfaceContainerLow.copy(alpha = if (clearKeys) 0f else 1f), shape = dock) {
                 Column(Modifier.windowInsetsPadding(insets.only(WindowInsetsSides.Bottom))) {
                     val band = if (signal) {
                         Modifier.padding(horizontal = Space.xxs, vertical = Space.xs)
@@ -332,7 +334,7 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                             MoreButton(a)
                         }
                     }
-                    Keys(a, home, data?.all().orEmpty(), version)
+                    Keys(a, home, data?.all().orEmpty(), version, clearKeys)
                 }
             }
         }

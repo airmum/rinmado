@@ -155,6 +155,12 @@ final class SearchTest {
         equals(List.of("photos", "editor", "memo"),
             engine.find(photos, "", 3, id -> forPho.getOrDefault(id, 0), id -> 0, true));
 
+        // Production flags: exact names first, then use counts ahead of learned partial matches.
+        equals("photos", engine.find(photos, "pho", 3,
+            id -> forPho.getOrDefault(id, 0), id -> 0, true, true).get(0));
+        equals("memo", engine.find(photos, "photo memo", 3,
+            id -> 0, id -> 0, true, true).get(0));
+
         equals("56", Calculation.answer("７ × ８"));
         equals("9", Calculation.answer("(1+2) * 3"));
         equals("1", Calculation.answer("=1"));

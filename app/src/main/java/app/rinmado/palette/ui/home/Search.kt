@@ -64,7 +64,7 @@ internal fun MoreButton(a: PaletteActivity) {
 private const val IME_START_GRACE_MS = 1500L
 
 @Composable
-internal fun Field(a: PaletteActivity, home: HomeState) {
+internal fun Field(a: PaletteActivity, home: HomeState, inputOnly: Boolean = false) {
     val vm = a.home
     val shown = WindowInsets.isImeVisible
     var raised by remember(home.ime) { mutableStateOf(false) }
@@ -90,12 +90,12 @@ internal fun Field(a: PaletteActivity, home: HomeState) {
         if (a.layer) a.finish() else vm.reset()
     }, { vm.change(TextFieldValue()) }, {
         a.chooseWeb(home.value.text)
-    }, { a.go(Page.Apps) }, a::enter, { a.overlay = Overlay.More }, autofocus = requestingIme,
+    }, { a.go(Page.Apps) }, a::enter, { a.overlay = Overlay.More }, autofocus = requestingIme, inputOnly = inputOnly,
         webIcon = { Icon(androidx.compose.ui.res.painterResource(R.drawable.search_external), null) }, libraryIcon = { LibraryGlyph() })
 }
 
 @Composable
-internal fun Keys(a: PaletteActivity, home: HomeState, apps: List<Entry>, version: Int) {
+internal fun Keys(a: PaletteActivity, home: HomeState, apps: List<Entry>, version: Int, clearKeys: Boolean = false) {
     val p = a.prefs
     val bindings = remember(version, apps) {
         ('A'..'Z').map { it.toString() }.associateWith { p.getString("fn.$it", KeyInput.defaultFn(it)).orEmpty() }
@@ -109,6 +109,7 @@ internal fun Keys(a: PaletteActivity, home: HomeState, apps: List<Entry>, versio
         exit = shrinkVertically(motionTween(Duration.short4, Ease.emphasizedAccelerate))) {
         AbcKeyboard(AbcKeyboardState(home.mode, home.shift, p.getInt("home.abcSize.v2", 48) == 56,
             p.getBoolean("keyHaptics", true), !home.ime, if (home.mode == AbcKeyboardMode.Fn) assignments else emptyList(), p.getInt("keyFeel", 1),
+            clearKeys = clearKeys,
             enterAction = when {
                 home.ready && home.selected != null -> EnterAction.Open
                 home.completeMiss && (Destinations.order(p).isNotEmpty() || WebRequest.directLink(home.value.text) != null) ->
@@ -165,7 +166,8 @@ internal fun Results(a: PaletteActivity, home: HomeState, layer: Boolean) {
         }
         val warning = home.failure ?: home.catalogWarning
         if (warning != null && query.isNotBlank() && !home.busy) item {
-            TextButton(onClick = { a.home.reload() }) { Text("$warning　再試行") }
+            val retry = if (home.hits.isEmpty()) "候補を確認できるまで決定は使えません。再試行" else "再試行"
+            TextButton(onClick = { a.home.reload() }) { Text("$warning　$retry") }
         }
         if (home.completeMiss) item {
             Column(Modifier.padding(horizontal = Space.m, vertical = Space.xs)) {

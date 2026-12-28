@@ -33,10 +33,10 @@ import java.time.format.DateTimeFormatter
 
 private val noticeClock = DateTimeFormatter.ofPattern("HH:mm")
 
-private fun Item.presentation(): NoticeData {
+internal fun Item.presentation(detail: Boolean = false): NoticeData {
     val body = text().ifBlank { reason() }
     return NoticeData(identity, name(), noticeClock.format(Instant.ofEpochMilli(time()).atZone(ZoneId.systemDefault())),
-        title(), body.replace('\n', ' '), fullText().ifBlank { reason() }, bodyHidden = reason().isNotBlank(), dismissible = clearable())
+        if (detail) title() else NoticeListener.preview(title()), body.replace('\n', ' '), fullText().ifBlank { reason() }, bodyHidden = reason().isNotBlank(), dismissible = clearable())
 }
 
 @Composable
@@ -148,19 +148,24 @@ internal fun NoticeSheet(
     var filter by remember(state.active, state.enabled, state.permitted) {
         mutableStateOf<Pair<String, String>?>(null)
     }
-    var pending by remember(state.active, state.enabled, state.permitted, filter) {
-        mutableStateOf<Set<String>?>(null)
+    var pending by remember(state.active, state.enabled, state.permitted, state.items.isEmpty(), filter) {
+        mutableStateOf<Set<Any>?>(null)
     }
     var message by remember { mutableStateOf<InlineMessageData?>(null) }
     val packages = state.items.distinctBy { it.pkg() }
     val chosen = filter?.first
     val shown = state.filtered(chosen)
-    val targets = shown.filter { it.clearable() }.map { it.identity }.toSet()
+    // A token survives reordering, but changes whenever Item.equals changes, even for
+    // the same OS key and post time. The confirmation never retains old message text.
+    val tokens = shown.filter { it.clearable() }.associateWith { item ->
+        key(item.identity) { remember(item) { Any() } }
+    }
+    val targets = tokens.values.toSet()
     pending?.let { ids ->
         val scope = filter?.second ?: "すべてのアプリ"
         SettingsConfirm("通知を消去", "$scope の選択時の通知 ${ids.size} 件を消去します。後から届いた通知は残ります。",
             "消去", { pending = null }) {
-            val fixed = vm.state.value.filtered(chosen).filter { it.identity in ids }
+            val fixed = vm.state.value.filtered(chosen).filter { tokens[it]?.let(ids::contains) == true }
             if (vm.dismiss(fixed) == 0) message = warning("対象の通知がないか、消去できませんでした")
         }
     }
@@ -232,7 +237,13 @@ internal fun NoticePage(
     Column(modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(Space.m),
         verticalArrangement = Arrangement.Bottom) {
         InlineMessage(message, { message = null })
-        val data = item?.presentation() ?: NoticeData("", "通知", "", "", "", "", dismissible = false)
+        // A repost has the same package and OS key, but may target a different conversation.
+        if (item == null && state.items.any { it.identity.substringAfter(':') == state.detailId?.substringAfter(':') }) {
+            Text("通知が更新されました。ホームから選び直してください。", style = MaterialTheme.typography.bodyLarge)
+            TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("ホームに戻る") }
+            return@Column
+        }
+        val data = item?.presentation(detail = true) ?: NoticeData("", "通知", "", "", "", "", dismissible = false)
         NoticeDetail(data, ended = item == null, onSettings = onSettings, onOpenApp = {
             if (item != null && openOriginal(activity, item)) onBack() else {
                 message = warning("通知を開けませんでした")
