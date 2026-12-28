@@ -6,8 +6,11 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -113,6 +116,55 @@ class NavigationRegressionTest {
         }
         settle(2500)
         check(a.home.state.value.ime && a.home.state.value.value == value)
+    }
+
+    @Test fun moveAfterHomeReopensUsesTheNewPlacement() = changeWidgetAfterReopen(resize = false)
+
+    @Test fun resizeAfterHomeReopensUsesTheNewPlacement() = changeWidgetAfterReopen(resize = true)
+
+    @Test fun cancelAfterHomeReopensClearsOnlyThePreview() = changeWidgetAfterReopen(resize = false, cancel = true)
+
+    private fun changeWidgetAfterReopen(resize: Boolean, cancel: Boolean = false) = withActivity(resume = true) { a ->
+        val old = HomePlacement(false)
+        val current = mutableStateOf(old)
+        a.setContent {
+            RinmadoTheme(Appearance.Light, Palette.Paper) {
+                HomeWidgets(current.value, a.widgets) {}
+            }
+        }
+        settle()
+        val grid = checkNotNull(a.widgets.data)
+        val cell = a.widgets.cell.toFloat()
+        val touch = (a.window.decorView as android.view.ViewGroup).descendants
+            .first { it is RootForTest }
+        // Re-entering Home can replace the gesture owner without changing the grid or cell width.
+        val fresh = HomePlacement(false)
+        current.value = fresh
+        settle()
+        check(a.widgets.data === grid && cell > 0)
+        val x = if (resize) 2 * cell - 10f else 1.5f * cell
+        val y = grid.heightDp / 2f // mdpi
+        fresh.select(1)
+        settle()
+        val down = SystemClock.uptimeMillis()
+        fun send(action: Int, at: Float) {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, at, y, 0)
+            try { touch.dispatchTouchEvent(event) } finally { event.recycle() }
+        }
+        send(MotionEvent.ACTION_DOWN, x)
+        settle(40)
+        check(fresh.selected == 1)
+        send(MotionEvent.ACTION_MOVE, x + cell)
+        settle(80)
+        val preview = fresh.preview
+        send(if (cancel) MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP, x + cell)
+        settle()
+        val target = grid.items[1].at(if (resize) 1 else 2, 0, if (resize) 2 else 1, 1)
+        val expected = if (cancel) grid.items[1] else target
+        check(a.widgets.data?.items?.get(1) == expected) { "Drop lost after Home reopened" }
+        check(preview == target && fresh.preview == null && old.preview == null)
+        a.widgets.model.reload()
+        check(a.widgets.data?.items?.get(1) == expected)
     }
 
     @Test fun backPreviewDoesNotRebindOrMeasureLiveWidgetGrid() = withActivity { a ->

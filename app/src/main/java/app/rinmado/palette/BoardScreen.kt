@@ -380,9 +380,12 @@ internal fun EditorTile(
             if (edges and BoardGrid.LEFT != 0) tile.x() else tile.x() + tile.w(),
             if (edges and BoardGrid.TOP != 0) tile.y() else tile.y() + tile.h(),
         ),
-        onDragStart = { begin(BoardGrid.MOVE) }, onDragBy = ::move, onDragEnd = ::finish, onDragCancel = ::cancel,
+        // A new HomePlacement can reuse the same tile. Local function references compare
+        // equal across captures, so rememberUpdatedState would keep the previous owner.
+        onDragStart = { begin(BoardGrid.MOVE) }, onDragBy = { move(it) },
+        onDragEnd = { finish() }, onDragCancel = { cancel() },
         onResizeRequest = { adjust() }, onResizeStart = { begin(it.edges()) }, onResizeBy = { _, delta -> move(delta) },
-        onResizeEnd = ::finish, onResizeCancel = ::cancel, gridMode = true,
+        onResizeEnd = { finish() }, onResizeCancel = { cancel() }, gridMode = true,
         modifier = if (home != null && selected) frame.onGloballyPositioned { home.bounds = it.boundsInRoot() } else frame,
         compact = compact || home != null, horizontal = axes and 1 != 0, vertical = axes and 2 != 0,
     ) {
