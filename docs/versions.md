@@ -44,7 +44,7 @@
 
 `./gradlew test` はStandardDebug / StandardRelease / TrialDebug / TrialReleaseともに14件合格し、除外0件。部品の画像照合は76枚×4構成で304件一致。Phase 1の未署名StandardReleaseは28,424,106 bytes。
 
-## 0.2.0 の配布依存
+## 0.2.0 と 0.2.1 の配布依存
 
 `app/gradle.lockfile` は standardRelease と trialRelease の実行時の依存グラフを固定する。プラットフォーム定義を含む105モジュールを解決し、実ファイルは73点。両構成で同一だった。各POMと、ライセンスを継承する listenablefuture の親POM guava-parent 26.0-android を照合した。設定の「ヘルプと復旧」からモジュール一覧と Apache License 2.0、別途 Mozc の表示を読める。
 
