@@ -115,7 +115,15 @@ class ScreenMatrixTest {
             val row = checkNotNull(find("通知"))
             check(row.config[SemanticsActions.OnClick].action!!.invoke())
             settle()
-            check(find("アプリ別の通知表示") != null)
+            repeat(24) {
+                if (find("アプリ別の通知表示") == null) {
+                    Thread.sleep(10)
+                    main.idleFor(16, TimeUnit.MILLISECONDS)
+                }
+            }
+            fun texts(n: SemanticsNode): List<String> =
+                n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + n.children.flatMap(::texts)
+            check(find("アプリ別の通知表示") != null) { "Notification group: ${texts(root.semanticsOwner.rootSemanticsNode)}" }
             a.onBackPressedDispatcher.onBackPressed()
             settle()
             check(exits == 0 && find("おすすめと学習") != null) { "Back skipped the settings index" }
@@ -270,12 +278,21 @@ class ScreenMatrixTest {
                 }
                 capture("Results") { home(result) }
                 if (height < 480) {
+                    capture("Settings") { SettingsScreen(a, entries, "", {}, {}) }
+                    capture("WidgetCatalog") { BuiltinCatalog(4) { _, _ -> } }
                     capture("Empty") { home(HomeState(TextFieldValue("zzz"))) }
                     capture("Fn") { home(idle.copy(mode = app.rinmado.palette.ui.components.AbcKeyboardMode.Fn)) }
                     continue
                 }
                 capture("Apps") { Library(a, entries) }
                 capture("Settings") { SettingsScreen(a, entries, "", {}, {}) }
+                if (scale == 1f || scale == 2f) {
+                    capture("WidgetSettings") { SettingsScreen(a, entries, "widgets", {}, {}) }
+                    capture("WidgetCatalog") { BuiltinCatalog(4) { _, _ -> } }
+                    a.settingsPosition = PaletteActivity.SettingsPosition("", "ウィジェット")
+                    capture("SettingsSearch") { SettingsScreen(a, entries, "", {}, {}) }
+                    a.settingsPosition = null
+                }
                 capture("Detail") { NoticePage(a, {}, {}) }
                 capture("Fn") { home(idle.copy(mode = app.rinmado.palette.ui.components.AbcKeyboardMode.Fn)) }
                 capture("Empty") { home(HomeState(TextFieldValue("zzz"))) }

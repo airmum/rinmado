@@ -59,7 +59,7 @@ fun SearchField(
     onWeb: () -> Unit,
     onLibrary: () -> Unit,
     onSubmit: () -> Unit,
-    onMore: () -> Unit,
+    onMore: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     autofocus: Boolean = false,
     inputOnly: Boolean = false,
@@ -144,7 +144,9 @@ fun SearchField(
             if (showLibrary) IconButton(onClick = onLibrary, modifier = Modifier.size(Size.touch).semantics { contentDescription = "アプリ一覧" }) {
                 Box(Modifier.size(Size.icon), contentAlignment = Alignment.Center) { libraryIcon() }
             }
-            IconButton(onClick = onMore, modifier = Modifier.size(Size.touch).semantics { contentDescription = "その他、アプリ一覧、設定" }) {
+            IconButton(onClick = { onMore(!showLibrary) }, modifier = Modifier.size(Size.touch).semantics {
+                contentDescription = if (showLibrary) "その他" else "その他、アプリ一覧"
+            }) {
                 Text("⋮", style = MaterialTheme.typography.titleLarge)
             }
         }

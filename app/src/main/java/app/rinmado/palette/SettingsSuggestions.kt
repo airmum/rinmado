@@ -107,8 +107,12 @@ internal fun SettingsState.SuggestionSettings(scenes: () -> Unit) {
 
 @Composable
 internal fun SettingsState.WidgetSettings(board: () -> Unit) {
+    if (query.isEmpty()) Text("ホームの配置", Modifier.padding(horizontal = Space.m, vertical = Space.s),
+        color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
     Action("board.v3", "ウィジェットの配置", "内蔵・他社製の追加、移動、サイズの変更", click = board)
     Toggle("one.homeExternalWidgets", "外画面のウィジェット", "他社のウィジェットもホームに表示します", false)
+    if (query.isEmpty()) Text("他のホームで使うおすすめ", Modifier.padding(horizontal = Space.m, vertical = Space.s),
+        color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
     Choice(RecommendedWidget.MODE, "おすすめウィジェットの順序", "他のホームで使う並び順です", -1,
         listOf("ホームと同じ", "時間・場面に合わせる", "最近使った順", "よく開く順", "名前順"), listOf(-1, 0, 1, 2, 4))
     Choice(RecommendedWidget.SHAPE, "おすすめウィジェットの向き", "アイコンを並べる方向を選べます", 0,

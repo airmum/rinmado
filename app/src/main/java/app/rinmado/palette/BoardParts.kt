@@ -2,6 +2,7 @@ package app.rinmado.palette
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
@@ -15,6 +16,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size as CanvasSize
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -53,11 +55,15 @@ internal fun AnalogPart(now: ZonedDateTime, modifier: Modifier = Modifier) {
                 val radians = angle * PI / 180 - PI / 2
                 return center + Offset((cos(radians) * length).toFloat(), (sin(radians) * length).toFloat())
             }
+            if (diameter >= Size.widgetMinimum) {
+                val contour = if (wallpaper) WallpaperEdge else colors.outlineVariant
+                drawCircle(contour, r * .98f, center, style = Stroke(outline))
+            }
             for (i in 0 until 12) {
                 val a = i * 30.0
                 val start = point(a, r * if (i % 3 == 0) .74f else .82f)
                 val end = point(a, r * .91f)
-                val stroke = maxOf(outline, r * if (i % 3 == 0) .045f else .025f)
+                val stroke = maxOf(outline, r * if (i % 3 == 0) .046f else .021f)
                 if (wallpaper) drawLine(WallpaperEdge, start, end, stroke + outline, StrokeCap.Round)
                 drawLine(ink, start, end, stroke, StrokeCap.Round)
             }
@@ -72,7 +78,9 @@ internal fun AnalogPart(now: ZonedDateTime, modifier: Modifier = Modifier) {
             }
             drawLine(ink, center, hourEnd, hand * 1.4f, StrokeCap.Round)
             drawLine(accent, center, minuteEnd, hand, StrokeCap.Round)
-            drawCircle(accent, hand * .78f, center)
+            if (wallpaper) drawCircle(WallpaperEdge, hand * .88f + outline, center)
+            drawCircle(ink, hand * .88f, center)
+            drawCircle(accent, hand * .48f, center)
         }
     }
 }
@@ -81,6 +89,36 @@ internal fun monthCells(month: YearMonth): List<List<Int?>> {
     val offset = month.atDay(1).dayOfWeek.value % 7
     return List(6) { week ->
         List(7) { column -> (week * 7 + column + 1 - offset).takeIf { it in 1..month.lengthOfMonth() } }
+    }
+}
+
+/** A small date tile still shows a complete, readable date at larger font scales. */
+@Composable
+internal fun DatePart(now: ZonedDateTime, modifier: Modifier = Modifier, weekday: Boolean = false, calendar: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    val date = now.format(DateTimeFormatter.ofPattern(if (calendar) "M月d日 E" else if (weekday) "d日 E" else "M月d日", Locale.JAPAN))
+    BoxWithConstraints(modifier.fillMaxSize().clearAndSetSemantics { contentDescription = date },
+        contentAlignment = Alignment.Center) {
+        val font = LocalDensity.current.fontScale.coerceAtLeast(1f)
+        if (maxWidth >= 72.dp * font && maxHeight >= 64.dp * font) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Text(now.format(DateTimeFormatter.ofPattern(if (calendar) "M月 E" else if (weekday) "EEEE" else "M月", Locale.JAPAN)),
+                    style = MaterialTheme.typography.labelMedium.copy(color = colors.onSurfaceVariant).overWallpaper(),
+                    maxLines = 1)
+                BasicText(now.dayOfMonth.toString(), maxLines = 1,
+                    style = MaterialTheme.typography.headlineMedium.copy(color = colors.onSurface,
+                        fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
+                        fontFeatureSettings = "tnum").overWallpaper(),
+                    autoSize = TextAutoSize.StepBased(minFontSize = MaterialTheme.typography.titleSmall.fontSize,
+                        maxFontSize = MaterialTheme.typography.headlineMedium.fontSize))
+            }
+        } else {
+            BasicText(date, maxLines = 2,
+                style = MaterialTheme.typography.titleMedium.copy(color = colors.onSurface,
+                    textAlign = TextAlign.Center).overWallpaper(),
+                autoSize = TextAutoSize.StepBased(minFontSize = MaterialTheme.typography.labelSmall.fontSize,
+                    maxFontSize = MaterialTheme.typography.titleMedium.fontSize))
+        }
     }
 }
 
@@ -96,32 +134,36 @@ internal fun CalendarPart(now: ZonedDateTime, modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center) {
         val font = LocalDensity.current.fontScale.coerceAtLeast(1f)
         if (maxWidth < 168.dp * font || maxHeight < 200.dp * font) {
-            BasicText(today, maxLines = 2,
-                style = MaterialTheme.typography.titleMedium.copy(color = colors.onSurface,
-                    textAlign = TextAlign.Center).overWallpaper(),
-                autoSize = TextAutoSize.StepBased(minFontSize = MaterialTheme.typography.labelSmall.fontSize,
-                    maxFontSize = MaterialTheme.typography.titleMedium.fontSize))
+            DatePart(now, calendar = true)
         } else {
-            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
+            val weeks = monthCells(month).dropLastWhile { week -> week.all { it == null } }
+            Column(Modifier.fillMaxSize().padding(horizontal = Space.xxs),
                 verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
-                Text(label, style = MaterialTheme.typography.titleMedium.overWallpaper(), maxLines = 1)
+                Text(label, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium).overWallpaper(),
+                    maxLines = 1)
                 Row(Modifier.fillMaxWidth()) {
-                    listOf("日", "月", "火", "水", "木", "金", "土").forEach { day ->
+                    listOf("日", "月", "火", "水", "木", "金", "土").forEachIndexed { index, day ->
                         Text(day, Modifier.weight(1f), textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.labelSmall.copy(color = colors.onSurfaceVariant).overWallpaper())
+                            style = MaterialTheme.typography.labelSmall.copy(color = if (index == 0 || index == 6)
+                                colors.tertiary else colors.onSurfaceVariant).overWallpaper())
                     }
                 }
-                for (week in monthCells(month)) {
+                for (week in weeks) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
                         week.forEach { day ->
                             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                                 if (day != null) {
                                     val selected = day == now.dayOfMonth
-                                    val ring = if (wallpaper) WallpaperInk else colors.primary
-                                    if (selected) Box(Modifier.matchParentSize().border(Size.outline, ring, CircleShape))
+                                    if (selected) Box(Modifier.size(24.dp * font).then(
+                                        if (wallpaper) Modifier.border(Size.outline, WallpaperInk, CircleShape)
+                                        else Modifier.background(colors.primaryContainer, CircleShape)
+                                    ))
                                     Text(day.toString(), maxLines = 1,
                                         style = MaterialTheme.typography.labelMedium.copy(
-                                            color = if (selected) ring else colors.onSurface).overWallpaper())
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                            color = if (selected && !wallpaper) colors.onPrimaryContainer else colors.onSurface,
+                                            fontFeatureSettings = "tnum").overWallpaper())
                                 }
                             }
                         }
@@ -138,12 +180,14 @@ internal fun BatteryPart(percent: Int?, modifier: Modifier = Modifier) {
     val wallpaper = LocalClearWallpaper.current
     val ink = if (wallpaper) WallpaperInk else colors.onSurface
     val amount = percent?.takeIf { it in 0..100 }
-    val label = amount?.let { "$it%" } ?: "電池"
+    val label = amount?.let { "$it%" } ?: "—%"
     Column(modifier.fillMaxSize().clearAndSetSemantics {
         contentDescription = amount?.let { "バッテリー残量 $it パーセント" } ?: "バッテリー残量を取得できません"
     }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         BasicText(label, maxLines = 1,
-            style = MaterialTheme.typography.titleLarge.copy(color = ink, textAlign = TextAlign.Center).overWallpaper(),
+            style = MaterialTheme.typography.titleLarge.copy(color = if (amount != null && amount <= 15 && !wallpaper)
+                colors.error else ink, textAlign = TextAlign.Center, fontWeight = FontWeight.Medium,
+                fontFeatureSettings = "tnum").overWallpaper(),
             autoSize = TextAutoSize.StepBased(minFontSize = MaterialTheme.typography.labelSmall.fontSize,
                 maxFontSize = MaterialTheme.typography.titleLarge.fontSize))
         Canvas(Modifier.widthIn(max = Size.clockDial).fillMaxWidth().height(Size.badge).padding(horizontal = Space.xs)) {
@@ -151,17 +195,18 @@ internal fun BatteryPart(percent: Int?, modifier: Modifier = Modifier) {
             val terminal = size.width * .06f
             val w = size.width - terminal - edge * 2
             val h = size.height - edge * 2
-            val radius = CornerRadius(edge * 2)
+            val radius = CornerRadius(h / 2f)
             if (w <= edge * 2 || h <= edge * 2) return@Canvas
             val top = Offset(edge, edge)
             if (wallpaper) drawRoundRect(WallpaperEdge, top, CanvasSize(w, h), radius, style = Stroke(edge * 3))
+            if (!wallpaper) drawRoundRect(colors.surfaceContainerHighest, top, CanvasSize(w, h), radius)
             drawRoundRect(ink, top, CanvasSize(w, h), radius, style = Stroke(edge))
             drawRoundRect(ink, Offset(w + edge * 2, size.height * .35f),
                 CanvasSize(terminal, size.height * .30f), radius)
             if (amount != null && amount > 0) {
                 val fill = if (wallpaper) WallpaperInk else if (amount <= 15) colors.error else colors.primary
                 drawRoundRect(fill, Offset(edge * 2, edge * 2),
-                    CanvasSize((w - edge * 2) * amount / 100f, h - edge * 2), radius)
+                    CanvasSize((w - edge * 2) * amount / 100f, h - edge * 2), CornerRadius((h - edge * 2) / 2f))
             }
         }
     }

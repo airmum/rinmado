@@ -251,7 +251,7 @@ internal fun Options(a: PaletteActivity) {
     val choices = linkedMapOf<String, () -> Unit>()
     val title = when (menu) {
         Overlay.More -> {
-            if (a.layer) choices["アプリ一覧"] = { a.go(Page.Apps) }
+            if (a.layer || a.moreIncludesLibrary) choices["アプリ一覧"] = { a.go(Page.Apps) }
             if (home.ime) choices["専用ABC"] = { a.home.input(false) }
             else if (a.layer) choices["端末キーボード"] = { a.home.input(true) }
             if (!a.layer) {
