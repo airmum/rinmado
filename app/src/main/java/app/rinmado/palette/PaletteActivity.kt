@@ -326,13 +326,17 @@ open class PaletteActivity : ComponentActivity() {
         }
     }
 
+    internal fun presentWebProvider(state: HomeState, provider: Int?) {
+        if (page == Page.Home && overlay == null) home.presentWebProvider(state, provider)
+    }
+
     internal fun enter() {
         val before = home.state.value
         val query = before.value.text
         // Auto-select the first provider only if the completed Web results were
         // already available when the user pressed Enter. A deferred local search
         // may still reveal an empty result and must offer the explicit chooser.
-        val provider = if (before.completeMiss) Destinations.order(prefs).firstOrNull() else null
+        val provider = if (before.completeMiss && !WebRequest.isLinkInput(query)) home.webProviderShown(before) else null
         home.enter submit@{ hit ->
             if (!active || page != Page.Home || overlay != null) return@submit
             if (hit != null) {

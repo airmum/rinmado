@@ -109,7 +109,8 @@ internal fun Keys(a: PaletteActivity, home: HomeState, apps: List<Entry>, versio
             FnAssignment(key, fnLabels[id] ?: apps.find { it.id() == id }?.title() ?: "再設定")
         }
     }
-    val primaryWeb = if (home.completeMiss) Destinations.order(p).firstOrNull()?.let { Destinations.all[it].name() } else null
+    val sites = if (home.completeMiss) Destinations.order(p) else emptyList()
+    val primaryWeb = if (!WebRequest.isLinkInput(home.value.text)) sites.firstOrNull()?.let { Destinations.all[it].name() } else null
     AnimatedVisibility(!home.ime, enter = expandVertically(motionTween(Duration.medium2, Ease.emphasizedDecelerate)),
         exit = shrinkVertically(motionTween(Duration.short4, Ease.emphasizedAccelerate))) {
         AbcKeyboard(AbcKeyboardState(home.mode, home.shift, p.getInt("home.abcSize.v2", 48) == 56,
@@ -118,7 +119,7 @@ internal fun Keys(a: PaletteActivity, home: HomeState, apps: List<Entry>, versio
             enterAction = when {
                 home.ready && home.selected != null -> EnterAction.Open
                 primaryWeb != null -> EnterAction.SearchWeb
-                home.completeMiss && WebRequest.directLink(home.value.text) != null -> EnterAction.ChooseWeb
+                home.completeMiss && (sites.isNotEmpty() || WebRequest.directLink(home.value.text) != null) -> EnterAction.ChooseWeb
                 else -> EnterAction.Idle
             }, webProvider = primaryWeb),
             a.home::type, { a.home.keyboard(it) }, { a.home.keyboard(home.mode, it) },
@@ -143,6 +144,9 @@ internal fun Results(a: PaletteActivity, home: HomeState, layer: Boolean) {
     }
     // Keep local matches nearest the keyboard. The explicit Web button remains available.
     val sites = if (home.completeMiss) Destinations.order(a.prefs) else emptyList()
+    val directWeb = sites.firstOrNull()?.takeUnless { WebRequest.isLinkInput(query) }
+    val offerVisible = a.page == Page.Home && a.overlay == null
+    SideEffect { if (offerVisible) a.presentWebProvider(home, directWeb) }
     var waiting by remember(query, home.busy) { mutableStateOf(false) }
     LaunchedEffect(query, home.busy) {
         if (home.busy) {
@@ -176,8 +180,8 @@ internal fun Results(a: PaletteActivity, home: HomeState, layer: Boolean) {
         }
         itemsIndexed(sites) { i, id ->
             val site = Destinations.all[id]
-            ResultRow(ResultRowState(site.name() + " で検索", selected = i == 0,
-                retry = i == 0 && home.retryEnter, actionLabel = "検索"), {
+            ResultRow(ResultRowState(site.name() + " で検索", selected = id == directWeb,
+                retry = id == directWeb && home.retryEnter, actionLabel = "検索"), {
                 if (a.home.state.value === home && a.page == Page.Home && a.overlay == null) a.web(query, URI.create(site.link(query)))
             }, Modifier.semantics {
                 val index = home.hits.size + i + 1f
@@ -188,8 +192,9 @@ internal fun Results(a: PaletteActivity, home: HomeState, layer: Boolean) {
             Column(Modifier.padding(horizontal = Space.m, vertical = Space.xs)) {
                 val prompt = if (home.retryEnter) "再度決定" else "決定"
                 val label = when {
-                    sites.isNotEmpty() -> "端末に候補なし・$prompt で先頭の検索先へ"
+                    directWeb != null -> "端末に候補なし・$prompt で先頭の検索先へ"
                     WebRequest.directLink(query) != null -> "端末に候補なし・$prompt でリンクを確認"
+                    sites.isNotEmpty() -> "端末に候補なし・$prompt でWeb検索先を選択"
                     else -> "端末に一致する候補はありません"
                 }
                 Text(label,

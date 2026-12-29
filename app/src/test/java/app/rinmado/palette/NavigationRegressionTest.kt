@@ -90,6 +90,30 @@ class NavigationRegressionTest {
         check(a.page == Page.Home)
     }
 
+    @Test fun composedWebResultsPresentOnlyTheCurrentFirstProvider() = withActivity { a ->
+        a.prefs.edit().putString("sites", "6,0").apply()
+        a.home.publish(a.home.begin(TextFieldValue("sample")), emptyList())
+        a.overlay = Overlay.Web
+        a.setContent {
+            RinmadoTheme(Appearance.Light, Palette.Paper) {
+                Results(a, a.home.state.collectAsState().value, true)
+            }
+        }
+        settle()
+        check(a.home.webProviderShown(a.home.state.value) == null)
+        a.overlay = null
+        repeat(20) {
+            if (a.home.webProviderShown(a.home.state.value) == null) {
+                Thread.sleep(10)
+                settle(50)
+            }
+        }
+        check(a.home.webProviderShown(a.home.state.value) == 6)
+        action(a, "DuckDuckGo で検索")
+        a.home.begin(TextFieldValue("changed"))
+        check(a.home.webProviderShown(a.home.state.value) == null)
+    }
+
     @Test fun duplicateLearningTapDoesNotLaunch() = withActivity(resume = true) { a ->
         a.learning = "みほん"
         drawer(a)

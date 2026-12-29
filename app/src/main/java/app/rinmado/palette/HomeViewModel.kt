@@ -51,9 +51,20 @@ internal class HomeViewModel(private val injected: Finder? = null) : ViewModel()
     @Volatile private var loadId = 0L
     private val mutable = MutableStateFlow(HomeState())
     val state = mutable.asStateFlow()
+    // Only a composed offer for the current immutable state can authorize a
+    // direct Web search. Any new search state invalidates the displayed choice.
+    private var presentedWebProvider: Int? = null
     private var current: HomeState
         get() = mutable.value
-        set(value) { mutable.value = value }
+        set(value) {
+            if (presentedWebProvider != null && mutable.value != value) presentedWebProvider = null
+            mutable.value = value
+        }
+    fun presentWebProvider(snapshot: HomeState, provider: Int?) {
+        if (current === snapshot) presentedWebProvider = provider.takeIf { snapshot.completeMiss }
+    }
+    fun webProviderShown(snapshot: HomeState): Int? =
+        presentedWebProvider.takeIf { current === snapshot }
     private val catalog = MutableStateFlow<Catalog.Data?>(null)
     val apps = catalog.asStateFlow()
     private var source: Catalog? = null

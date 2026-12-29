@@ -157,6 +157,7 @@ class ReviewRegressionTest {
             a.prefs.edit().putString("sites", "6,0,2").apply()
             val query = "sample & 日本語"
             a.home.publish(a.home.begin(TextFieldValue(query)), emptyList())
+            a.presentWebProvider(a.home.state.value, 6)
             a.enter()
             assertNull(a.overlay)
             val launched = checkNotNull(shadowOf(a).nextStartedActivity)
@@ -178,6 +179,41 @@ class ReviewRegressionTest {
             a.home.publish(generation, emptyList())
             assertEquals(Overlay.Web, a.overlay)
             assertNull(shadowOf(a).nextStartedActivity)
+        } finally { controller.pause().stop().destroy() }
+    }
+
+    @Test fun noAutomaticWebSearchBeforeProviderIsShownOrAfterReordering() {
+        val controller = Robolectric.buildActivity(PaletteActivity::class.java).setup()
+        try {
+            val a = controller.get()
+            a.prefs.edit().putString("sites", "6,0").apply()
+            a.home.publish(a.home.begin(TextFieldValue("sample")), emptyList())
+            a.enter()
+            assertEquals(Overlay.Web, a.overlay)
+            assertNull(shadowOf(a).nextStartedActivity)
+            a.overlay = null
+            a.presentWebProvider(a.home.state.value, 6)
+            a.prefs.edit().putString("sites", "0,6").apply()
+            a.enter()
+            assertEquals(Overlay.Web, a.overlay)
+            assertNull(shadowOf(a).nextStartedActivity)
+        } finally { controller.pause().stop().destroy() }
+    }
+
+    @Test fun linkInputStillRequiresExplicitChoice() {
+        val controller = Robolectric.buildActivity(PaletteActivity::class.java).setup()
+        try {
+            val a = controller.get()
+            a.prefs.edit().putString("sites", "0").apply()
+            for (query in listOf("https://example.org/reset?token=sample", "https://user@example.org",
+                "otpauth://test?secret=sample", "mailto:fixture@example.org")) {
+                a.overlay = null
+                a.home.publish(a.home.begin(TextFieldValue(query)), emptyList())
+                a.presentWebProvider(a.home.state.value, 0)
+                a.enter()
+                assertEquals(Overlay.Web, a.overlay)
+                assertNull(shadowOf(a).nextStartedActivity)
+            }
         } finally { controller.pause().stop().destroy() }
     }
 
