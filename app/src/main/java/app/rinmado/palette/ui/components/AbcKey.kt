@@ -297,7 +297,7 @@ fun AbcKey(
                         maxLines = if (large) 3 else 1, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
                 } else {
                     val symbol = when (state.label) {
-                        "↵" -> if (state.enterAction == EnterAction.ChooseWeb) R.drawable.search_external else R.drawable.key_enter
+                        "↵" -> if (state.enterAction == EnterAction.SearchWeb || state.enterAction == EnterAction.ChooseWeb) R.drawable.search_external else R.drawable.key_enter
                         "⇧" -> R.drawable.key_shift
                         "⌫" -> R.drawable.key_delete
                         else -> null

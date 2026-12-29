@@ -111,7 +111,7 @@ internal fun SettingsState.InputSettings() {
     }
     if (shortcutError) Text("このホームには追加できません", Modifier.padding(Space.s))
     var sites by remember { mutableStateOf(false) }
-    Action("sites webEngine", "Web検索先", "すべて外すとWeb検索の行が消えます",
+    Action("sites webEngine", "Web検索先", "決定キーで先頭を検索。すべて外すとWeb検索の行が消えます",
         Destinations.order(prefs).joinToString { Destinations.all[it].name }.ifEmpty { "なし" }) { sites = true }
     if (sites) SiteEditor { sites = false }
     var pick by remember { mutableStateOf<String?>(null) }
@@ -146,7 +146,10 @@ private fun SettingsState.SiteEditor(dismiss: () -> Unit) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             val i = order.indexOf(id)
                             Checkbox(i >= 0, { order = if (it) order + id else order - id })
-                            Text(Destinations.all[id].name(), Modifier.weight(1f))
+                            Column(Modifier.weight(1f)) {
+                                Text(Destinations.all[id].name())
+                                if (i == 0) Text("決定キーで検索", style = MaterialTheme.typography.labelSmall)
+                            }
                             if (i > 0) TextButton({ order = order.toMutableList().apply { add(i - 1, removeAt(i)) } }) {
                                 Text("上へ")
                             }

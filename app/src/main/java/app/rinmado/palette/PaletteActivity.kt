@@ -139,7 +139,7 @@ open class PaletteActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         active = true
-        stopSceneMonitor = SceneConnections.observe(this, ::changed)
+        stopSceneMonitor = SceneConnections.observe(application, ::changed)
         externalInFlight = false
         if (launched) reset()
         secure()
@@ -326,9 +326,23 @@ open class PaletteActivity : ComponentActivity() {
         }
     }
 
-    internal fun enter() = home.enter submit@{ hit ->
-        if (!active || page != Page.Home || overlay != null) return@submit
-        if (hit != null) open(hit) else chooseWeb(home.state.value.value.text)
+    internal fun enter() {
+        val before = home.state.value
+        val query = before.value.text
+        // Auto-select the first provider only if the completed Web results were
+        // already available when the user pressed Enter. A deferred local search
+        // may still reveal an empty result and must offer the explicit chooser.
+        val provider = if (before.completeMiss) Destinations.order(prefs).firstOrNull() else null
+        home.enter submit@{ hit ->
+            if (!active || page != Page.Home || overlay != null) return@submit
+            if (hit != null) {
+                open(hit)
+            } else if (home.state.value.completeMiss && home.state.value.value.text == query) {
+                if (provider != null && Destinations.order(prefs).firstOrNull() == provider) {
+                    web(query, java.net.URI.create(Destinations.all[provider].link(query)))
+                } else chooseWeb(query)
+            }
+        }
     }
     internal fun perform(action: String) {
         when (action) {

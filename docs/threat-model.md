@@ -30,7 +30,7 @@ UI 刷新指示書 §19.3 の評価表をもとに更新。「なし」は設計
 | タップジャッキング（オーバーレイ越しの操作） | Android 12 以降、不透明な他アプリのオーバーレイ越しのタッチはシステムが遮断 | ABC と検索レイヤーのルートに `filterTouchesWhenObscured = true` を追加する（§8.8 に加え、ホームの ABC にも。Phase 2a） |
 | タスク乗っ取り（StrandHogg 系） | `taskAffinity` を明示、`allowTaskReparenting` は既定 false。Android 11 以降は別 UID のタスク参加を制限 | なし |
 | 他社製ウィジェットのホスティング | `AppWidgetHostView` は RemoteViews の許可操作だけを実行し、提供元のコードは本プロセスで動かない | なし。`board.owned` で自分が確保した ID だけを削除する現行方針を維持 |
-| Web 検索の URL | 入力は `URLEncoder` で符号化。直リンクは http(s) のみ、`user@host` 形式（`https://google.com@evil` のような偽装）を拒否 | 利用者が選択したブラウザーや外部サイトに検索語が渡る。候補なしの決定では検索先の選択を求め、未確定入力や変更後の古い検索語は渡さない |
+| Web 検索の URL | 入力は `URLEncoder` で符号化。直リンクは http(s) のみ、`user@host` 形式（`https://google.com@evil` のような偽装）を拒否 | 利用者が選択したブラウザーや外部サイトに検索語が渡る。候補なしが確定し先頭の検索先を表示している場合は決定でその検索先へ渡す。候補未確定時の決定は選択画面を開く。未確定入力や変更後の古い検索語、取得失敗を候補なしとして外部に渡さない |
 | 入力履歴の保存 | 起動履歴に「打った短い検索語」を含めて `SharedPreferences` に保存（`habitHistory`、上限あり、バックアップ無効、`MODE_PRIVATE`） | root 化端末では読める。設定「履歴の消去」で消せることと、何を保存するかを設定の説明文に書く（§10.1）。保存しない選択肢は `rememberLaunches` オフ |
 | 非公開 API（`expandNotificationsPanel`） | 反射で固定のメソッド名を呼ぶだけ。入力を含まない | OS が呼び出しを拒否した場合は画面端のスワイプを案内する |
 | 同梱辞書・アセット | APK 内のファイルを mmap で読む。外部入力ではない | なし |

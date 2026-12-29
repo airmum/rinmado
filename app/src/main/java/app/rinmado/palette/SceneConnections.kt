@@ -2,6 +2,7 @@ package app.rinmado.palette
 
 import android.Manifest.permission.*
 import android.annotation.SuppressLint
+import android.app.Application
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.content.*
@@ -218,8 +219,8 @@ internal object SceneConnections {
     }
 
     // All monitor registration and cancellation happens on Main, like Activity lifecycle callbacks.
-    fun observe(c: Context, changed: () -> Unit): () -> Unit {
-        val shared = monitor ?: Monitor(c.applicationContext).also { monitor = it }
+    fun observe(app: Application, changed: () -> Unit): () -> Unit {
+        val shared = monitor ?: Monitor(app).also { monitor = it }
         val token = Any()
         shared.clients[token] = changed
         if (shared.clients.size == 1) shared.start() else shared.refresh(false)
@@ -233,7 +234,7 @@ internal object SceneConnections {
         }
     }
 
-    private class Monitor(private val app: Context) {
+    private class Monitor(private val app: Application) {
         val clients = linkedMapOf<Any, () -> Unit>()
         private val prefs = app.getSharedPreferences("rinmado", Context.MODE_PRIVATE)
         private val habits = Personalization(app, prefs)

@@ -270,6 +270,7 @@ class ScreenMatrixTest {
                 }
                 capture("Results") { home(result) }
                 if (height < 480) {
+                    capture("Empty") { home(HomeState(TextFieldValue("zzz"))) }
                     capture("Fn") { home(idle.copy(mode = app.rinmado.palette.ui.components.AbcKeyboardMode.Fn)) }
                     continue
                 }

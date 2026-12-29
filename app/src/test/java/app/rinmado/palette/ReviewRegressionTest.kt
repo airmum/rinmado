@@ -150,13 +150,50 @@ class ReviewRegressionTest {
         } finally { controller.pause().stop().destroy() }
     }
 
-    @Test fun noMatchEnterDoesNotStartBrowserWithoutChoosingProvider() {
+    @Test fun noMatchEnterUsesFirstConfiguredProviderExactlyOnce() {
         val controller = Robolectric.buildActivity(PaletteActivity::class.java).setup()
         try {
             val a = controller.get()
-            a.home.publish(a.home.begin(TextFieldValue("sample")), emptyList())
+            a.prefs.edit().putString("sites", "6,0,2").apply()
+            val query = "sample & 日本語"
+            a.home.publish(a.home.begin(TextFieldValue(query)), emptyList())
             a.enter()
+            assertNull(a.overlay)
+            val launched = checkNotNull(shadowOf(a).nextStartedActivity)
+            assertEquals(Intent.ACTION_VIEW, launched.action)
+            assertEquals(Destinations.all[6].link(query), launched.dataString)
+            a.enter()
+            assertNull(shadowOf(a).nextStartedActivity)
+        } finally { controller.pause().stop().destroy() }
+    }
+
+    @Test fun earlyEnterOffersChooserIfTheLocalSearchLaterFindsNothing() {
+        val controller = Robolectric.buildActivity(PaletteActivity::class.java).setup()
+        try {
+            val a = controller.get()
+            a.prefs.edit().putString("sites", "2,0").apply()
+            val generation = a.home.begin(TextFieldValue("sample"))
+            a.enter()
+            assertNull(shadowOf(a).nextStartedActivity)
+            a.home.publish(generation, emptyList())
             assertEquals(Overlay.Web, a.overlay)
+            assertNull(shadowOf(a).nextStartedActivity)
+        } finally { controller.pause().stop().destroy() }
+    }
+
+    @Test fun uncommittedOrChangedSearchDoesNotLaunchFirstWebProvider() {
+        val controller = Robolectric.buildActivity(PaletteActivity::class.java).setup()
+        try {
+            val a = controller.get()
+            a.prefs.edit().putString("sites", "0").apply()
+            a.home.publish(a.home.begin(TextFieldValue("sample", composition = androidx.compose.ui.text.TextRange(0, 6))), emptyList())
+            a.enter()
+            assertNull(shadowOf(a).nextStartedActivity)
+            val old = a.home.begin(TextFieldValue("sample"))
+            a.enter()
+            a.home.begin(TextFieldValue("new query"))
+            a.home.publish(old, emptyList())
+            assertNull(a.overlay)
             assertNull(shadowOf(a).nextStartedActivity)
         } finally { controller.pause().stop().destroy() }
     }
