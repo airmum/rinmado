@@ -46,18 +46,22 @@ internal fun LibraryButton(a: PaletteActivity) {
 
 @Composable
 private fun LibraryGlyph() {
-    val ink = MaterialTheme.colorScheme.onSurface
+    val bare = LocalClearWallpaper.current
+    val ink = if (bare) WallpaperInk else MaterialTheme.colorScheme.onSurface
     Canvas(Modifier.size(Size.icon)) {
         val step = size.minDimension / 4f
-        for (y in 1..3) for (x in 1..3)
-            drawCircle(ink, step / 3f, androidx.compose.ui.geometry.Offset(x * step, y * step))
+        for (y in 1..3) for (x in 1..3) {
+            val center = androidx.compose.ui.geometry.Offset(x * step, y * step)
+            if (bare) drawCircle(WallpaperEdge, step / 3f + Size.outline.toPx(), center)
+            drawCircle(ink, step / 3f, center)
+        }
     }
 }
 
 @Composable
 internal fun MoreButton(a: PaletteActivity) {
     IconButton(onClick = { a.overlay = Overlay.More }, modifier = Modifier.semantics { contentDescription = "その他" }) {
-        Text("⋮", style = MaterialTheme.typography.titleLarge)
+        Text("⋮", style = MaterialTheme.typography.titleLarge.overWallpaper())
     }
 }
 
@@ -105,6 +109,8 @@ internal fun Keys(a: PaletteActivity, home: HomeState, apps: List<Entry>, versio
             FnAssignment(key, fnLabels[id] ?: apps.find { it.id() == id }?.title() ?: "再設定")
         }
     }
+    val sites = if (home.completeMiss) Destinations.order(p) else emptyList()
+    val primaryWeb = if (!WebRequest.isLinkInput(home.value.text)) sites.firstOrNull()?.let { Destinations.all[it].name() } else null
     AnimatedVisibility(!home.ime, enter = expandVertically(motionTween(Duration.medium2, Ease.emphasizedDecelerate)),
         exit = shrinkVertically(motionTween(Duration.short4, Ease.emphasizedAccelerate))) {
         AbcKeyboard(AbcKeyboardState(home.mode, home.shift, p.getInt("home.abcSize.v2", 48) == 56,
@@ -112,10 +118,10 @@ internal fun Keys(a: PaletteActivity, home: HomeState, apps: List<Entry>, versio
             clearKeys = clearKeys,
             enterAction = when {
                 home.ready && home.selected != null -> EnterAction.Open
-                home.completeMiss && (Destinations.order(p).isNotEmpty() || WebRequest.directLink(home.value.text) != null) ->
-                    EnterAction.ChooseWeb
+                primaryWeb != null -> EnterAction.SearchWeb
+                home.completeMiss && (sites.isNotEmpty() || WebRequest.directLink(home.value.text) != null) -> EnterAction.ChooseWeb
                 else -> EnterAction.Idle
-            }),
+            }, webProvider = primaryWeb),
             a.home::type, { a.home.keyboard(it) }, { a.home.keyboard(home.mode, it) },
             { a.home.type("") }, a::enter, { a.home.input(true) },
             { key -> a.home.keyboard(AbcKeyboardMode.Letters); a.perform(bindings[key].orEmpty()) },
@@ -138,6 +144,9 @@ internal fun Results(a: PaletteActivity, home: HomeState, layer: Boolean) {
     }
     // Keep local matches nearest the keyboard. The explicit Web button remains available.
     val sites = if (home.completeMiss) Destinations.order(a.prefs) else emptyList()
+    val directWeb = sites.firstOrNull()?.takeUnless { WebRequest.isLinkInput(query) }
+    val offerVisible = a.page == Page.Home && a.overlay == null
+    SideEffect { if (offerVisible) a.presentWebProvider(home, directWeb) }
     var waiting by remember(query, home.busy) { mutableStateOf(false) }
     LaunchedEffect(query, home.busy) {
         if (home.busy) {
@@ -169,25 +178,31 @@ internal fun Results(a: PaletteActivity, home: HomeState, layer: Boolean) {
             val retry = if (home.hits.isEmpty()) "候補を確認できるまで決定は使えません。再試行" else "再試行"
             TextButton(onClick = { a.home.reload() }) { Text("$warning　$retry") }
         }
-        if (home.completeMiss) item {
-            Column(Modifier.padding(horizontal = Space.m, vertical = Space.xs)) {
-                val offer = sites.isNotEmpty() || WebRequest.directLink(query) != null
-                val prompt = if (home.retryEnter) "再度決定" else "決定"
-                Text(if (offer) "端末に候補なし・${prompt}でWeb検索先を選択" else "端末に一致する候補はありません",
-                    style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = { a.learning = query.trim(); a.go(Page.Apps) }) {
-                    Text("アプリを選んで、今の入力を読みとして覚える")
-                }
-            }
-        }
         itemsIndexed(sites) { i, id ->
             val site = Destinations.all[id]
-            ResultRow(ResultRowState(site.name() + " で検索", false), {
+            ResultRow(ResultRowState(site.name() + " で検索", selected = id == directWeb,
+                retry = id == directWeb && home.retryEnter, actionLabel = "検索"), {
                 if (a.home.state.value === home && a.page == Page.Home && a.overlay == null) a.web(query, URI.create(site.link(query)))
             }, Modifier.semantics {
                 val index = home.hits.size + i + 1f
                 traversalIndex = if (layer) index else -index
             }, icon = { Text(site.tag()) })
+        }
+        if (home.completeMiss) item {
+            Column(Modifier.padding(horizontal = Space.m, vertical = Space.xs)) {
+                val prompt = if (home.retryEnter) "再度決定" else "決定"
+                val label = when {
+                    directWeb != null -> "端末に候補なし・$prompt で先頭の検索先へ"
+                    WebRequest.directLink(query) != null -> "端末に候補なし・$prompt でリンクを確認"
+                    sites.isNotEmpty() -> "端末に候補なし・$prompt でWeb検索先を選択"
+                    else -> "端末に一致する候補はありません"
+                }
+                Text(label,
+                    style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = { a.learning = query.trim(); a.go(Page.Apps) }) {
+                    Text("アプリを選んで、今の入力を読みとして覚える")
+                }
+            }
         }
     }
 }

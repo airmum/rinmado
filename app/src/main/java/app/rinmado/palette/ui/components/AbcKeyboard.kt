@@ -118,6 +118,7 @@ fun AbcKeyboard(
                                 "↵" -> when (state.enterAction) {
                                     EnterAction.Idle -> "決定"
                                     EnterAction.Open -> "決定、選択した候補を開く"
+                                    EnterAction.SearchWeb -> "決定、${state.webProvider ?: "先頭のWeb検索先"}で検索"
                                     EnterAction.ChooseWeb -> "Web検索先を選ぶ"
                                 }
                                 else -> keyLabel

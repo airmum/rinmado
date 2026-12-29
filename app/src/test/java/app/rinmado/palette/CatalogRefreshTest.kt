@@ -33,7 +33,7 @@ class CatalogRefreshTest {
             if (fail) throw SecurityException()
             return android.database.MatrixCursor(requireNotNull(projection)).apply {
                 if (uri.authority == "fixture") addRow(arrayOf<Any>("doc", "$name.pdf", "application/pdf"))
-                else addRow(arrayOf<Any>(1L, key, "Kato", name, 0))
+                else addRow(arrayOf<Any>(1L, key, "Kato", name))
             }
         }
     }
@@ -45,7 +45,7 @@ class CatalogRefreshTest {
         val events = object : Provider() {
             override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, order: String?) =
                 android.database.MatrixCursor(requireNotNull(projection)).apply {
-                    addRow(arrayOf<Any>(37L, "fixtureevent", System.currentTimeMillis() + 60000, 0, "", ""))
+                    addRow(arrayOf<Any>(37L, "fixtureevent", System.currentTimeMillis() + 60000, 0))
                 }
         }
         val contacts = object : Provider() {

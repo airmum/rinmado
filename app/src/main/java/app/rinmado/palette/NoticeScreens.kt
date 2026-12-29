@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.viewinterop.AndroidView
 import app.rinmado.palette.NoticeListener.Item
 import app.rinmado.palette.ui.components.*
+import app.rinmado.palette.ui.theme.overWallpaper
 import app.rinmado.palette.ui.theme.Size
 import app.rinmado.palette.ui.theme.Space
 import java.time.Duration
@@ -45,7 +46,11 @@ private fun NoticeIcon(pkg: String) {
     val component = remember(pkg) { runCatching { context.packageManager.getLaunchIntentForPackage(pkg)?.component }.getOrNull() }
     AndroidView(factory = { ImageView(it) }, modifier = Modifier.fillMaxSize(), update = {
         if (component != null) AppIcons.bind(it, component)
-        else it.setImageResource(android.R.drawable.sym_def_app_icon)
+        else {
+            AppIcons.bind(it, null)
+            it.visibility = android.view.View.VISIBLE
+            it.setImageResource(android.R.drawable.sym_def_app_icon)
+        }
     })
 }
 
@@ -72,6 +77,7 @@ internal fun NoticeBand(
     onDetail: () -> Unit,
     modifier: Modifier = Modifier,
     idle: Boolean = true,
+    clearBackground: Boolean = false,
 ) {
     val vm = activity.notices
     val state by vm.state.collectAsState()
@@ -82,8 +88,8 @@ internal fun NoticeBand(
             verticalAlignment = Alignment.CenterVertically) {
             Text(if (failure) "通知アクセスの設定を開けませんでした" else "通知アクセスが必要です",
                 Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("許可", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant).overWallpaper())
+            Text("許可", style = MaterialTheme.typography.labelLarge.copy(color = MaterialTheme.colorScheme.primary).overWallpaper())
         }
         return
     }
@@ -97,32 +103,7 @@ internal fun NoticeBand(
         onShowAll = onShowAll,
         icon = { shown -> state.items.firstOrNull { it.identity == shown.id }?.let { NoticeIcon(it.pkg()) } },
         talkBackEnabled = touchExploration(), modifier = modifier, idle = idle, screenActive = state.active,
-        autoAdvance = state.autoAdvance)
-}
-
-@Composable
-internal fun NoticePane(activity: PaletteActivity, onShowAll: () -> Unit, modifier: Modifier = Modifier) {
-    val state by activity.notices.state.collectAsState()
-    if (!state.enabled || state.items.isEmpty()) return
-    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.clickable(onClick = onShowAll).padding(horizontal = Space.s, vertical = Space.xs)) {
-            Text("通知　全${state.items.size}件", style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary)
-            state.items.take(4).forEach { item ->
-                Row(Modifier.heightIn(min = Size.touch), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    Box(Modifier.size(Size.noticeIcon)) { NoticeIcon(item.pkg()) }
-                    Column {
-                        Text(item.name(), style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                        Text(item.text().ifBlank { item.reason() }, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (item.text().isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
-                    }
-                }
-            }
-        }
-    }
+        autoAdvance = state.autoAdvance, clearBackground = clearBackground)
 }
 
 private fun openOriginal(activity: PaletteActivity, item: Item): Boolean {

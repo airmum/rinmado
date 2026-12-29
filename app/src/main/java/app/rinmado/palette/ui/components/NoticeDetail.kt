@@ -123,12 +123,12 @@ fun NoticeDetail(
                 if (notice.bodyHidden) {
                     TextButton(onClick = onSettings, modifier = Modifier.align(Alignment.End)) { Text("設定") }
                 }
-                actions()
             }
             FilledTonalButton(onClick = onOpenApp, enabled = !ended, elevation = null,
                 modifier = Modifier.fillMaxWidth().heightIn(min = Size.touch)) {
                 Text("元アプリで開く")
             }
+            if (!ended) actions()
             OutlinedButton(onClick = { feedback.performHapticFeedback(HapticFeedbackType.Confirm); onDismiss() }, enabled = !ended && notice.dismissible,
                 modifier = Modifier.fillMaxWidth().heightIn(min = Size.touch),
                 border = BorderStroke(Size.outline, MaterialTheme.colorScheme.outline),

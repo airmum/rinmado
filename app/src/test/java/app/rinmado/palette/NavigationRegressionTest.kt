@@ -9,6 +9,10 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.node.RootForTest
@@ -86,6 +90,30 @@ class NavigationRegressionTest {
         check(a.page == Page.Home)
     }
 
+    @Test fun composedWebResultsPresentOnlyTheCurrentFirstProvider() = withActivity { a ->
+        a.prefs.edit().putString("sites", "6,0").apply()
+        a.home.publish(a.home.begin(TextFieldValue("sample")), emptyList())
+        a.overlay = Overlay.Web
+        a.setContent {
+            RinmadoTheme(Appearance.Light, Palette.Paper) {
+                Results(a, a.home.state.collectAsState().value, true)
+            }
+        }
+        settle()
+        check(a.home.webProviderShown(a.home.state.value) == null)
+        a.overlay = null
+        repeat(20) {
+            if (a.home.webProviderShown(a.home.state.value) == null) {
+                Thread.sleep(10)
+                settle(50)
+            }
+        }
+        check(a.home.webProviderShown(a.home.state.value) == 6)
+        action(a, "DuckDuckGo で検索")
+        a.home.begin(TextFieldValue("changed"))
+        check(a.home.webProviderShown(a.home.state.value) == null)
+    }
+
     @Test fun duplicateLearningTapDoesNotLaunch() = withActivity(resume = true) { a ->
         a.learning = "みほん"
         drawer(a)
@@ -116,6 +144,20 @@ class NavigationRegressionTest {
         }
         settle(2500)
         check(a.home.state.value.ime && a.home.state.value.value == value)
+    }
+
+    @Test fun widgetEditorReturnsToTheSettingsGroupThatOpenedIt() = withActivity(resume = true) { a ->
+        a.settings()
+        a.settingsPosition = PaletteActivity.SettingsPosition("widgets", "")
+        a.go(Page.Board)
+        settle()
+        check(a.boardReturnToSettings)
+        a.back()
+        settle()
+        check(a.page == Page.Settings)
+        check(a.settingsPosition?.page == "widgets")
+        a.settings()
+        check(a.settingsPosition == null)
     }
 
     @Test fun boardOpensWithoutEditorAndOnlyOppositeSwipeReturns() = withActivity(resume = true) { a ->
@@ -171,6 +213,55 @@ class NavigationRegressionTest {
         check(a.widgets.editing) { "Long press did not open editor: ${a.page}, ${a.widgets.data?.encode()}" }
         gesture(120f, 0f)
         check(a.page == Page.Board && a.widgets.editing)
+    }
+
+    @Test fun directBoardDragScrollsAndCancelPreservesSavedGrid() = withActivity(resume = true) { a ->
+        val saved = "grid3:3:76\nlight\t0\t2\t1\t1\nsound\t1\t6\t1\t1"
+        a.prefs.edit().putString(BoardViewModel.CURRENT, saved).commit()
+        a.widgets.model.reload()
+        a.page = Page.Board
+        val placement = HomePlacement(false, Page.Board)
+        val scroll = androidx.compose.foundation.ScrollState(0)
+        a.setContent {
+            RinmadoTheme(Appearance.Light, Palette.Paper) {
+                androidx.compose.foundation.layout.Box(
+                    androidx.compose.ui.Modifier.fillMaxWidth().height(240.dp).verticalScroll(scroll)
+                ) { HomeWidgets(placement, a.widgets, scroll = scroll) {} }
+            }
+        }
+        settle()
+        val touch = (a.window.decorView as android.view.ViewGroup).descendants.first { it is RootForTest }
+        placement.select(0)
+        settle()
+        val x = a.widgets.cell / 2f
+        val y = 190f
+        val down = SystemClock.uptimeMillis()
+        fun send(action: Int, at: Float) {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, at, 0)
+            try { touch.dispatchTouchEvent(event) } finally { event.recycle() }
+        }
+        send(MotionEvent.ACTION_DOWN, y)
+        settle(40)
+        send(MotionEvent.ACTION_MOVE, 232f)
+        repeat(60) {
+            if (scroll.value == 0) { Thread.sleep(20); settle(20) }
+        }
+        check(scroll.value > 0) { "Edge drag did not scroll: value=${scroll.value}, max=${scroll.maxValue}, viewport=${scroll.viewportSize}, preview=${placement.preview}, selection=${placement.selected}, cell=${a.widgets.cell}" }
+        check(placement.preview != null)
+        send(MotionEvent.ACTION_CANCEL, 232f)
+        settle()
+        check(placement.preview == null)
+        check(a.prefs.getString(BoardViewModel.CURRENT, null) == saved)
+    }
+
+    @Test fun edgeScrollOnlyFollowsVerticalMovementOrResize() {
+        val viewport = 700
+        val band = 48f
+        check(widgetScrollDirection(BoardGrid.MOVE, 40f, viewport, band) == -1)
+        check(widgetScrollDirection(BoardGrid.MOVE, 350f, viewport, band) == 0)
+        check(widgetScrollDirection(BoardGrid.BOTTOM, 665f, viewport, band) == 1)
+        check(widgetScrollDirection(BoardGrid.RIGHT, 690f, viewport, band) == 0)
+        check(widgetScrollDirection(BoardGrid.MOVE, 0f, 0, band) == 0)
     }
 
     @Test fun moveAfterHomeReopensUsesTheNewPlacement() = changeWidgetAfterReopen(resize = false)

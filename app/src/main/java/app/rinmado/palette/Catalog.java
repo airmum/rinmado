@@ -14,6 +14,8 @@ public final class Catalog {
     final SharedPreferences prefs;
     final Personalization habits;
     private final SearchEngine engine;
+    private final RecommendationOrder recommended = new RecommendationOrder();
+    void nextScreen() { recommended.nextScreen(); }
     private List<Match.Indexed<Entry>> base = List.of();
     private List<Match.Indexed<Entry>> search = List.of();
     private List<Habits.Use> history = List.of();
@@ -53,7 +55,11 @@ public final class Catalog {
         engine = new SearchEngine(prefs, habits);
     }
 
-    public record Data(List<Entry> all, List<Entry> quick, Entry event, String scene, boolean unavailable) {}
+    public record Data(List<Entry> all, List<Entry> quick, Entry event, String scene, boolean unavailable, String sceneReason) {
+        public Data(List<Entry> all, List<Entry> quick, Entry event, String scene, boolean unavailable) {
+            this(all, quick, event, scene, unavailable, "通常");
+        }
+    }
 
     void invalidate() {
         base = search = previous = List.of();
@@ -71,10 +77,17 @@ public final class Catalog {
         base = search = List.of();
         incomplete = false;
         var core = engine.apps(AppCatalog.read(app, prefs));
+        long screenCycle = recommended.screenCycle();
+        Personalization.awaitQueuedWrites();
+        long learningRevision = Personalization.learningRevision();
         history = prefs.getBoolean("rememberLaunches", true)
                 ? habits.historySnapshot(System.currentTimeMillis()) : List.of();
         version++;
-        var quick = engine.find(core, "", false, prefs.getInt("habitMode", Habits.CONTEXT), history, version);
+        var now = java.time.ZonedDateTime.now();
+        var selection = HabitSettings.resolve(habits, prefs, now);
+        var apps = core.stream().map(Match.Indexed::item).collect(java.util.stream.Collectors.toList());
+        var quick = recommended.arrange(apps, habits, prefs, selection, now, history, learningRevision, screenCycle,
+                prefs.getInt("habitMode", Habits.CONTEXT));
         var all = engine.find(core, "", true, AppOrder.NAME, history, version);
         var events = new ArrayList<Entry>();
         calendar = canReadEvents();
@@ -88,8 +101,8 @@ public final class Catalog {
         // Keep initial/resume preloading. Idle ticks should not walk contacts and folders every minute.
         needsSources = true;
         if (!clockTick) prepareSearch();
-        return new Data(all.entries(), quick.entries(), events.isEmpty() || !canReadEvents() ? null : events.get(0),
-                quick.scene().id(), incomplete);
+        return new Data(all.entries(), quick, events.isEmpty() || !canReadEvents() ? null : events.get(0),
+                selection.scene().id(), incomplete, selection.reason());
     }
 
     interface Source { void read(List<Entry> entries); }

@@ -183,6 +183,7 @@ class ScreenMatrixTest {
                 a.notices.select(sample.identity)
                 val layout = LayoutOptions(a)
                 var screen by mutableStateOf<(@Composable () -> Unit)?>(null)
+                var composed: String? = null
                 a.setContent {
                     check(LocalDensity.current.fontScale == scale && LocalWindowInfo.current.containerSize.width == width)
                     RinmadoTheme(if (dark) Appearance.Dark else Appearance.Light, palette) {
@@ -190,8 +191,17 @@ class ScreenMatrixTest {
                     }
                 }
                 fun capture(name: String, content: @Composable () -> Unit) {
-                    screen = content
+                    composed = null
+                    screen = {
+                        content()
+                        SideEffect { composed = name }
+                    }
                     main.idleFor(850, TimeUnit.MILLISECONDS)
+                    repeat(20) {
+                        if (composed != name) { Thread.sleep(10); main.idleFor(16, TimeUnit.MILLISECONDS) }
+                    }
+                    check(composed == name) { "Preview did not compose: $name at $width/$height scale $scale" }
+                    main.idleFor(250, TimeUnit.MILLISECONDS)
                     captureScreenRoboImage(File(folder, "$name.png"))
                     screen = null
                     main.idle()
@@ -210,6 +220,15 @@ class ScreenMatrixTest {
                     }
                     if (width == 360 && scale == 1f && palette == Palette.Signal)
                         capture("SignalFn") { home(idle.copy(mode = app.rinmado.palette.ui.components.AbcKeyboardMode.Fn)) }
+                    if (palette == Palette.Riso && scale == 1f) {
+                        a.prefs.edit().putBoolean("home.clearKeys", true).apply()
+                        capture("RisoClearWallpaper") {
+                            Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.inverseSurface) {
+                                HomeScreen(a, idle, layout.copy(wall = 4), data, Modifier, 0)
+                            }
+                        }
+                        a.prefs.edit().remove("home.clearKeys").apply()
+                    }
                     if (width == 820 && scale == 1f) {
                         a.prefs.edit().putBoolean("boardLeft", false).apply()
                         capture("${palette.name}WallpaperRight") {
@@ -251,6 +270,7 @@ class ScreenMatrixTest {
                 }
                 capture("Results") { home(result) }
                 if (height < 480) {
+                    capture("Empty") { home(HomeState(TextFieldValue("zzz"))) }
                     capture("Fn") { home(idle.copy(mode = app.rinmado.palette.ui.components.AbcKeyboardMode.Fn)) }
                     continue
                 }
@@ -272,10 +292,10 @@ class ScreenMatrixTest {
                 a.page = Page.Board
                 capture("Parts") {
                     androidx.compose.foundation.layout.Column {
-                        BoardPart("clock", "07:42", null, 0)
-                        BoardPart("agenda", "打ち合わせ", "10:00", 0)
-                        BoardPart("camera", "カメラ", null, 0)
-                        BoardPart("notices", "通知", null, 7)
+                        BoardPart("clock", "07:42", null, 0, clock)
+                        BoardPart("agenda", "打ち合わせ", "10:00", 0, clock)
+                        BoardPart("camera", "カメラ", null, 0, clock)
+                        BoardPart("notices", "通知", null, 7, clock)
                     }
                 }
                 capture("Board") { BoardScreen(a.widgets) {} }

@@ -15,7 +15,7 @@ import app.rinmado.palette.ui.theme.Space
 import java.time.ZonedDateTime
 
 @Composable
-internal fun SettingsState.SuggestionSettings(board: () -> Unit, scenes: () -> Unit) {
+internal fun SettingsState.SuggestionSettings(scenes: () -> Unit) {
     Preview(setOf("suggestionCount", "suggestionColumns", "suggestionNames", "suggestionBadges"),
         "おすすめ件数 列数 アプリ名 バッジ 通知件数", { TilePreview() }) {
         Choice("suggestionCount", "おすすめ件数", "0 件にするとおすすめを隠します", 4,
@@ -26,32 +26,26 @@ internal fun SettingsState.SuggestionSettings(board: () -> Unit, scenes: () -> U
         Toggle("suggestionBadges", "通知件数を表示", "アイコンの上にバッジが出ます", true)
     }
     val habits = a.model.habits
-    val current = HabitSettings.activeScene(habits, prefs, ZonedDateTime.now())
+    val selection = HabitSettings.resolve(habits, prefs, ZonedDateTime.now())
+    val current = selection.scene()
+    val currentLabel = if (selection.confirmed()) current.name() else "${current.name()}（接続未確認）"
     val title = "Rinmado のおすすめ表示"
     if (matches(title, "固定 除外 自動 場面")) {
         key(current.id()) {
-            SettingsChoice(title, "「${current.name()}」での表示。初期設定は除外です",
+            SettingsChoice(title, "「$currentLabel」での表示。初期設定は除外です",
                 listOf("自動", "固定", "除外"), habits.ruleMode(current.id(), habits.launcherId)) {
                 habits.rule(current.id(), habits.launcherId, it)
                 a.changed()
             }
         }
     }
-    Toggle("home.showScene", "ホームに場面と並び順を表示", "非表示でも場面の自動切替と並べ替えは続きます", false)
-    Choice("habitMode", "おすすめの順序", "履歴や名前でアプリを並べ替えます", 0,
+    Toggle("home.showScene", "ホームに場面と並び順を表示", "非表示でも場面は自動で切り替わります", false)
+    Choice("habitMode", "おすすめの順序", "利用履歴による並び替えは画面消灯後に反映します", 0,
         listOf("時間・場面に合わせる", "最近使った順", "よく開く順", "名前順"), listOf(0, 1, 2, 4))
     Action("activeScene scenes pin: hide: scene.bt: scene.wifi: Bluetooth Wi-Fi 曜日 時間", "場面を選ぶ・編集する",
-        "自動切替の条件と固定・除外を設定できます", current.name(), scenes)
+        "自動切替の条件と固定・除外を設定できます", currentLabel, scenes)
     Toggle("rememberLaunches", "起動履歴を記録", "開いたアプリと短い検索語を端末に保存します", true)
-    Toggle("one.homeExternalWidgets", "外画面のウィジェット", "他社のウィジェットもホームに表示します", false)
-    Action("board.v3", "ウィジェットの配置", "追加、移動、サイズの変更ができます", click = board)
-    Choice(RecommendedWidget.MODE, "おすすめウィジェットの順序", "他のホームで使う並び順です", -1,
-        listOf("ホームと同じ", "時間・場面に合わせる", "最近使った順", "よく開く順", "名前順"), listOf(-1, 0, 1, 2, 4))
-    Choice(RecommendedWidget.SHAPE, "おすすめウィジェットの向き", "アイコンを並べる方向を選べます", 0,
-        listOf("自動", "横", "縦"))
-    Toggle(RecommendedWidget.LABELS, "おすすめウィジェットのアプリ名", "他のホームでもアプリ名が出ます", false)
-    Toggle(RecommendedWidget.COMPACT, "小さいアイコン", "おすすめウィジェットに多くのアプリが並びます", false)
-    Toggle(RecommendedWidget.BACKGROUND, "背景を表示", "おすすめウィジェットに背景が付きます", false)
+
 
     var message by remember { mutableStateOf("") }
     listOf(Triple("events", "カレンダーの予定", READ_CALENDAR), Triple("contacts", "連絡先", READ_CONTACTS))
@@ -99,8 +93,27 @@ internal fun SettingsState.SuggestionSettings(board: () -> Unit, scenes: () -> U
             folder(null)
         }
         "history" -> SettingsConfirm("履歴の消去", "起動履歴と短い検索語を消します。元に戻せません。", "消去", { confirm = "" }) {
-            a.model.habits.reset()
-            a.changed()
+            a.home.forgetHistory { ok ->
+                RecommendedWidget.refresh(a.applicationContext)
+                if (!a.isDestroyed) {
+                    a.changed()
+                    a.say(if (ok) "起動履歴を消去しました" else "履歴を保存先から消去できませんでした")
+                }
+            }
         }
     }
+}
+
+
+@Composable
+internal fun SettingsState.WidgetSettings(board: () -> Unit) {
+    Action("board.v3", "ウィジェットの配置", "内蔵・他社製の追加、移動、サイズの変更", click = board)
+    Toggle("one.homeExternalWidgets", "外画面のウィジェット", "他社のウィジェットもホームに表示します", false)
+    Choice(RecommendedWidget.MODE, "おすすめウィジェットの順序", "他のホームで使う並び順です", -1,
+        listOf("ホームと同じ", "時間・場面に合わせる", "最近使った順", "よく開く順", "名前順"), listOf(-1, 0, 1, 2, 4))
+    Choice(RecommendedWidget.SHAPE, "おすすめウィジェットの向き", "アイコンを並べる方向を選べます", 0,
+        listOf("自動", "横", "縦"))
+    Toggle(RecommendedWidget.LABELS, "おすすめウィジェットのアプリ名", "他のホームでもアプリ名が出ます", false)
+    Toggle(RecommendedWidget.COMPACT, "小さいアイコン", "おすすめウィジェットに多くのアプリが並びます", false)
+    Toggle(RecommendedWidget.BACKGROUND, "背景を表示", "おすすめウィジェットに背景が付きます", false)
 }

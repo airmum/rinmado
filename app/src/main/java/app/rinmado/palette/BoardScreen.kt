@@ -14,7 +14,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -117,10 +116,19 @@ internal fun BoardPage(board: WidgetBoard, onClose: () -> Unit) {
                 }
             }
         }) {
-        HomeWidgets(placement, board, info.agenda, notices.items.size, onAction = a::perform)
+        val state by board.model.state.collectAsState()
+        if (state.grid?.items?.isEmpty() == true && state.message == null) {
+            Column(Modifier.fillMaxWidth().heightIn(min = area.height / 2), verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("長押ししてウィジェットを追加", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = ::startEditing) { Text("ウィジェットを追加") }
+            }
+        }
+        HomeWidgets(placement, board, info.agenda, notices.items.size, scroll = scroll, onAction = a::perform)
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun BoardScreen(board: WidgetBoard, onClose: () -> Unit) {
     val state by board.model.state.collectAsState()
@@ -159,11 +167,11 @@ internal fun BoardScreen(board: WidgetBoard, onClose: () -> Unit) {
                         Button(onClick = { dialog = BoardDialog.Recover }) { Text("配置を復旧") }
                     }
                     state.editing -> {
-                        Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             FilledTonalButton(onClick = { dialog = BoardDialog.Add }) { Text("追加") }
                             TextButton(onClick = { options = !options }) { Text(if (options) "閉じる" else "その他") }
                         }
-                        if (options) Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        if (options) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             TextButton(onClick = { dialog = BoardDialog.Columns }) { Text("${grid.columns}列") }
                             TextButton(onClick = { dialog = BoardDialog.Height }) { Text("行高 ${grid.heightDp}dp") }
                         }
@@ -177,7 +185,7 @@ internal fun BoardScreen(board: WidgetBoard, onClose: () -> Unit) {
                         }
                         val tile = state.preview ?: grid.items.getOrNull(state.selected)
                         if (tile != null) {
-                            Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                 Text("${tile.w()} × ${tile.h()}", style = MaterialTheme.typography.labelLarge)
                                 TextButton(onClick = { dialog = BoardDialog.Adjust }) { Text("調整") }
                                 if (tile.kind() in clockTypes)
@@ -360,11 +368,19 @@ private fun EditorGrid(board: WidgetBoard, grid: BoardGrid, state: BoardState, s
     }
 }
 
+internal fun widgetScrollDirection(edges: Int, position: Float, viewport: Int, band: Float): Int = when {
+    edges != BoardGrid.MOVE && edges and (BoardGrid.TOP or BoardGrid.BOTTOM) == 0 -> 0
+    viewport <= 0 -> 0
+    position < band -> -1
+    position > viewport - band -> 1
+    else -> 0
+}
+
 @Composable
 internal fun EditorTile(
     board: WidgetBoard, grid: BoardGrid, state: BoardState, index: Int, start: Tile,
     cell: Int, row: Int, gap: Int, scroll: ScrollState?, viewport: Int, adjust: () -> Unit,
-    home: HomePlacement? = null, tap: (() -> Unit)? = null,
+    home: HomePlacement? = null, tap: (() -> Unit)? = null, scrollBase: Float = 0f,
     liveContent: (@Composable () -> Unit)? = null,
 ) {
     val density = LocalDensity.current
@@ -384,6 +400,7 @@ internal fun EditorTile(
     var amount by remember { mutableStateOf(Offset.Zero) }
     var edges by remember { mutableIntStateOf(BoardGrid.MOVE) }
     var active by remember { mutableStateOf(false) }
+    var grabbedY by remember { mutableFloatStateOf(start.h() * row / 2f) }
     val target = if (active && edges == BoardGrid.MOVE) {
         IntOffset(
             (start.x() * cell + amount.x.roundToInt()).coerceIn(0, (grid.columns - start.w()) * cell),
@@ -394,7 +411,8 @@ internal fun EditorTile(
         target + IntOffset(gap / 2, gap / 2),
         animationSpec = if (active) snap() else dragSpring(), label = "WidgetSnap",
     )
-    fun begin(mode: Int) {
+    fun begin(mode: Int, touch: Offset? = null) {
+        grabbedY = touch?.y ?: (start.h() * row / 2f)
         if (home == null) board.model.select(index) else home.select(index)
         edges = mode
         amount = Offset.Zero
@@ -419,30 +437,29 @@ internal fun EditorTile(
         active = false
         if (home == null) board.model.preview(null, null) else home.preview = null
     }
-    if (active && scroll != null) {
+    if (active && scroll != null && viewport > 0) {
         val band = with(density) { Size.touch.toPx() }.coerceAtMost(viewport / 4f)
-        val y = when {
-            edges and BoardGrid.TOP != 0 -> start.y().toFloat()
-            edges and BoardGrid.BOTTOM != 0 -> (start.y() + start.h()).toFloat()
-            else -> start.y() + start.h() / 2f
-        } * row + amount.y
-        val direction by remember(scroll, edges, y, viewport, band) {
+        val y = start.y() * row + when {
+            edges and BoardGrid.TOP != 0 -> 0f
+            edges and BoardGrid.BOTTOM != 0 -> start.h() * row.toFloat()
+            else -> grabbedY
+        } + amount.y
+        val direction by remember(scroll, edges, y, viewport, band, scrollBase) {
             derivedStateOf {
-                val position = y - scroll.value
-                when {
-                    edges != BoardGrid.MOVE && edges and (BoardGrid.TOP or BoardGrid.BOTTOM) == 0 -> 0
-                    position < band -> -1
-                    position > viewport - band -> 1
-                    else -> 0
-                }
+                widgetScrollDirection(edges, y + scrollBase - scroll.value, viewport, band)
             }
         }
-        LaunchedEffect(direction) {
-            if (direction == 0) return@LaunchedEffect
+        val canScroll by remember(scroll, direction) {
+            derivedStateOf { if (direction < 0) scroll.canScrollBackward else direction > 0 && scroll.canScrollForward }
+        }
+        LaunchedEffect(direction, canScroll) {
+            if (!canScroll) return@LaunchedEffect
             delay(Duration.short3.toLong())
             while (active) {
                 withFrameNanos { }
-                val dy = scroll.scrollBy(with(density) { Space.xxs.toPx() } * direction)
+                // The selected tile owns the pointer. An ordinary scroll mutation can
+                // wait for the parent gesture, so apply the consumed delta in this frame.
+                val dy = scroll.dispatchRawDelta(with(density) { Space.xxs.toPx() } * direction)
                 if (dy == 0f) break
                 move(Offset(0f, dy))
             }
@@ -472,7 +489,7 @@ internal fun EditorTile(
         ),
         // A new HomePlacement can reuse the same tile. Local function references compare
         // equal across captures, so rememberUpdatedState would keep the previous owner.
-        onDragStart = { begin(BoardGrid.MOVE) }, onDragBy = { move(it) },
+        onDragStart = { begin(BoardGrid.MOVE, it) }, onDragBy = { move(it) },
         onDragEnd = { finish() }, onDragCancel = { cancel() },
         onResizeRequest = { adjust() }, onResizeStart = { begin(it.edges()) }, onResizeBy = { _, delta -> move(delta) },
         onResizeEnd = { finish() }, onResizeCancel = { cancel() }, gridMode = true,
@@ -492,7 +509,8 @@ internal fun EditorTile(
                     "agenda" -> info.agenda?.title() ?: name
                     else -> name
                 }
-                BoardPart(kind, caption, info.agenda?.detail(), notices.items.size)
+                BoardPart(kind, caption, info.agenda?.detail(), notices.items.size, info.now,
+                    if (kind == "battery") batteryPercent(board.a) else null)
             }
         }
     }

@@ -52,6 +52,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import app.rinmado.palette.ui.theme.overWallpaper
+import androidx.compose.material3.LocalTextStyle
 import app.rinmado.palette.ui.theme.Duration
 import app.rinmado.palette.ui.theme.LocalHomeStyle
 import app.rinmado.palette.ui.theme.SignalOnRed
@@ -94,6 +96,7 @@ fun NoticeStrip(
     inputActive: Boolean = false,
     screenActive: Boolean = true,
     autoAdvance: Boolean = true,
+    clearBackground: Boolean = false,
 ) {
     val feedback = LocalHapticFeedback.current
     val scale = rememberMotionScale()
@@ -176,14 +179,15 @@ fun NoticeStrip(
                     drag += amount
                 }
             },
-        color = MaterialTheme.colorScheme.surface,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = if (clearBackground) 0f else 1f),
     ) {
         BoxWithConstraints {
             val wide = maxWidth >= Size.inputPaneMinimum + Size.touch
             Row(Modifier.fillMaxWidth().padding(horizontal = Space.xxs), verticalAlignment = Alignment.CenterVertically) {
                 if (notice == null) {
-                    Text("そのまま入力して検索", style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("そのまま入力して検索", style = MaterialTheme.typography.bodyMedium
+                        .copy(color = MaterialTheme.colorScheme.onSurfaceVariant).overWallpaper(),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                 } else {
                     AnimatedContent(
                         targetState = notice,
@@ -208,11 +212,11 @@ fun NoticeStrip(
                     TextButton(onClick = { interaction(false); onShowAll() },
                         modifier = Modifier.height(Size.touch).widthIn(min = Size.touch, max = Size.touch * 2),
                         contentPadding = PaddingValues(horizontal = Space.xxs)) {
-                        val signal = LocalHomeStyle.current.noticeBadge
+                        val signal = LocalHomeStyle.current.noticeBadge && !clearBackground
                         val count = "${notices.size}件"
                         val compact = LocalDensity.current.fontScale > 1.3f || notices.size >= 100
                         Text(if (compact) count else "$count ▴", maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            color = if (signal) SignalOnRed else MaterialTheme.colorScheme.primary,
+                            style = LocalTextStyle.current.copy(color = if (signal) SignalOnRed else MaterialTheme.colorScheme.primary).overWallpaper(),
                             modifier = (if (signal) Modifier.background(SignalRed, CircleShape)
                                 .padding(horizontal = Space.xs, vertical = Space.xxs) else Modifier).clearAndSetSemantics { contentDescription = "通知一覧を開く、全${notices.size}件" })
                     }
@@ -244,9 +248,9 @@ private fun NoticeStripContent(
         Box(Modifier.size(Size.icon), contentAlignment = Alignment.Center) { icon(item) }
         if (showName && !item.bodyHidden && item.appName != text) {
             Text(item.appName, Modifier.widthIn(max = Size.touch * 2), maxLines = 1,
-                overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+                overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium.overWallpaper())
         }
-        Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface,
+        Text(text, style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface).overWallpaper(),
             maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -254,8 +258,8 @@ private fun NoticeStripContent(
 @Composable
 private fun NoticeStripArrow(previous: Boolean, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.size(Size.touch)) {
-        Text(if (previous) "‹" else "›",
-            Modifier.semantics { contentDescription = if (previous) "前の通知" else "次の通知" })
+        Text(if (previous) "‹" else "›", style = LocalTextStyle.current.overWallpaper(),
+            modifier = Modifier.semantics { contentDescription = if (previous) "前の通知" else "次の通知" })
     }
 }
 

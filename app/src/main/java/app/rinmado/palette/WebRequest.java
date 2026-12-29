@@ -34,6 +34,19 @@ final class WebRequest {
         return URI.create(engine.endpoint + URLEncoder.encode(query, StandardCharsets.UTF_8));
     }
 
+    /** A URL may contain private query parameters. Require an explicit destination choice. */
+    static boolean isLinkInput(String query) {
+        String text = query.strip();
+        int colon = text.indexOf(':');
+        if (colon <= 0) return false;
+        String scheme = text.substring(0, colon).toLowerCase(Locale.ROOT);
+        if (!scheme.matches("[a-z][a-z0-9+.-]*")) return false;
+        return text.startsWith("://", colon) || switch (scheme) {
+            case "http", "https", "mailto", "tel", "sms", "data", "intent", "content", "file", "otpauth" -> true;
+            default -> false;
+        };
+    }
+
     static URI directLink(String query) {
         try {
             URI uri = new URI(query);

@@ -20,7 +20,7 @@ import app.rinmado.palette.ui.components.InlineMessageData
 import app.rinmado.palette.ui.theme.*
 
 internal enum class Page { Home, Apps, Detail, Settings, Board }
-internal enum class Overlay { More, Notices, Edit, Web, Options, Alias, Fn, Torch }
+internal enum class Overlay { More, Notices, Edit, Web, Options, Alias, Forget, Fn, Torch }
 
 open class PaletteActivity : ComponentActivity() {
     class SearchShortcut : PaletteActivity()
@@ -49,6 +49,7 @@ open class PaletteActivity : ComponentActivity() {
     internal var message by mutableStateOf<InlineMessageData?>(null)
     internal var session by mutableIntStateOf(0)
     private var active = false
+    private var stopSceneMonitor: (() -> Unit)? = null
     private val guard = Runnable { secure() }
     private var launched = false
     private var externalInFlight = false
@@ -57,6 +58,7 @@ open class PaletteActivity : ComponentActivity() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> {
+                    model.nextScreen()
                     notices.pause()
                     reset()
                     if (layer) finish()
@@ -130,12 +132,14 @@ open class PaletteActivity : ComponentActivity() {
     private fun begin(intent: Intent) {
         reset()
         when (intent.action) {
-            RecommendedWidget.SETTINGS, PaletteWidgets.PIN_SETUP -> settings("suggestions")
+            RecommendedWidget.SETTINGS -> settings("widgets")
+            PaletteWidgets.PIN_SETUP -> settings("suggestions")
         }
     }
     override fun onResume() {
         super.onResume()
         active = true
+        stopSceneMonitor = SceneConnections.observe(application, ::changed)
         externalInFlight = false
         if (launched) reset()
         secure()
@@ -146,6 +150,8 @@ open class PaletteActivity : ComponentActivity() {
     }
     override fun onPause() {
         active = false
+        stopSceneMonitor?.invoke()
+        stopSceneMonitor = null
         home.cancelEnter()
         NoticeListener.observers.remove(guard)
         controls.stop()
@@ -217,6 +223,8 @@ open class PaletteActivity : ComponentActivity() {
     }
 
     internal fun reset() {
+        boardReturnToSettings = false
+        settingsPosition = null
         if (widgets.editing) widgets.discard()
         page = Page.Home
         group = ""
@@ -228,10 +236,16 @@ open class PaletteActivity : ComponentActivity() {
         message = null
         home.reset(layer && !prefs.getBoolean("shortcutABC", false))
     }
+    internal data class SettingsPosition(val page: String, val query: String)
+    internal var settingsPosition: SettingsPosition? = null
+    internal var boardReturnToSettings = false
+        private set
     internal var boardFrom: Int? = null
         private set
 
     internal fun go(target: Page) {
+        boardReturnToSettings = target == Page.Board && page == Page.Settings
+        if (!boardReturnToSettings && target != Page.Settings) settingsPosition = null
         boardFrom = null
         overlay = null
         home.cancelEnter()
@@ -239,12 +253,20 @@ open class PaletteActivity : ComponentActivity() {
         page = target
     }
     internal fun settings(initial: String = "") {
+        settingsPosition = null
         group = initial
         go(Page.Settings)
+    }
+    internal fun closeBoard() {
+        if (boardReturnToSettings) {
+            if (widgets.editing) widgets.discard()
+            go(Page.Settings)
+        } else reset()
     }
     internal fun back() {
         when {
             overlay != null -> overlay = null
+            page == Page.Board -> closeBoard()
             page == Page.Apps && learning.isNotEmpty() -> { learning = ""; go(Page.Home) }
             page != Page.Home -> reset()
             home.state.value.mode == app.rinmado.palette.ui.components.AbcKeyboardMode.Fn ->
@@ -273,7 +295,9 @@ open class PaletteActivity : ComponentActivity() {
                 return
             }
             if (prefs.getBoolean("rememberLaunches", true))
-                home.record(entry, if (page == Page.Apps) "" else home.state.value.value.text)
+                home.record(entry, if (page == Page.Apps) "" else home.state.value.value.text) {
+                    if (active && !isDestroyed) changed()
+                }
         } else if (!launch(entry.action())) return
         launched = true
         if (layer) finish()
@@ -302,9 +326,27 @@ open class PaletteActivity : ComponentActivity() {
         }
     }
 
-    internal fun enter() = home.enter submit@{ hit ->
-        if (!active || page != Page.Home || overlay != null) return@submit
-        if (hit != null) open(hit) else chooseWeb(home.state.value.value.text)
+    internal fun presentWebProvider(state: HomeState, provider: Int?) {
+        if (page == Page.Home && overlay == null) home.presentWebProvider(state, provider)
+    }
+
+    internal fun enter() {
+        val before = home.state.value
+        val query = before.value.text
+        // Auto-select the first provider only if the completed Web results were
+        // already available when the user pressed Enter. A deferred local search
+        // may still reveal an empty result and must offer the explicit chooser.
+        val provider = if (before.completeMiss && !WebRequest.isLinkInput(query)) home.webProviderShown(before) else null
+        home.enter submit@{ hit ->
+            if (!active || page != Page.Home || overlay != null) return@submit
+            if (hit != null) {
+                open(hit)
+            } else if (home.state.value.completeMiss && home.state.value.value.text == query) {
+                if (provider != null && Destinations.order(prefs).firstOrNull() == provider) {
+                    web(query, java.net.URI.create(Destinations.all[provider].link(query)))
+                } else chooseWeb(query)
+            }
+        }
     }
     internal fun perform(action: String) {
         when (action) {

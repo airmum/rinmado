@@ -10,6 +10,8 @@ import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -63,11 +65,10 @@ internal fun RinmadoApp(a: PaletteActivity, version: Int) {
     var draft by remember(a.session, a.overlay == Overlay.Edit) { mutableStateOf<LayoutOptions?>(null) }
     val layout = draft ?: savedLayout
     val paper = layout.wall == 4 && a.page == Page.Home && !a.layer
-    if (!a.layer) SceneMonitor(a, a::changed)
     LaunchedEffect(data, version) {
         val id = data?.scene() ?: "default"
         val scene = a.model.habits.scenes().find { it.id() == id } ?: Habits.DEFAULT_SCENE
-        val reason = SceneConnections.reason(a, a.prefs, id)
+        val reason = data?.sceneReason() ?: "通常"
         val order = when (a.prefs.getInt("habitMode", 0)) {
             1 -> "最近使った順"
             4 -> "名前順"
@@ -102,7 +103,9 @@ internal fun RinmadoApp(a: PaletteActivity, version: Int) {
     })) {
         CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
             PredictivePage(returnHome && !fnActive && a.overlay == null, a::back, destination = {
-                if (a.layer) SearchLayer(a, HomeState(), apps, version, preview = true)
+                if (a.page == Page.Board && a.boardReturnToSettings)
+                    SettingsScreen(a, apps, a.group, {}, {}, preview = true)
+                else if (a.layer) SearchLayer(a, HomeState(), apps, version, preview = true)
                 else HomeScreen(a, if (a.learning.isNotEmpty()) home else HomeState(),
                     layout, data, Modifier, version, preview = true)
             }) {
@@ -125,7 +128,7 @@ internal fun RinmadoApp(a: PaletteActivity, version: Int) {
                             Page.Home -> if (a.layer) SearchLayer(a, home, apps, version)
                                 else HomeScreen(a, home, layout, data, transform, version)
                             Page.Apps -> Library(a, apps)
-                            Page.Board -> BoardPage(a.widgets) { a.reset() }
+                            Page.Board -> BoardPage(a.widgets, a::closeBoard)
                             Page.Detail -> NoticePage(a, a::back, { a.settings("notifications") }, transform)
                             Page.Settings -> SettingsScreen(a, apps, a.group, a::back, { a.go(Page.Board) })
                         }
@@ -232,7 +235,10 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
         val width = minOf(maxWidth / 2, maxWidth - Size.inputPaneMinimum)
         val infoPane: @Composable () -> Unit = {
             val paneScroll = rememberScrollState()
-            Column(Modifier.width(width).fillMaxHeight().semantics { isTraversalGroup = true }.gestures(a)
+            var viewportTop by remember { mutableStateOf<Float?>(null) }
+            Column(Modifier.width(width).fillMaxHeight()
+                .onGloballyPositioned { viewportTop = it.positionInRoot().y }
+                .semantics { isTraversalGroup = true }.gestures(a)
                 .verticalScroll(paneScroll, enabled = paneScroll.maxValue > 0).heightIn(min = maxHeight)
                 .padding(horizontal = Space.xs, vertical = Space.l).navigationBarsPadding(),
                 verticalArrangement = Arrangement.spacedBy(Space.l)) {
@@ -240,7 +246,8 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                     // Board parts have no plate, even when typing or holding Fn.
                     CompositionLocalProvider(LocalClearWallpaper provides (layout.wall == 4)) {
-                        HomeWidgets(placement, a.widgets, data?.event(), notices.items.size, preview, a::perform)
+                        HomeWidgets(placement, a.widgets, data?.event(), notices.items.size, preview,
+                            scroll = paneScroll.takeIf { viewportTop != null }, viewportTop = viewportTop, onAction = a::perform)
                     }
                     if (layout.low) ClockHeader(a, layout, true)
                 }
@@ -271,7 +278,7 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                         Column(Modifier.fillMaxWidth()) {
                             if (!wide && !layout.low) ClockHeader(a, layout, false)
                             if (!wide && p.getBoolean("one.homeExternalWidgets", false))
-                                HomeWidgets(placement, a.widgets, data?.event(), notices.items.size, preview, a::perform)
+                                HomeWidgets(placement, a.widgets, data?.event(), notices.items.size, preview, onAction = a::perform)
                             if (!wide && layout.low) { Spacer(Modifier.height(Space.xl)); ClockHeader(a, layout, false) }
                         }
                         Column(Modifier.fillMaxWidth()) {
@@ -314,13 +321,14 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                     val band = if (signal) {
                         Modifier.padding(horizontal = Space.xxs, vertical = Space.xs)
                             .clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(colors.surface).padding(horizontal = Space.xs)
+                            .background(colors.surface.copy(alpha = if (clearKeys) 0f else 1f)).padding(horizontal = Space.xs)
                     } else if (celadon) {
                         Modifier.padding(Space.xs).clip(MaterialTheme.shapes.large)
-                            .background(colors.surface).padding(horizontal = Space.xxs)
+                            .background(colors.surface.copy(alpha = if (clearKeys) 0f else 1f)).padding(horizontal = Space.xxs)
                     } else {
-                        Modifier.background(colors.surface).drawWithContent {
+                        Modifier.background(colors.surface.copy(alpha = if (clearKeys) 0f else 1f)).drawWithContent {
                             drawContent()
+                            if (clearKeys) return@drawWithContent
                             val edge = Size.outline.toPx()
                             drawRect(colors.outlineVariant, size = size.copy(height = edge))
                             drawRect(colors.outlineVariant, androidx.compose.ui.geometry.Offset(0f, size.height - edge),
@@ -332,7 +340,7 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                         if (home.editing) Field(a, home)
                         else Row(verticalAlignment = Alignment.CenterVertically) {
                             NoticeBand(a, { a.perform("notices") }, { a.go(Page.Detail) },
-                                Modifier.weight(1f).then(modifier), !preview && a.overlay == null)
+                                Modifier.weight(1f).then(modifier), !preview && a.overlay == null, clearBackground = clearKeys)
                             LibraryButton(a)
                             MoreButton(a)
                         }

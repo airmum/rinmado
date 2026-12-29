@@ -88,7 +88,7 @@ fun ResultRow(
                 .padding(horizontal = Space.s, vertical = Space.xs) else Modifier.padding(horizontal = Space.s)
             val ink = if (signal) SignalOnRed else if (rounded) colors.onPrimary else colors.primary
             Row(action, verticalAlignment = Alignment.CenterVertically) {
-                Text(if (state.retry) "再決定" else "開く", maxLines = 1, color = ink,
+                Text(if (state.retry) "再決定" else state.actionLabel, maxLines = 1, color = ink,
                     style = MaterialTheme.typography.labelLarge)
                 androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(app.rinmado.palette.R.drawable.key_enter),
                     null, Modifier.padding(start = Space.xxs).size(Size.iconSmall), tint = ink)

@@ -27,6 +27,7 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
@@ -38,6 +39,51 @@ public final class RecommendedWidget extends AppWidgetProvider {
     private static final int MAX_HOST_SIZES = 16;
     private static final String APP_LINK = "rinmado-widget";
     private static final java.util.concurrent.Executor WORKER = Executors.newSingleThreadExecutor();
+    private static final Object UPDATES = new Object();
+    private static final RecommendationOrder ORDER = new RecommendationOrder();
+    private static boolean screenReceiverRegistered;
+    private static final android.content.BroadcastReceiver SCREEN_OFF = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (!Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) return;
+            ORDER.nextScreen();
+            updateAsync(context, AppWidgetManager.getInstance(context), null, goAsync());
+        }
+    };
+
+    private static synchronized void listenForScreenOff(Context app, AppWidgetManager manager) {
+        if (screenReceiverRegistered || manager.getAppWidgetIds(new ComponentName(app, RecommendedWidget.class)).length == 0) return;
+        app.registerReceiver(SCREEN_OFF, new android.content.IntentFilter(Intent.ACTION_SCREEN_OFF), Context.RECEIVER_NOT_EXPORTED);
+        screenReceiverRegistered = true;
+    }
+
+    @Override public void onDisabled(Context context) {
+        synchronized (RecommendedWidget.class) {
+            if (screenReceiverRegistered) {
+                context.getApplicationContext().unregisterReceiver(SCREEN_OFF);
+                screenReceiverRegistered = false;
+            }
+            ORDER.nextScreen();
+        }
+    }
+    private static UpdateBatch queued = new UpdateBatch();
+    private static boolean draining;
+
+    // Coalesce requests received during an update. Every goAsync result still gets finished.
+    private static final class UpdateBatch {
+        final Set<Integer> ids = new java.util.LinkedHashSet<>();
+        final List<PendingResult> pending = new ArrayList<>();
+        boolean all;
+        void add(int[] targets, PendingResult result) {
+            if (targets == null) all = true;
+            else for (int id : targets) ids.add(id);
+            if (result != null) pending.add(result);
+        }
+        boolean empty() { return !all && ids.isEmpty() && pending.isEmpty(); }
+        int[] targets(Context app, AppWidgetManager manager) {
+            if (all) for (int id : manager.getAppWidgetIds(new ComponentName(app, RecommendedWidget.class))) ids.add(id);
+            return ids.stream().mapToInt(Integer::intValue).toArray();
+        }
+    }
 
     @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         updateAsync(context, manager, ids, goAsync());
@@ -55,14 +101,36 @@ public final class RecommendedWidget extends AppWidgetProvider {
 
     private static void updateAsync(Context context, AppWidgetManager manager, int[] ids, PendingResult pending) {
         var app = context.getApplicationContext();
+        synchronized (UPDATES) {
+            queued.add(ids, pending);
+            if (draining) return;
+            draining = true;
+        }
         WORKER.execute(() -> {
-            try {
-                int[] targets = ids != null ? ids : manager.getAppWidgetIds(new ComponentName(app, RecommendedWidget.class));
-                if (targets.length > 0) update(app, manager, targets);
-            } catch (RuntimeException failure) {
-                Log.w("Rinmado", "Could not update recommended apps widget");
-            } finally {
-                if (pending != null) pending.finish();
+            while (true) {
+                UpdateBatch batch;
+                synchronized (UPDATES) {
+                    if (queued.empty()) {
+                        draining = false;
+                        return;
+                    }
+                    batch = queued;
+                    queued = new UpdateBatch();
+                }
+                try {
+                    int[] targets = batch.targets(app, manager);
+                    if (targets.length > 0) {
+                        listenForScreenOff(app, manager);
+                        update(app, manager, targets);
+                    }
+                } catch (RuntimeException failure) {
+                    Log.w("Rinmado", "Could not update recommended apps widget");
+                } finally {
+                    for (var result : batch.pending) {
+                        try { result.finish(); }
+                        catch (RuntimeException alreadyFinished) { Log.w("Rinmado", "Widget update result was closed"); }
+                    }
+                }
             }
         });
     }
@@ -134,16 +202,18 @@ public final class RecommendedWidget extends AppWidgetProvider {
         var habits = new Personalization(context, prefs);
         long now = System.currentTimeMillis();
         var time = ZonedDateTime.now();
-        var scene = HabitSettings.activeScene(habits, prefs, time);
-        var pins = habits.pinned(scene.id());
-        var hidden = habits.hidden(scene.id());
+        var connections = SceneConnections.forWidget(context, prefs);
+        var selection = HabitSettings.resolve(habits.scenes(), prefs, time, connections);
         var apps = new DeviceIndex(context, prefs).apps();
         boolean remember = prefs.getBoolean("rememberLaunches", true);
+        long screenCycle = ORDER.screenCycle();
+        try { Personalization.awaitQueuedWrites(); }
+        catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); return List.of(); }
+        long learningRevision = Personalization.learningRevision();
         var local = remember ? habits.historySnapshot(now) : List.<Habits.Use>of();
         int mode = prefs.getInt(MODE, -1);
         if (mode < 0) mode = prefs.getInt("habitMode", Habits.CONTEXT);
-        var scores = AppOrder.scores(local, time, scene, mode);
-        return AppOrder.arrange(apps, pins, hidden, scores, prefs, mode);
+        return ORDER.arrange(apps, habits, prefs, selection, time, local, learningRevision, screenCycle, mode);
     }
 
     record AppCard(DeviceIndex.Entry app, Bitmap icon) {}
@@ -209,6 +279,7 @@ public final class RecommendedWidget extends AppWidgetProvider {
     public static final class Launch extends Activity {
         @Override protected void onCreate(Bundle state) {
             super.onCreate(state);
+            boolean opened = false;
             try {
                 var data = getIntent().getData();
                 var component = data == null || !APP_LINK.equals(data.getScheme())
@@ -218,18 +289,22 @@ public final class RecommendedWidget extends AppWidgetProvider {
                     Toast.makeText(this,R.string.widget_app_unavailable,Toast.LENGTH_SHORT).show();
                     return;
                 }
+                opened = true;
                 var prefs = getSharedPreferences("rinmado", MODE_PRIVATE);
                 if (prefs.getBoolean("rememberLaunches", true)) {
-                    var habits = new Personalization(this, prefs);
+                    var app = getApplicationContext();
+                    var habits = new Personalization(app, prefs);
                     var time = ZonedDateTime.now();
-                    var scene = HabitSettings.activeScene(habits, prefs, time);
-                    habits.record("app:" + component.flattenToShortString(), component.getPackageName(),
-                        time.toInstant().toEpochMilli(), scene.id(), "");
+                    // Do not wait for radios before launching. With no foreground snapshot,
+                    // a connection-dependent launch is recorded without scene attribution.
+                    var scene = HabitSettings.resolve(habits, prefs, time);
+                    habits.recordLater("app:" + component.flattenToShortString(), component.getPackageName(),
+                        time.toInstant().toEpochMilli(), scene.learningScene(), "", () -> {});
                 }
             } catch (ActivityNotFoundException | SecurityException unavailable) {
                 Toast.makeText(this, R.string.widget_app_unavailable, Toast.LENGTH_SHORT).show();
             } finally {
-                refresh(this);
+                if (!opened) refresh(this);
                 finish();
             }
         }

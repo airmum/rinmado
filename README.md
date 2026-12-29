@@ -72,6 +72,15 @@ Android でこのページ上部の「Obtainium に追加」を開き、内容�
 
 端末のキーボードが表示されない場合、変換中を除いて約1.5秒で専用ABCに戻ります。アプリ一覧の絞り込み中に戻るか、一覧の先頭で下にスワイプすると、まず絞り込みを解除します。
 
+### 0.3の開発版で追加した設定と操作
+
+- 待機透過ではキーと検索・通知欄の背景も消せます。「見た目」からAndroidの壁紙選択画面を開けます。通知詳細では「元アプリで開く」を延期などより先に配置します。
+- Bluetooth・Wi-Fiの接続を取得できない場合は通常のおすすめを表示し、場面固有の学習を保留します。アプリ単位の一般的な利用回数と短い検索語の学習は継続します。外部のおすすめウィジェットは更新時に単発で接続を確認します。
+- アプリを長押しし「学習を消去」を選ぶと、同じパッケージの起動履歴と短い検索語、回数を消せます。別名、固定・除外、通知の制限は保持します。再インストール時にも学習を保持するので、不要になったアプリの学習を消す場合はアンインストール前に操作してください。
+- 数式のような完全一致のアプリ名・別名は計算結果より先に表示します。数式の頭に `=` を付けると計算を明示できます。
+- おすすめの利用履歴による順序は画面消灯まで保ちます。固定・除外や場面など明示設定の変更はその場で反映します。
+- 内蔵のアナログ時計、月間カレンダー、電池残量を追加できます。「設定」→「ウィジェット」から配置、位置、サイズや外部ホーム用のおすすめを調整できます。
+
 ## 通知の表示範囲
 
 「⋮」→「設定」→「通知」で変更できます。
@@ -84,7 +93,7 @@ Android でこのページ上部の「Obtainium に追加」を開き、内容�
 
 ## データと権限
 
-端末内の候補がないとき、Enter は Web 検索先の確認画面を開きます。検索先やリンクを選んだときにブラウザーへ渡します。
+0.3の開発版では、端末内の候補がないことが確定すると、先頭のWeb検索先が「検索 ↵」で強調され、Enterでその検索先を開けます。入力欄の外向き矢印では別の検索先やリンクを選べます。URL形式の文字列を入力した場合や候補確定前に決定した場合は選択画面を開きます。
 
 端末内だけで使うには「設定」→「入力と検索」→「Web検索先」で選択をすべて外してください。
 
@@ -122,7 +131,7 @@ Rinmado is an Android launcher with a built-in keyboard. Type `ka` to find Japan
 1. On Android 13 or later, [download the APK](https://github.com/airmum/rinmado/releases/tag/v0.2.2-preview.1) and open **Rinmado**. The trial is a separate app. You can keep your current launcher. For updates, add [Rinmado to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.rinmado.palette%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fairmum%2Frinmado%22%2C%22author%22%3A%22airmum%22%2C%22name%22%3A%22Rinmado%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22sortMethodChoice%5C%22%3A%5C%22date%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22Rinmado-%5B0-9.%5D%2B%5B.%5Dapk%24%5C%22%7D%22%7D).
 2. Tap the nine-dot icon or **⋮ → アプリ一覧** to browse apps. Swipe down at the top to clear a filter, then again to return home. Touch and hold a widget to move it, then drag a handle to resize it.
 3. Notification access is optional. If granted, message text appears by default, including verification codes. To hide it, turn off **⋮ → 設定 → 通知 → 通知の本文を表示**.
-4. With no local match, Enter opens a chooser. Choose a provider or link to continue in your browser. For local search only, deselect all providers under **⋮ → 設定 → 入力と検索 → Web検索先**.
+4. In the 0.3 development version, when there are no local matches, Enter opens the first enabled web search provider. The external-search icon opens the provider and link chooser. For local search only, deselect all providers under **⋮ → 設定 → 入力と検索 → Web検索先**.
 
 [Feedback in English is welcome](https://github.com/airmum/rinmado/issues). Please keep personal data and notification content out of public comments.
 

@@ -67,7 +67,7 @@ fun WidgetTile(
     onSelect: () -> Unit,
     gridCellSize: DpSize,
     snappedCell: IntOffset,
-    onDragStart: () -> Unit,
+    onDragStart: (Offset?) -> Unit,
     onDragBy: (Offset) -> Unit,
     onDragEnd: () -> Unit,
     onDragCancel: () -> Unit,
@@ -96,7 +96,7 @@ fun WidgetTile(
     }
     fun moveByCell(dx: Int, dy: Int): Boolean {
         onSelect()
-        onDragStart()
+        onDragStart(null)
         onDragBy(Offset(cell.x * dx, cell.y * dy))
         onDragEnd()
         return true
@@ -226,7 +226,7 @@ fun WidgetTile(
                             pending += change.position - change.previousPosition
                             if (!started) {
                                 if (!held && pending.getDistance() < viewConfiguration.touchSlop) continue
-                                if (handle == null) start() else resizeStart(handle)
+                                if (handle == null) start(down.position) else resizeStart(handle)
                                 started = true
                             }
                             change.consume()

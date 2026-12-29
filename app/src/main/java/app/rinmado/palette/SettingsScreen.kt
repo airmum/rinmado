@@ -25,19 +25,20 @@ private val groups = linkedMapOf(
     "home" to ("見た目" to "配色、壁紙、時計、アプリ一覧"),
     "input" to ("入力と検索" to "専用ABC、Fn、Web検索、ジェスチャー"),
     "notifications" to ("通知" to "帯の表示とアプリごとの通知"),
-    "suggestions" to ("おすすめと学習" to "場面、検索対象、ウィジェット"),
+    "suggestions" to ("おすすめと学習" to "場面、検索対象、利用履歴"),
+    "widgets" to ("ウィジェット" to "内蔵・他社製の配置とおすすめウィジェット"),
     "help" to ("ヘルプと復旧" to "配置の復旧、設定の引き継ぎ、ライセンス"),
 )
 
 @Composable
 internal fun SettingsScreen(
     a: PaletteActivity, apps: List<DeviceIndex.Entry>, initial: String,
-    back: () -> Unit, board: () -> Unit,
+    back: () -> Unit, board: () -> Unit, preview: Boolean = false,
 ) {
-    var page by rememberSaveable(initial) { mutableStateOf(initial) }
-    var query by rememberSaveable(initial) { mutableStateOf("") }
+    var page by rememberSaveable(initial) { mutableStateOf(a.settingsPosition?.page ?: initial) }
+    var query by rememberSaveable(initial) { mutableStateOf(a.settingsPosition?.query.orEmpty()) }
     var revision by remember { mutableIntStateOf(0) }
-    DisposableEffect(a) {
+    if (!preview) DisposableEffect(a) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             revision++
             if (key?.startsWith("recommendedWidget") == true || key?.startsWith("pin:") == true ||
@@ -73,6 +74,10 @@ internal fun SettingsScreen(
             }
             @Composable fun panel(shownPage: String, shownQuery: String, shownSettings: SettingsState) {
                 val searching = shownQuery.isNotBlank()
+                val openBoard = {
+                    a.settingsPosition = PaletteActivity.SettingsPosition(page, query)
+                    board()
+                }
                 val selected = shownPage.ifEmpty { if (wide) "home" else "" }
                 Column {
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -105,11 +110,12 @@ internal fun SettingsScreen(
                                     if (searching || selected == "home") shownSettings.AppearanceSettings()
                                     if (searching || selected == "input") shownSettings.InputSettings()
                                     if (searching || selected == "notifications") shownSettings.NoticeSettings()
-                                    if (searching || selected == "suggestions") shownSettings.SuggestionSettings(board) {
+                                    if (searching || selected == "suggestions") shownSettings.SuggestionSettings {
                                         query = ""
                                         page = "scenes"
                                     }
-                                    if (searching || selected == "help") shownSettings.HelpSettings(board)
+                                    if (searching || selected == "widgets") shownSettings.WidgetSettings(openBoard)
+                                    if (searching || selected == "help") shownSettings.HelpSettings(openBoard)
                                     if (!searching && selected == "scenes") shownSettings.SceneEditor()
                                 }
                                 if (searching && empty) Text("一致する設定はありません", Modifier.padding(Space.m))
@@ -119,7 +125,7 @@ internal fun SettingsScreen(
                     }
                 }
             }
-            PredictivePage(parent != null && a.page == Page.Settings && a.overlay == null,
+            PredictivePage(!preview && parent != null && a.page == Page.Settings && a.overlay == null,
                 navigateUp, destination = {
                     panel(parent.orEmpty(), "", SettingsState(a, apps, "", settings.saved))
                 }) { panel(page, query, settings) }

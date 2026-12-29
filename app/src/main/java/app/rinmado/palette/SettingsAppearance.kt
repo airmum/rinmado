@@ -1,6 +1,7 @@
 package app.rinmado.palette
 
 import android.app.WallpaperManager
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
@@ -64,7 +65,7 @@ internal fun SettingsState.AppearanceSettings() {
     }
     Preview(setOf("wall", "home.clearKeys"), "壁紙 ホームの背景 キーボード 透過", {
         val wallpaper = int("wall", 3) == 4
-        val color = remember(wallpaper) {
+        val color = remember(wallpaper, a.revision) {
             if (wallpaper) runCatching {
                 WallpaperManager.getInstance(a).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
                     ?.primaryColor?.toArgb()?.let { Color(it) }
@@ -104,8 +105,9 @@ internal fun SettingsState.AppearanceSettings() {
                         }
                     }
                     Spacer(Modifier.height(Space.l))
-                    Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
-                        Text("アプリを検索", Modifier.fillMaxWidth().padding(Space.m))
+                    Surface(color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (clear) 0f else 1f)) {
+                        Text("アプリを検索", Modifier.fillMaxWidth().padding(Space.m),
+                            style = LocalTextStyle.current.overWallpaper())
                     }
                     AbcKeyboard(AbcKeyboardState(enabled = false, roomy = int("home.abcSize.v2", 48) == 56,
                         clearKeys = clear),
@@ -115,7 +117,10 @@ internal fun SettingsState.AppearanceSettings() {
         }
     }) {
         Choice("wall", "壁紙", "ホームの背景を選びます", 3, listOf("端末の壁紙", "単色"), listOf(4, 3))
-        Toggle("home.clearKeys", "待機中のキーボードを透過", "単色でも壁紙でも、入力前はキーの文字と記号だけを表示します。壁紙では時計とアプリ名の背景も消えます", false)
+        Toggle("home.clearKeys", "待機中のキーボードを透過", "入力前はキーと検索・通知欄の背景を消します。壁紙では時計とアプリ名も透過します", false)
+        Action("wall wallpaper 壁紙", "端末の壁紙を変更", "Androidの壁紙選択画面を開きます") {
+            a.launch(Intent(Intent.ACTION_SET_WALLPAPER))
+        }
     }
 
     Preview(setOf("face", "one.clockLow"), "時計の書体 時計を下に置く 位置", {

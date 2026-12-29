@@ -17,7 +17,6 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.TimeZone;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -29,9 +28,9 @@ public final class DeviceIndex {
         Kind(String label) { this.label = label; }
     }
     public record Entry(String id, String title, String alias, Kind kind, Intent action, ComponentName icon,
-                 String detail, Uri meeting, boolean hasPhone) {
+                 String detail) {
         Entry(String id, String title, String alias, Kind kind, Intent action, ComponentName icon) {
-            this(id, title, alias, kind, action, icon, "", null, false);
+            this(id, title, alias, kind, action, icon, "");
         }
     }
 
@@ -112,7 +111,7 @@ public final class DeviceIndex {
 
     void contacts(List<Entry> result) {
         var c = ContactsContract.Contacts.CONTENT_URI;
-        String[] fields = {"_id", "lookup", "display_name", "phonetic_name", ContactsContract.Contacts.HAS_PHONE_NUMBER};
+        String[] fields = {"_id", "lookup", "display_name", "phonetic_name"};
         try (Cursor cursor = context.getContentResolver().query(c, fields, null, null, "display_name COLLATE LOCALIZED ASC")) {
             if (cursor == null) throw new IllegalStateException();
             for (int i = 0; i < 4000 && cursor.moveToNext(); i++) {
@@ -122,27 +121,9 @@ public final class DeviceIndex {
                 if (name == null || name.isBlank() || uri == null) continue;
                 String reading = cursor.getString(3);
                 result.add(new Entry("contact:" + cursor.getLong(0), name, reading == null ? "" : reading,
-                    Kind.CONTACT, new Intent(Intent.ACTION_VIEW, uri), null, "", null, cursor.getInt(4) != 0));
+                    Kind.CONTACT, new Intent(Intent.ACTION_VIEW, uri), null));
             }
         }
-    }
-
-    List<String> phoneNumbers(Uri lookup) {
-        var contact = ContactsContract.Contacts.lookupContact(context.getContentResolver(), lookup);
-        if (contact == null) return List.of();
-        var phone = ContactsContract.CommonDataKinds.Phone.CONTENT_URI;
-        var numbers = new LinkedHashSet<String>();
-        try (Cursor cursor = context.getContentResolver().query(phone,
-                new String[]{ContactsContract.CommonDataKinds.Phone.NUMBER},
-                ContactsContract.CommonDataKinds.Phone.CONTACT_ID + "=?",
-                new String[]{Long.toString(ContentUris.parseId(contact))}, null)) {
-            if (cursor == null) return List.of();
-            while (cursor.moveToNext()) {
-                String number = cursor.getString(0);
-                if (number != null && !number.isBlank()) numbers.add(number.strip());
-            }
-        }
-        return List.copyOf(numbers);
     }
 
     void events(List<Entry> result) {
@@ -150,7 +131,7 @@ public final class DeviceIndex {
         var uri = CalendarContract.Instances.CONTENT_URI.buildUpon();
         ContentUris.appendId(uri, now);
         ContentUris.appendId(uri, now + TimeUnit.DAYS.toMillis(90));
-        String[] fields = {"event_id", "title", "begin", "allDay", "description", "eventLocation"};
+        String[] fields = {"event_id", "title", "begin", "allDay"};
         var dayFormat = android.text.format.DateFormat.getMediumDateFormat(context);
         dayFormat.setTimeZone(TimeZone.getTimeZone("UTC"));
         var dateFormat = android.text.format.DateFormat.getMediumDateFormat(context);
@@ -166,12 +147,11 @@ public final class DeviceIndex {
                 long begin = cursor.getLong(2);
                 Uri item = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id);
                 Intent action = new Intent(Intent.ACTION_VIEW, item).putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, begin);
-                String meeting = MeetingLinks.find(cursor.getString(5), cursor.getString(4));
                 Date date = new Date(begin);
                 String detail = cursor.getInt(3) != 0 ? dayFormat.format(date) + " · 終日"
                     : dateFormat.format(date) + "  " + timeFormat.format(date);
                 result.add(new Entry("event:" + id, title, "", Kind.EVENT, action, null,
-                    detail, meeting == null ? null : Uri.parse(meeting), false));
+                    detail));
             }
         }
     }

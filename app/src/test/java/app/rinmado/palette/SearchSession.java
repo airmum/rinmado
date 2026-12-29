@@ -1,8 +1,8 @@
 package app.rinmado.palette;
 
-/** Per surface, confined to the UI thread. No Activity, Android key or Intent dependencies. */
+/** Reference state machine for InteractionTest. Actual UI state is tested in HomeViewModelTest. */
 final class SearchSession {
-    static final long ENTER_WINDOW_MS = 800;
+    static final long ENTER_WINDOW_MS = HomeViewModelKt.ENTER_WINDOW_MS;
     private int revision, displayed = -1;
     private boolean awaitingInput, executing;
     private long deadline = -1;
