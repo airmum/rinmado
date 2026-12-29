@@ -4,6 +4,7 @@
 
 | versionName | versionCode | 日付 | SHA-256 | 備考 |
 |--|--|--|--|--|
+| 0.3.0-preview.1 | 93 | 開発中 | 未配布 | 接続条件の共有と未取得時の学習保護、アプリ単位の学習消去、検索とウィジェットの操作改善。 |
 | [0.2.2-preview.1](https://github.com/airmum/rinmado/releases/tag/v0.2.2-preview.1) | 92 | 2026-12-29 | 679b5bb41e00e70e6c6ab2d2999e0cc4583d8bc25e81e603d3c466029af2e9c8 | 標準版。 単色と壁紙での待機表示、ABC の押下プレビュー、おすすめの文字背景を修正。 |
 | [0.2.1](https://github.com/airmum/rinmado/releases/tag/v0.2.1) | 91 | 2026-12-28 | 56ebdfd32d8be10dc784d0de2a20c86f475b013bdf61b816daf942bfe0c49d73 | 透過設定、ウィジェットの復旧、通知の制限維持と設定読込の検証。PR #5の検索改善（時計更新後の索引再利用と連続入力時の読み込み共有）も含む。 |
 | 0.2.1-preview.1 | 90 | 試用 | 未公開 | ホーム再表示後の移動とサイズ変更の確定を修正。 |
