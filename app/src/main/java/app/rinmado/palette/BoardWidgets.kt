@@ -13,6 +13,12 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -54,7 +60,8 @@ import kotlinx.coroutines.withContext
 
 internal val clockTypes = linkedMapOf("clock" to "デジタル", "bold" to "デジタル（太字）", "analog" to "アナログ", "date" to "日付", "day" to "曜日と日")
 private val parts = linkedMapOf(
-    "clock" to "デジタル時計", "analog" to "アナログ時計", "calendar" to "月間カレンダー", "date" to "日付", "agenda" to "次の予定", "notices" to "通知",
+    "clock" to "デジタル時計", "bold" to "デジタル時計（太字）", "analog" to "アナログ時計",
+    "calendar" to "月間カレンダー", "date" to "日付", "day" to "曜日と日", "agenda" to "次の予定", "notices" to "通知",
     "light" to "ライト", "sound" to "着信音", "camera" to "カメラ", "settings" to "設定",
     "battery" to "電池", "volume" to "音量",
 )
@@ -221,6 +228,7 @@ internal fun BoardPart(kind: String, caption: String, detail: String?, count: In
         "analog" -> { AnalogPart(now, Modifier.padding(Space.xxs)); return }
         "calendar" -> { CalendarPart(now, Modifier.padding(Space.xxs)); return }
         "battery" -> { BatteryPart(battery, Modifier.padding(Space.xxs)); return }
+        "date", "day" -> { DatePart(now, Modifier.padding(Space.xxs), weekday = kind == "day"); return }
     }
     Column(Modifier.padding(Space.xxs), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
@@ -236,14 +244,13 @@ internal fun BoardPart(kind: String, caption: String, detail: String?, count: In
             "notices" -> Badge(Modifier.clearAndSetSemantics { contentDescription = "${count}件" }) {
                 Text(count.toString())
             }
-            "date", "day" -> Unit
             else -> if (LocalClearWallpaper.current) Box {
                 ActionIcon(kind, Modifier.offset(y = Size.outline).size(Size.icon), WallpaperEdge)
                 ActionIcon(kind, Modifier.size(Size.icon), WallpaperInk)
             } else ActionIcon(kind, Modifier.size(Size.icon))
         }
         Text(caption, maxLines = if (kind == "agenda") 2 else 1, textAlign = TextAlign.Center,
-            overflow = TextOverflow.Ellipsis, style = (if (kind == "day" || kind == "date")
+            overflow = TextOverflow.Ellipsis, style = (if (kind == "agenda")
                 MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelMedium).overWallpaper())
     }
 }
@@ -348,14 +355,94 @@ private fun ProviderPicker(board: WidgetBoard, onSelect: (AppWidgetProviderInfo)
                             Text("${item.app} · $size · $mode")
                         },
                         leadingContent = {
-                            AndroidView(
-                                factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER } },
-                                update = { it.setImageDrawable(image) },
-                                modifier = Modifier.size(Size.settingRow),
-                            )
+                            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                                AndroidView(
+                                    factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER } },
+                                    update = { it.setImageDrawable(image) },
+                                    modifier = Modifier.size(Size.settingRow).padding(Space.xxs),
+                                )
+                            }
                         },
+                        trailingContent = { Text("追加", color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.labelLarge) },
                         modifier = Modifier.clickable(role = Role.Button) { onSelect(item.info) },
                     )
+                }
+            }
+        }
+    }
+}
+
+internal data class BuiltinSize(val columns: Int, val rows: Int)
+
+internal fun builtinDefaultSize(kind: String, columns: Int): BuiltinSize {
+    val width = when (kind) {
+        "calendar" -> 4
+        "clock", "bold", "agenda", "analog", "battery" -> 2
+        else -> 1
+    }
+    val height = when (kind) {
+        "calendar" -> 3
+        "analog" -> 2
+        else -> 1
+    }
+    return BuiltinSize(minOf(columns, width), height)
+}
+
+private val builtinGroups = linkedMapOf(
+    "時計と日付" to listOf("analog", "clock", "calendar", "bold", "date", "day"),
+    "情報" to listOf("agenda", "battery", "notices"),
+    "端末操作" to listOf("light", "sound", "volume", "camera", "settings"),
+)
+
+@Composable
+internal fun BuiltinCatalog(columns: Int, onSelect: (String, BuiltinSize) -> Unit) {
+    val sampleTime = remember { java.time.ZonedDateTime.parse("2026-12-22T07:42:00+09:00") }
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(Size.widgetCatalogColumn * LocalDensity.current.fontScale.coerceIn(1f, 1.35f)),
+        contentPadding = PaddingValues(horizontal = Space.s, vertical = Space.xs),
+        horizontalArrangement = Arrangement.spacedBy(Space.xs),
+        verticalArrangement = Arrangement.spacedBy(Space.xs),
+    ) {
+        builtinGroups.forEach { (title, kinds) ->
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(title, Modifier.padding(vertical = Space.xs).semantics { heading() },
+                    style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            }
+            items(kinds, key = { it }, span = { GridItemSpan(if (it == "calendar") maxLineSpan else 1) }) { kind ->
+                val size = builtinDefaultSize(kind, columns)
+                val caption = when (kind) {
+                    "clock", "bold" -> "07:42"
+                    "agenda" -> "打ち合わせ"
+                    "date" -> "12月22日"
+                    "day" -> "22日 火"
+                    else -> parts.getValue(kind)
+                }
+                Surface(onClick = { onSelect(kind, size) }, shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(Space.xs), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().height(if (kind == "calendar") Size.widgetPreviewTall + Space.l else Size.widgetPreviewHeight),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            shape = MaterialTheme.shapes.medium,
+                        ) {
+                            Box(Modifier.fillMaxSize().padding(Space.xxs).clearAndSetSemantics {},
+                                contentAlignment = Alignment.Center) {
+                                BoardPart(kind, caption, if (kind == "agenda") "10:00" else null,
+                                    3, sampleTime, 72)
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth().heightIn(min = Size.touch), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Space.xxs)) {
+                            Column(Modifier.weight(1f)) {
+                                Text(parts.getValue(kind), style = MaterialTheme.typography.titleSmall)
+                                Text("${size.columns}列 × ${size.rows}行", style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text("＋", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
                 }
             }
         }
@@ -366,6 +453,7 @@ private fun ProviderPicker(board: WidgetBoard, onSelect: (AppWidgetProviderInfo)
 @Composable
 internal fun AddWidgetSheet(board: WidgetBoard, split: Boolean, dismiss: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var addError by remember { mutableStateOf(false) }
     RinmadoBottomSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = dismiss, isTwoPane = split, boardLeft = board.prefs.getBoolean("boardLeft", true),
@@ -377,29 +465,12 @@ internal fun AddWidgetSheet(board: WidgetBoard, split: Boolean, dismiss: () -> U
             }
         }
         if (tab == 0) {
-            LazyColumn {
-                items(parts.keys.toList()) { key ->
-                    val columns = board.data?.columns ?: 4
-                    val width = when (key) {
-                        "calendar" -> minOf(columns, 4)
-                        "clock", "agenda", "analog", "battery" -> 2
-                        else -> 1
-                    }
-                    val height = when (key) {
-                        "calendar" -> 3
-                        "analog" -> 2
-                        else -> 1
-                    }
-                    ListItem(
-                        headlineContent = { Text(parts.getValue(key)) },
-                        supportingContent = { Text("${width}列 × ${height}行") },
-                        modifier = Modifier.clickable(role = Role.Button) {
-                            dismiss()
-                            if (!board.add(key, width, height))
-                                board.warn("配置できる空きがありません")
-                        },
-                    )
-                }
+            if (addError) Text("配置できる空きがありません。配置を調整してください。",
+                Modifier.padding(horizontal = Space.m, vertical = Space.xs), color = MaterialTheme.colorScheme.error)
+            BuiltinCatalog(board.data?.columns ?: 4) { kind, size ->
+                // Keep the catalog visible if no vacant region exists.
+                if (board.add(kind, size.columns, size.rows)) dismiss()
+                else addError = true
             }
         } else ProviderPicker(board) { dismiss(); board.host.begin(it) }
     }

@@ -43,11 +43,13 @@ class BuiltinWidgetTest {
 
     @Test fun light() = render(false)
     @Test fun wallpaper() = render(true)
+    @Test fun largeText() = render(false, 2f)
+    @Test fun largeTextWallpaper() = render(true, 2f)
 
     @OptIn(ExperimentalRoborazziApi::class)
-    private fun render(wallpaper: Boolean) {
+    private fun render(wallpaper: Boolean, scale: Float = 1f) {
         RuntimeEnvironment.setQualifiers("ja-rJP-w360dp-h800dp-port-notnight-mdpi")
-        RuntimeEnvironment.setFontScale(1f)
+        RuntimeEnvironment.setFontScale(scale)
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val now = ZonedDateTime.parse("2026-12-22T07:42:00+09:00")
         try {
@@ -71,7 +73,8 @@ class BuiltinWidgetTest {
                 }
             }
             shadowOf(Looper.getMainLooper()).idleFor(800, TimeUnit.MILLISECONDS)
-            captureScreenRoboImage(File("src/test/screenshots/builtin/${if (wallpaper) "wallpaper" else "light"}.png"))
+            val suffix = if (scale == 1f) "" else "-large"
+            captureScreenRoboImage(File("src/test/screenshots/builtin/${if (wallpaper) "wallpaper" else "light"}$suffix.png"))
         } finally {
             controller.pause().stop().destroy()
             shadowOf(Looper.getMainLooper()).idle()

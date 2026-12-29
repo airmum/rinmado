@@ -17,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.*
@@ -32,6 +33,7 @@ import android.app.WallpaperColors
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntOffset
 import androidx.core.view.WindowCompat
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
@@ -110,8 +112,28 @@ internal fun RinmadoApp(a: PaletteActivity, version: Int) {
                     layout, data, Modifier, version, preview = true)
             }) {
                 SharedTransitionLayout {
+                    var lastBoardDirection by remember { mutableStateOf<Int?>(null) }
+                    SideEffect { if (a.page == Page.Board) lastBoardDirection = a.boardFrom }
                     AnimatedContent(a.page, transitionSpec = {
-                        if (targetState == Page.Apps) {
+                        val enteringBoard = initialState == Page.Home && targetState == Page.Board
+                        val leavingBoard = initialState == Page.Board && targetState == Page.Home
+                        val direction = if (enteringBoard) a.boardFrom else if (leavingBoard) lastBoardDirection else null
+                        if (direction != null && direction in 0..3) {
+                            val towardPositive = direction == 0 || direction == 2
+                            val enterMotion = motionTween<IntOffset>(Duration.medium2, Ease.emphasizedDecelerate)
+                            val exitMotion = motionTween<IntOffset>(Duration.short4, Ease.emphasizedAccelerate)
+                            if (enteringBoard) {
+                                val slide = if (direction == 0 || direction == 1)
+                                    slideInVertically(enterMotion) { if (towardPositive) it else -it }
+                                else slideInHorizontally(enterMotion) { if (towardPositive) it else -it }
+                                slide togetherWith fadeOut(motionTween(Duration.short3, Ease.standard))
+                            } else {
+                                val slide = if (direction == 0 || direction == 1)
+                                    slideOutVertically(exitMotion) { if (towardPositive) it else -it }
+                                else slideOutHorizontally(exitMotion) { if (towardPositive) it else -it }
+                                fadeIn(motionTween(Duration.short3, Ease.standard)) togetherWith slide
+                            }
+                        } else if (targetState == Page.Apps) {
                             slideInVertically(motionTween(Duration.medium2, Ease.emphasizedDecelerate)) { it } togetherWith
                                 fadeOut(motionTween(Duration.short3, Ease.standard))
                         } else if (initialState == Page.Apps) {
@@ -153,22 +175,27 @@ internal fun RinmadoApp(a: PaletteActivity, version: Int) {
 }
 
 // Ignore touches consumed by tiles, the keyboard, scrollable lists and widgets.
-private fun Modifier.gestures(a: PaletteActivity, clock: Boolean = false) =
+private fun Modifier.gestures(a: PaletteActivity, clock: Boolean = false, previewDrag: (Offset) -> Unit) =
     pointerInput(a, clock) {
         detectTapGestures(onTap = { if (clock) a.perform("clock") },
             onDoubleTap = { a.gesture(4) }, onLongPress = { a.overlay = Overlay.Edit })
     }.pointerInput(a) {
-        var delta = androidx.compose.ui.geometry.Offset.Zero
-        detectDragGestures(onDragStart = { delta = androidx.compose.ui.geometry.Offset.Zero },
+        var delta = Offset.Zero
+        detectDragGestures(onDragStart = { delta = Offset.Zero; previewDrag(Offset.Zero) },
             onDragEnd = {
                 val (x, y) = delta
-                if (maxOf(abs(x), abs(y)) > Size.touch.toPx())
-                    a.gesture(if (abs(y) > abs(x)) { if (y < 0) 0 else 1 } else if (x < 0) 2 else 3)
-            }) { _, change -> delta += change }
+                if (a.page == Page.Home && a.overlay == null && maxOf(abs(x), abs(y)) > Size.touch.toPx())
+                    a.gesture(swipeDirection(delta))
+                previewDrag(Offset.Zero)
+            }, onDragCancel = { previewDrag(Offset.Zero) }) { _, change ->
+            delta += change
+            previewDrag(if (a.page == Page.Home && a.overlay == null && a.gestureOpensBoard(swipeDirection(delta)))
+                boardDragOffset(delta, Size.boardSwipeTravel.toPx()) else Offset.Zero)
+        }
     }
 
 @Composable
-private fun ClockHeader(a: PaletteActivity, layout: LayoutOptions, wide: Boolean) {
+private fun ClockHeader(a: PaletteActivity, layout: LayoutOptions, wide: Boolean, previewDrag: (Offset) -> Unit) {
     val info by a.info.state.collectAsState()
     // A wallpaper may be bright at the clock even when its overall colour is dark.
     // Keep padding stable when the idle text shadow replaces the contrast surface.
@@ -184,7 +211,7 @@ private fun ClockHeader(a: PaletteActivity, layout: LayoutOptions, wide: Boolean
                 if (layout.face == 1) ClockStyle.Bold else ClockStyle.Light, wide, true, true,
                 info.now.format(DateTimeFormatter.ofPattern("M月d日")),
                 info.now.format(DateTimeFormatter.ofPattern("EEEE", java.util.Locale.JAPAN))),
-                Modifier.gestures(a, true).semantics { onClick("時計を開く") { a.perform("clock"); true } })
+                Modifier.gestures(a, true, previewDrag).semantics { onClick("時計を開く") { a.perform("clock"); true } })
         }
         info.agenda?.let { item ->
             Row(Modifier.fillMaxWidth().heightIn(min = Size.touch).clickable { a.open(item) },
@@ -214,6 +241,8 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
     val notices by a.notices.state.collectAsState()
     val info by a.info.state.collectAsState()
     val p = a.prefs
+    var boardDrag by remember { mutableStateOf(Offset.Zero) }
+    val previewDrag: (Offset) -> Unit = { if (!preview) boardDrag = it }
     val clearKeys = !home.editing && home.mode != AbcKeyboardMode.Fn && p.getBoolean("home.clearKeys", false)
     val left = p.getBoolean("boardLeft", true)
     val area = windowArea()
@@ -223,7 +252,7 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
         HomePlacement(externalOnly = !wide)
     }
     BackHandler(!preview && a.page == Page.Home && placement.selected >= 0) { placement.select(-1) }
-    LaunchedEffect(home.editing, a.page, a.overlay) { placement.select(-1) }
+    LaunchedEffect(home.editing, a.page, a.overlay) { placement.select(-1); boardDrag = Offset.Zero }
     val insets = WindowInsets.safeDrawing
     BoxWithConstraints(Modifier.fillMaxSize().pointerInput(placement) {
         awaitEachGesture {
@@ -238,18 +267,18 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
             var viewportTop by remember { mutableStateOf<Float?>(null) }
             Column(Modifier.width(width).fillMaxHeight()
                 .onGloballyPositioned { viewportTop = it.positionInRoot().y }
-                .semantics { isTraversalGroup = true }.gestures(a)
+                .semantics { isTraversalGroup = true }.gestures(a, previewDrag = previewDrag)
                 .verticalScroll(paneScroll, enabled = paneScroll.maxValue > 0).heightIn(min = maxHeight)
                 .padding(horizontal = Space.xs, vertical = Space.l).navigationBarsPadding(),
                 verticalArrangement = Arrangement.spacedBy(Space.l)) {
-                Box { if (!layout.low) ClockHeader(a, layout, true) }
+                Box { if (!layout.low) ClockHeader(a, layout, true, previewDrag) }
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                     // Board parts have no plate, even when typing or holding Fn.
                     CompositionLocalProvider(LocalClearWallpaper provides (layout.wall == 4)) {
                         HomeWidgets(placement, a.widgets, data?.event(), notices.items.size, preview,
                             scroll = paneScroll.takeIf { viewportTop != null }, viewportTop = viewportTop, onAction = a::perform)
                     }
-                    if (layout.low) ClockHeader(a, layout, true)
+                    if (layout.low) ClockHeader(a, layout, true, previewDrag)
                 }
             }
         }
@@ -260,7 +289,7 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
             // Dispose the inactive side immediately, including its gesture and accessibility targets.
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (home.editing) Results(a, home, false)
-                else BoxWithConstraints(Modifier.fillMaxSize().gestures(a)) {
+                else BoxWithConstraints(Modifier.fillMaxSize().gestures(a, previewDrag = previewDrag)) {
                     val columns = layout.columns.coerceIn(1, (maxWidth / Size.touch).toInt().coerceAtLeast(1))
                     val items = data?.quick().orEmpty().take(layout.count.coerceIn(0, 100))
                     // Large Fn labels grow the key rows. Leave room for two-line app names.
@@ -276,10 +305,10 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Column(Modifier.fillMaxWidth()) {
-                            if (!wide && !layout.low) ClockHeader(a, layout, false)
+                            if (!wide && !layout.low) ClockHeader(a, layout, false, previewDrag)
                             if (!wide && p.getBoolean("one.homeExternalWidgets", false))
                                 HomeWidgets(placement, a.widgets, data?.event(), notices.items.size, preview, onAction = a::perform)
-                            if (!wide && layout.low) { Spacer(Modifier.height(Space.xl)); ClockHeader(a, layout, false) }
+                            if (!wide && layout.low) { Spacer(Modifier.height(Space.xl)); ClockHeader(a, layout, false, previewDrag) }
                         }
                         Column(Modifier.fillMaxWidth()) {
                             if (p.getBoolean("home.showScene", false)) SuggestionChip(onClick = { a.settings("scenes") },
@@ -354,7 +383,7 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                 .semantics { isTraversalGroup = true }, content = content)
         }
         CompositionLocalProvider(LocalClearWallpaper provides (clearKeys && layout.wall == 4)) {
-            Row(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxSize().followBoardDrag(boardDrag)) {
                 if (wide && left) infoPane()
                 if (besideKeys && left) sideContent()
                 Column(Modifier.weight(1f).fillMaxHeight().semantics { isTraversalGroup = true },

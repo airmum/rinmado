@@ -11,7 +11,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 
@@ -21,22 +28,80 @@ import app.rinmado.palette.ui.theme.Space
 
 internal val settingsSecure = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn)
 
+private data class SettingsGroup(val title: String, val description: String, val icon: Int)
+
 private val groups = linkedMapOf(
-    "home" to ("見た目" to "配色、壁紙、時計、アプリ一覧"),
-    "input" to ("入力と検索" to "専用ABC、Fn、Web検索、ジェスチャー"),
-    "notifications" to ("通知" to "帯の表示とアプリごとの通知"),
-    "suggestions" to ("おすすめと学習" to "場面、検索対象、利用履歴"),
-    "widgets" to ("ウィジェット" to "内蔵・他社製の配置とおすすめウィジェット"),
-    "help" to ("ヘルプと復旧" to "配置の復旧、設定の引き継ぎ、ライセンス"),
+    "home" to SettingsGroup("見た目", "配色、壁紙、時計、アプリ一覧", R.drawable.setting_appearance),
+    "widgets" to SettingsGroup("ウィジェット", "内蔵・他社製の配置とおすすめ", R.drawable.setting_widgets),
+    "input" to SettingsGroup("入力と検索", "専用ABC、Fn、Web検索、ジェスチャー", R.drawable.setting_keyboard),
+    "notifications" to SettingsGroup("通知", "帯の表示とアプリごとの通知", R.drawable.action_notices),
+    "suggestions" to SettingsGroup("おすすめと学習", "場面、検索対象、利用履歴", R.drawable.setting_learning),
+    "help" to SettingsGroup("ヘルプと復旧", "配置の復旧、設定の引き継ぎ、ライセンス", R.drawable.setting_help),
 )
+
+@Composable
+private fun SettingsGroupRow(group: SettingsGroup, selected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        color = if (selected) colors.secondaryContainer else colors.surface,
+        contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().semantics { this.selected = selected },
+    ) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = Size.settingRow).padding(Space.s),
+            horizontalArrangement = Arrangement.spacedBy(Space.s),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(color = if (selected) colors.primaryContainer else colors.surfaceContainerHigh,
+                shape = MaterialTheme.shapes.medium) {
+                Icon(painterResource(group.icon), null, Modifier.padding(Space.xs).size(Size.icon),
+                    tint = if (selected) colors.onPrimaryContainer else colors.primary)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+                Text(group.title, style = MaterialTheme.typography.titleMedium)
+                Text(group.description, style = MaterialTheme.typography.bodySmall,
+                    color = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant)
+            }
+            Text("›", style = MaterialTheme.typography.headlineSmall)
+        }
+    }
+}
+
+@Composable
+private fun SearchGroup(title: String, content: @Composable () -> Unit) {
+    // Measure the results first. No heading or gap is placed for an empty group.
+    Layout(content = {
+        Text(title, Modifier.padding(horizontal = Space.m, vertical = Space.xs).semantics { heading() },
+            color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+        Column(content = { content() })
+    }, modifier = Modifier.fillMaxWidth()) { children, constraints ->
+        val loose = constraints.copy(minHeight = 0)
+        val body = children[1].measure(loose)
+        if (body.height == 0) {
+            layout(constraints.maxWidth, constraints.minHeight) {}
+        } else {
+            val heading = children[0].measure(loose)
+            val gap = Space.s.roundToPx()
+            val height = (heading.height + body.height + gap).coerceIn(constraints.minHeight, constraints.maxHeight)
+            layout(constraints.maxWidth, height) {
+                heading.placeRelative(0, 0)
+                body.placeRelative(0, heading.height)
+            }
+        }
+    }
+}
 
 @Composable
 internal fun SettingsScreen(
     a: PaletteActivity, apps: List<DeviceIndex.Entry>, initial: String,
     back: () -> Unit, board: () -> Unit, preview: Boolean = false,
 ) {
-    var page by rememberSaveable(initial) { mutableStateOf(a.settingsPosition?.page ?: initial) }
-    var query by rememberSaveable(initial) { mutableStateOf(a.settingsPosition?.query.orEmpty()) }
+    val restored = remember(initial) { a.settingsPosition }
+    var page by rememberSaveable(initial) { mutableStateOf(restored?.page ?: initial) }
+    var query by rememberSaveable(initial) { mutableStateOf(restored?.query.orEmpty()) }
+    var searchOpen by rememberSaveable(initial) { mutableStateOf(query.isNotEmpty()) }
     var revision by remember { mutableIntStateOf(0) }
     if (!preview) DisposableEffect(a) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -47,9 +112,7 @@ internal fun SettingsScreen(
             }
         }
         a.prefs.registerOnSharedPreferenceChangeListener(listener)
-        onDispose {
-            a.prefs.unregisterOnSharedPreferenceChangeListener(listener)
-        }
+        onDispose { a.prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     val settings = remember(a, revision, query, apps) {
         SettingsState(a, apps, query.trim(), a.prefs.all)
@@ -57,66 +120,83 @@ internal fun SettingsScreen(
 
     Surface(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
-            val wide = maxWidth >= Size.wide
+            val wide = maxWidth >= Size.wide && maxHeight >= Size.compactHeight &&
+                (LocalDensity.current.fontScale < 1.5f || maxWidth >= Size.wide + Size.settingsNavWidth / 2)
+            val navWidth = minOf(Size.settingsNavWidth, maxWidth * .38f)
             val parent = when {
-                query.isNotEmpty() -> page
+                query.isNotEmpty() || searchOpen -> page
                 page == "scenes" && initial != "scenes" -> "suggestions"
                 page.isNotEmpty() && !wide && page != initial -> ""
                 else -> null
             }
-            // A local function reference compares equal across different captured parents.
-            // Use a lambda so the dispatcher and the visible button follow the same page.
             val navigateUp: () -> Unit = {
                 if (parent == null) back() else {
                     query = ""
+                    searchOpen = false
                     page = parent
                 }
             }
-            @Composable fun panel(shownPage: String, shownQuery: String, shownSettings: SettingsState) {
+            @Composable fun panel(shownPage: String, shownQuery: String, shownSettings: SettingsState, showSearch: Boolean) {
                 val searching = shownQuery.isNotBlank()
-                val openBoard = {
-                    a.settingsPosition = PaletteActivity.SettingsPosition(page, query)
-                    board()
-                }
                 val selected = shownPage.ifEmpty { if (wide) "home" else "" }
-                Column {
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                val title = if (searching || selected == "" || wide) "設定" else groups[selected]?.title ?: "場面"
+                Column(Modifier.fillMaxSize()) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = Size.touch).padding(horizontal = Space.xs),
+                        verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = navigateUp) { Text("← 戻る") }
-                        Text(if (searching || selected == "") "設定" else groups[selected]?.first ?: "場面",
-                            style = MaterialTheme.typography.titleLarge)
+                        Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                        if (!wide && shownPage.isNotEmpty() && !showSearch && !searching) {
+                            TextButton(onClick = { searchOpen = true }) { Text("検索") }
+                        }
                     }
-                    if (shownPage.isEmpty() || wide || searching) {
+                    if (shownPage.isEmpty() || wide || searching || showSearch) {
                         OutlinedTextField(shownQuery, { query = it }, Modifier.fillMaxWidth().padding(horizontal = Space.m),
                             label = { Text("設定を検索") }, singleLine = true,
                             trailingIcon = { if (shownQuery.isNotEmpty()) TextButton({ query = "" }) { Text("消去") } })
                     }
+                    Spacer(Modifier.height(Space.xs))
                     Row(Modifier.weight(1f)) {
                         if (!searching && (wide || shownPage.isEmpty())) {
-                            Column((if (wide) Modifier.weight(1f) else Modifier.fillMaxWidth())
-                                .verticalScroll(rememberScrollState()).padding(vertical = Space.s)) {
-                                groups.forEach { (id, info) ->
-                                    SettingRow(SettingItem(info.first, info.second, SettingRowKind.Choice),
-                                        onClick = { page = id },
-                                        modifier = if (selected == id) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier)
+                            Column((if (wide) Modifier.width(navWidth) else Modifier.fillMaxWidth())
+                                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                .verticalScroll(rememberScrollState()).padding(Space.xs),
+                                verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+                                groups.forEach { (id, group) ->
+                                    SettingsGroupRow(group, selected == id) { page = id; searchOpen = false }
                                 }
                             }
                         }
                         if (selected.isNotEmpty() || searching) key(selected, searching) {
-                            val scroll = rememberScrollState()
-                            LaunchedEffect(shownQuery) { if (searching) scroll.scrollTo(0) }
-                            Column(Modifier.weight(1.65f).verticalScroll(scroll).padding(vertical = Space.s)) {
+                            val restoredScroll = restored?.takeIf { it.page == shownPage && it.query == shownQuery }?.scroll ?: 0
+                            val scroll = rememberScrollState(restoredScroll)
+                            LaunchedEffect(shownQuery) { if (searching && shownQuery != restored?.query) scroll.scrollTo(0) }
+                            val openBoard = {
+                                a.settingsPosition = PaletteActivity.SettingsPosition(page, query, scroll.value)
+                                board()
+                            }
+                            val openScenes = { query = ""; searchOpen = false; page = "scenes" }
+                            Column(Modifier.weight(1f).verticalScroll(scroll).padding(vertical = Space.s)) {
+                                if (wide && !searching) Text(groups[selected]?.title ?: "場面",
+                                    Modifier.padding(horizontal = Space.m, vertical = Space.xs).semantics { heading() },
+                                    style = MaterialTheme.typography.titleMedium)
                                 var empty by remember { mutableStateOf(false) }
                                 Column(Modifier.onSizeChanged { empty = it.height == 0 }) {
-                                    if (searching || selected == "home") shownSettings.AppearanceSettings()
-                                    if (searching || selected == "input") shownSettings.InputSettings()
-                                    if (searching || selected == "notifications") shownSettings.NoticeSettings()
-                                    if (searching || selected == "suggestions") shownSettings.SuggestionSettings {
-                                        query = ""
-                                        page = "scenes"
+                                    if (searching) {
+                                        SearchGroup(groups.getValue("home").title) { shownSettings.AppearanceSettings() }
+                                        SearchGroup(groups.getValue("widgets").title) { shownSettings.WidgetSettings(openBoard) }
+                                        SearchGroup(groups.getValue("input").title) { shownSettings.InputSettings() }
+                                        SearchGroup(groups.getValue("notifications").title) { shownSettings.NoticeSettings() }
+                                        SearchGroup(groups.getValue("suggestions").title) { shownSettings.SuggestionSettings(openScenes) }
+                                        SearchGroup(groups.getValue("help").title) { shownSettings.HelpSettings(openBoard) }
+                                    } else when (selected) {
+                                        "home" -> shownSettings.AppearanceSettings()
+                                        "input" -> shownSettings.InputSettings()
+                                        "notifications" -> shownSettings.NoticeSettings()
+                                        "suggestions" -> shownSettings.SuggestionSettings(openScenes)
+                                        "widgets" -> shownSettings.WidgetSettings(openBoard)
+                                        "help" -> shownSettings.HelpSettings(openBoard)
+                                        "scenes" -> shownSettings.SceneEditor()
                                     }
-                                    if (searching || selected == "widgets") shownSettings.WidgetSettings(openBoard)
-                                    if (searching || selected == "help") shownSettings.HelpSettings(openBoard)
-                                    if (!searching && selected == "scenes") shownSettings.SceneEditor()
                                 }
                                 if (searching && empty) Text("一致する設定はありません", Modifier.padding(Space.m))
                                 Spacer(Modifier.height(Space.xl))
@@ -127,8 +207,8 @@ internal fun SettingsScreen(
             }
             PredictivePage(!preview && parent != null && a.page == Page.Settings && a.overlay == null,
                 navigateUp, destination = {
-                    panel(parent.orEmpty(), "", SettingsState(a, apps, "", settings.saved))
-                }) { panel(page, query, settings) }
+                    panel(parent.orEmpty(), "", SettingsState(a, apps, "", settings.saved), false)
+                }) { panel(page, query, settings, searchOpen) }
         }
     }
 }

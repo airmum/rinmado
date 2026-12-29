@@ -53,8 +53,8 @@ class NavigationRegressionTest {
         }
     }
 
-    private fun action(a: PaletteActivity, label: String): () -> Boolean {
-        val root = (a.window.decorView as android.view.ViewGroup).descendants
+    private fun action(a: PaletteActivity, label: String, decor: android.view.View = a.window.decorView): () -> Boolean {
+        val root = (decor as android.view.ViewGroup).descendants
             .filterIsInstance<RootForTest>().first().semanticsOwner.rootSemanticsNode
         fun find(n: SemanticsNode): SemanticsNode? {
             val config = n.config
@@ -146,16 +146,82 @@ class NavigationRegressionTest {
         check(a.home.state.value.ime && a.home.state.value.value == value)
     }
 
+    @Test fun narrowSearchOffersLibraryInTheMoreMenu() = withActivity { a ->
+        a.home.begin(TextFieldValue("sample"))
+        a.setContent {
+            RinmadoTheme(Appearance.Light, Palette.Paper) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(1f, 2f)) {
+                    Field(a, a.home.state.collectAsState().value)
+                    if (a.overlay == Overlay.More) Options(a)
+                }
+            }
+        }
+        settle()
+        action(a, "その他、アプリ一覧")()
+        settle()
+        check(a.moreIncludesLibrary)
+        check(a.overlay == Overlay.More)
+        val dialog = checkNotNull(org.robolectric.shadows.ShadowDialog.getLatestDialog())
+        action(a, "アプリ一覧", checkNotNull(dialog.window).decorView)()
+        check(a.page == Page.Apps)
+    }
+
+    @Test fun settingsSearchWithNoMatchesShowsEmptyState() = withActivity { a ->
+        a.page = Page.Settings
+        a.settingsPosition = PaletteActivity.SettingsPosition("", "zzzz-unmatched-setting")
+        a.setContent {
+            RinmadoTheme(Appearance.Light, Palette.Paper) {
+                SettingsScreen(a, emptyList(), "", {}, {})
+            }
+        }
+        fun containsText(node: SemanticsNode): Boolean =
+            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "一致する設定はありません" } == true ||
+                node.children.any(::containsText)
+        fun visible(): Boolean {
+            val root = (a.window.decorView as android.view.ViewGroup).descendants
+                .filterIsInstance<RootForTest>().firstOrNull() ?: return false
+            return containsText(root.semanticsOwner.rootSemanticsNode)
+        }
+        repeat(20) {
+            if (!visible()) { Thread.sleep(10); settle(50) }
+        }
+        check(visible())
+    }
+
+    @Test fun builtinCatalogAddsOnlyTheChosenKindAndSupportedWidth() = withActivity { a ->
+        var chosen: Pair<String, BuiltinSize>? = null
+        a.setContent {
+            RinmadoTheme(Appearance.Light, Palette.Paper) {
+                BuiltinCatalog(3) { kind, size -> chosen = kind to size }
+            }
+        }
+        settle()
+        check(chosen == null)
+        action(a, "アナログ時計")()
+        check(chosen == ("analog" to BuiltinSize(2, 2)))
+        check(builtinDefaultSize("calendar", 3) == BuiltinSize(3, 3))
+    }
+
+    @Test fun boardDragFeedbackFollowsOnlyDominantAxisAndIsBounded() {
+        check(swipeDirection(androidx.compose.ui.geometry.Offset(-80f, 15f)) == 2)
+        check(swipeDirection(androidx.compose.ui.geometry.Offset(10f, 90f)) == 1)
+        check(boardDragOffset(androidx.compose.ui.geometry.Offset(-300f, 10f), 64f) ==
+            androidx.compose.ui.geometry.Offset(-64f, 0f))
+        check(boardDragOffset(androidx.compose.ui.geometry.Offset(6f, 90f), 64f) ==
+            androidx.compose.ui.geometry.Offset(0f, 30f))
+    }
+
     @Test fun widgetEditorReturnsToTheSettingsGroupThatOpenedIt() = withActivity(resume = true) { a ->
         a.settings()
-        a.settingsPosition = PaletteActivity.SettingsPosition("widgets", "")
+        a.settingsPosition = PaletteActivity.SettingsPosition("widgets", "", 108)
         a.go(Page.Board)
         settle()
         check(a.boardReturnToSettings)
         a.back()
         settle()
         check(a.page == Page.Settings)
-        check(a.settingsPosition?.page == "widgets")
+        check(a.settingsPosition?.page == "widgets" && a.settingsPosition?.scroll == 108)
         a.settings()
         check(a.settingsPosition == null)
     }

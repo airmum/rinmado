@@ -49,6 +49,12 @@ object Size {
     val clockDial: Dp = 160.dp
     val widgetMinimum: Dp = 144.dp // 8方向の48dpタッチ領域が重ならない最小辺
     val dialogContentHeight: Dp = 360.dp
+    val settingsNavWidth: Dp = 264.dp
+    val settingsStackedWidth: Dp = 400.dp
+    val widgetPreviewHeight: Dp = 112.dp
+    val widgetPreviewTall: Dp = 216.dp
+    val widgetCatalogColumn: Dp = 148.dp
+    val boardSwipeTravel: Dp = 64.dp
 }
 
 /** §7 の state layer と M3 の無効状態。 */

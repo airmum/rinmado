@@ -60,7 +60,7 @@ private fun LibraryGlyph() {
 
 @Composable
 internal fun MoreButton(a: PaletteActivity) {
-    IconButton(onClick = { a.overlay = Overlay.More }, modifier = Modifier.semantics { contentDescription = "その他" }) {
+    IconButton(onClick = { a.moreIncludesLibrary = false; a.overlay = Overlay.More }, modifier = Modifier.semantics { contentDescription = "その他" }) {
         Text("⋮", style = MaterialTheme.typography.titleLarge.overWallpaper())
     }
 }
@@ -94,7 +94,7 @@ internal fun Field(a: PaletteActivity, home: HomeState, inputOnly: Boolean = fal
         if (a.layer) a.finish() else vm.reset()
     }, { vm.change(TextFieldValue()) }, {
         a.chooseWeb(home.value.text)
-    }, { a.go(Page.Apps) }, a::enter, { a.overlay = Overlay.More }, autofocus = requestingIme, inputOnly = inputOnly,
+    }, { a.go(Page.Apps) }, a::enter, { hidden -> a.moreIncludesLibrary = hidden; a.overlay = Overlay.More }, autofocus = requestingIme, inputOnly = inputOnly,
         webIcon = { Icon(androidx.compose.ui.res.painterResource(R.drawable.search_external), null) }, libraryIcon = { LibraryGlyph() })
 }
 

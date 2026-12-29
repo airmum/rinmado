@@ -236,10 +236,11 @@ open class PaletteActivity : ComponentActivity() {
         message = null
         home.reset(layer && !prefs.getBoolean("shortcutABC", false))
     }
-    internal data class SettingsPosition(val page: String, val query: String)
+    internal data class SettingsPosition(val page: String, val query: String, val scroll: Int = 0)
     internal var settingsPosition: SettingsPosition? = null
     internal var boardReturnToSettings = false
         private set
+    internal var moreIncludesLibrary: Boolean = false
     internal var boardFrom: Int? = null
         private set
 
@@ -366,10 +367,16 @@ open class PaletteActivity : ComponentActivity() {
                 ?: say("Fn と文字の長押しで登録できます")
         }
     }
-    internal fun gesture(i: Int) {
+    private fun gestureCode(i: Int): Int {
         val key = "gesture.$i"
         val code = prefs.getInt(key, intArrayOf(1, 12, 2, 3, 8)[i])
-        when (if (code == 0 && prefs.getBoolean("$key.system", false)) 12 else code) {
+        return if (code == 0 && prefs.getBoolean("$key.system", false)) 12 else code
+    }
+    internal fun gestureOpensBoard(i: Int) = gestureCode(i) == 2
+
+    internal fun gesture(i: Int) {
+        val key = "gesture.$i"
+        when (gestureCode(i)) {
             0 -> perform("notices")
             1 -> go(Page.Apps)
             2 -> { go(Page.Board); boardFrom = i }

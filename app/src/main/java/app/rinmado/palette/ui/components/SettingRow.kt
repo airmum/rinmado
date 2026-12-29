@@ -25,6 +25,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import app.rinmado.palette.ui.theme.Alpha
@@ -55,6 +58,9 @@ fun SettingRow(
     } else {
         Modifier.clickable(enabled = item.enabled, role = Role.Button, onClick = onClick)
     }
+    val density = LocalDensity.current
+    val windowWidth = with(density) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val stacked = windowWidth < Size.settingsStackedWidth || density.fontScale >= 1.3f
     Row(
         modifier = modifier.fillMaxWidth().heightIn(min = Size.settingRow)
             .then(action).padding(horizontal = Space.m, vertical = Space.s),
@@ -66,6 +72,10 @@ fun SettingRow(
             if (item.description.isNotEmpty()) {
                 Text(item.description, style = MaterialTheme.typography.bodyMedium, color = secondaryText)
             }
+            if (stacked && item.kind == SettingRowKind.Choice && item.value.isNotEmpty()) {
+                Text(item.value, style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = enabledAlpha))
+            }
         }
         when (item.kind) {
             SettingRowKind.Toggle -> Switch(
@@ -74,12 +84,13 @@ fun SettingRow(
                 enabled = item.enabled,
             )
             SettingRowKind.Choice -> {
-                if (item.value.isNotEmpty()) {
+                if (!stacked && item.value.isNotEmpty()) {
                     Text(
                         item.value,
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = secondaryText,
+                        modifier = Modifier.weight(0.7f),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = enabledAlpha),
+                        textAlign = TextAlign.End,
                     )
                 }
                 Canvas(Modifier.size(Size.icon)) {
