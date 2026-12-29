@@ -4,9 +4,9 @@
 
 Rinmado は、日本語のアプリ名をローマ字で探せる Android ランチャーです。ホームには専用の ABC キーボードが常にあり、入力していないときは検索欄で通知を確認できます。折りたたみ端末の内画面では、時計や予定と検索欄を左右に並べられます。
 
-**Android 13 以降 · 日本語 UI · 正式版 0.2.2-preview.1（92）**　単色と壁紙の待機透過、内蔵部品の文字表示とABC押下位置を改善しました。通知の表示制限は移行時も保持します。　[English quick start](#english-quick-start)
+**Android 13 以降 · 日本語 UI · 正式配布版 0.3.0-preview.1（93）**　内蔵アナログ時計・月間カレンダー・電池残量、待機透過、壁紙選択、おすすめの安定表示、Web検索とウィジェット操作を改善しました。通知の表示制限は移行時も保持します。　[English quick start](#english-quick-start)
 
-[Obtainium に追加](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.rinmado.palette%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fairmum%2Frinmado%22%2C%22author%22%3A%22airmum%22%2C%22name%22%3A%22Rinmado%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22sortMethodChoice%5C%22%3A%5C%22date%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22Rinmado-%5B0-9.%5D%2B%5B.%5Dapk%24%5C%22%7D%22%7D) · [正式版 APK](https://github.com/airmum/rinmado/releases/download/v0.2.1/Rinmado-0.2.1.apk) · [リリース情報](https://github.com/airmum/rinmado/releases/tag/v0.2.2-preview.1) · [配布版のソース](https://github.com/airmum/rinmado/tree/v0.2.2-preview.1) · [SHA-256](https://github.com/airmum/rinmado/releases/download/v0.2.1/SHA256SUMS.txt)
+[Obtainium に追加](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.rinmado.palette%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fairmum%2Frinmado%22%2C%22author%22%3A%22airmum%22%2C%22name%22%3A%22Rinmado%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22sortMethodChoice%5C%22%3A%5C%22date%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22Rinmado-%5B0-9.%5D%2B%5B.%5Dapk%24%5C%22%7D%22%7D) · [正式版 APK](https://github.com/airmum/rinmado/releases/download/v0.3.0-preview.1/Rinmado-0.3.0.apk) · [リリース情報](https://github.com/airmum/rinmado/releases/tag/v0.3.0-preview.1) · [配布版のソース](https://github.com/airmum/rinmado/tree/v0.3.0-preview.1) · [SHA-256](https://github.com/airmum/rinmado/releases/download/v0.3.0-preview.1/SHA256SUMS.txt)
 
 > **通知へのアクセスは任意です。** 許可すると、初期設定では通知本文がホームに表示されます。認証コードや金額を自動で伏せる機能はありません。[本文を隠す方法](#通知の表示範囲)
 
@@ -29,7 +29,7 @@ Rinmado は、日本語のアプリ名をローマ字で探せる Android ラン
 
 Android でこのページ上部の「Obtainium に追加」を開き、内容を確認して登録します。アプリ一覧を下に引いて更新を確認してください。
 
-手動で登録する場合は、[Obtainium](https://obtainium.imranr.dev/) に `https://github.com/airmum/rinmado` を追加し、「プレリリースを含める」をオフにします。並び順は公開日順、APKフィルターは `Rinmado-[0-9.]+[.]apk$`、アプリIDは `app.rinmado.palette` です。今回の配布ファイルは `Rinmado-0.2.2.apk`、アプリ内の版名は `0.2.2-preview.1`（92）です。
+手動で登録する場合は、[Obtainium](https://obtainium.imranr.dev/) に `https://github.com/airmum/rinmado` を追加し、「プレリリースを含める」をオフにします。並び順は公開日順、APKフィルターは `Rinmado-[0-9.]+[.]apk$`、アプリIDは `app.rinmado.palette` です。今回の配布ファイルは `Rinmado-0.3.0.apk`、アプリ内の版名は `0.3.0-preview.1`（93）です。
 
 **「Rinmado 検証」「Rinmado 試用版」をお使いの方へ**　正式版は別アプリです。試用版を残したまま正式版をインストールし、Obtainium の登録先も正式版に切り替えてください。設定は「ヘルプと復旧」で書き出して取り込めます。ウィジェットの配置や起動履歴、権限は引き継がれません。試用版自身への固定やキー割り当ては、正式版のアプリ一覧から設定し直してください。通知アクセスを許可する前に、正式版の表示が「Rinmado 通知プレビュー」であることを確認してください。
 
@@ -59,11 +59,11 @@ Android でこのページ上部の「Obtainium に追加」を開き、内容�
 | 操作 | 使い方 |
 |---|---|
 | 検索結果から開く | 入力欄のすぐ上が先頭候補です。名前や別名の完全一致を優先し、次に Rinmado からよく開くアプリを並べます。 |
-| アプリ一覧を開く | 検索欄の右の9点ボタンをタップ。入力欄が狭いと「⋮」→「アプリ一覧」から開けます。キーボードが隠れ、右端の頭文字をタップして移動できます。絞り込みのない一覧の先頭で下にスワイプするか、一覧で Rinmado をタップするとホームに戻ります。 |
+| アプリ一覧を開く | 検索欄の右の9点ボタンをタップ。ホームで入力欄が狭い場合は入力をやめ、待機中の9点ボタンから開けます。検索ショートカットでは「⋮」→「アプリ一覧」から開けます。キーボードが隠れ、右端の頭文字をタップして移動できます。絞り込みのない一覧の先頭で下にスワイプするか、一覧で Rinmado をタップするとホームに戻ります。 |
 | ショートカットを使う | Fn を押すとキーに操作名とアイコンが現れます。Fn が有効な間に文字キーを長押しすると、割り当てを変更できます。 |
 | ウィジェット画面を開く | 割り当てた方向にスワイプし、逆方向にスワイプするとホームに戻ります。縦方向はスクロールの端から操作します。余白の長押しで配置を編集できます。 |
 | ウィジェットを動かす | ホーム上で長押ししたまま移動します。枠の丸をドラッグするとサイズが変わり、指を離すと保存されます。余白をタップすると枠が消えます。 |
-| ウィジェットを追加する | 「⋮」→「ウィジェット」→「追加」から選び、「完了」で保存します。外画面でも他社製のものを使うには「設定」→「おすすめと学習」→「外画面のウィジェット」をオンにします。 |
+| ウィジェットを追加する | 「⋮」→「ウィジェット」を開き、余白の長押しで編集して「追加」から選び、「完了」で保存します。外画面でも他社製のものを使うには「設定」→「ウィジェット」→「外画面のウィジェット」をオンにします。 |
 | 配色やキーを変える | 「⋮」→「設定」を開きます。明暗と配色は「見た目」、キーの押し心地や振動は「入力と検索」で変更できます。 |
 
 「設定」→「おすすめと学習」→「Rinmado のおすすめ表示」で、今の場面での扱いを選べます。初期設定は「除外」です。「固定」でおすすめの先頭グループに置き、「自動」でほかのアプリと同じ並び順に戻せます。どの設定でも一覧と検索には表示します。
@@ -72,7 +72,7 @@ Android でこのページ上部の「Obtainium に追加」を開き、内容�
 
 端末のキーボードが表示されない場合、変換中を除いて約1.5秒で専用ABCに戻ります。アプリ一覧の絞り込み中に戻るか、一覧の先頭で下にスワイプすると、まず絞り込みを解除します。
 
-### 0.3の開発版で追加した設定と操作
+### 0.3で追加した設定と操作
 
 - 待機透過ではキーと検索・通知欄の背景も消せます。「見た目」からAndroidの壁紙選択画面を開けます。通知詳細では「元アプリで開く」を延期などより先に配置します。
 - Bluetooth・Wi-Fiの接続を取得できない場合は通常のおすすめを表示し、場面固有の学習を保留します。アプリ単位の一般的な利用回数と短い検索語の学習は継続します。外部のおすすめウィジェットは更新時に単発で接続を確認します。
@@ -93,7 +93,7 @@ Android でこのページ上部の「Obtainium に追加」を開き、内容�
 
 ## データと権限
 
-0.3の開発版では、端末内の候補がないことが確定すると、先頭のWeb検索先が「検索 ↵」で強調され、Enterでその検索先を開けます。入力欄の外向き矢印では別の検索先やリンクを選べます。URL形式の文字列を入力した場合や候補確定前に決定した場合は選択画面を開きます。
+0.3では、端末内の候補がないことが確定すると、先頭のWeb検索先が「検索 ↵」で強調され、Enterでその検索先を開けます。入力欄の外向き矢印では別の検索先やリンクを選べます。URL形式の文字列を入力した場合や候補確定前に決定した場合は選択画面を開きます。
 
 端末内だけで使うには「設定」→「入力と検索」→「Web検索先」で選択をすべて外してください。
 
@@ -128,10 +128,10 @@ Android 15 の仮想端末で動作確認しています。Galaxy Z Fold8 実機
 
 Rinmado is an Android launcher with a built-in keyboard. Type `ka` to find Japanese app names such as カメラ (Camera) and カレンダー (Calendar). On a foldable, you can search alongside your widgets. **The interface is in Japanese.**
 
-1. On Android 13 or later, [download the APK](https://github.com/airmum/rinmado/releases/tag/v0.2.2-preview.1) and open **Rinmado**. The trial is a separate app. You can keep your current launcher. For updates, add [Rinmado to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.rinmado.palette%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fairmum%2Frinmado%22%2C%22author%22%3A%22airmum%22%2C%22name%22%3A%22Rinmado%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22sortMethodChoice%5C%22%3A%5C%22date%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22Rinmado-%5B0-9.%5D%2B%5B.%5Dapk%24%5C%22%7D%22%7D).
+1. On Android 13 or later, [download the APK](https://github.com/airmum/rinmado/releases/tag/v0.3.0-preview.1) and open **Rinmado**. The trial is a separate app. You can keep your current launcher. For updates, add [Rinmado to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.rinmado.palette%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fairmum%2Frinmado%22%2C%22author%22%3A%22airmum%22%2C%22name%22%3A%22Rinmado%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22sortMethodChoice%5C%22%3A%5C%22date%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22Rinmado-%5B0-9.%5D%2B%5B.%5Dapk%24%5C%22%7D%22%7D).
 2. Tap the nine-dot icon or **⋮ → アプリ一覧** to browse apps. Swipe down at the top to clear a filter, then again to return home. Touch and hold a widget to move it, then drag a handle to resize it.
 3. Notification access is optional. If granted, message text appears by default, including verification codes. To hide it, turn off **⋮ → 設定 → 通知 → 通知の本文を表示**.
-4. In the 0.3 development version, when there are no local matches, Enter opens the first enabled web search provider. The external-search icon opens the provider and link chooser. For local search only, deselect all providers under **⋮ → 設定 → 入力と検索 → Web検索先**.
+4. In 0.3, when there are no local matches, Enter opens the first enabled web search provider. The external-search icon opens the provider and link chooser. For local search only, deselect all providers under **⋮ → 設定 → 入力と検索 → Web検索先**.
 
 [Feedback in English is welcome](https://github.com/airmum/rinmado/issues). Please keep personal data and notification content out of public comments.
 
@@ -140,7 +140,7 @@ Rinmado is an Android launcher with a built-in keyboard. Type `ka` to find Japan
 <details>
 <summary>標準版を自分でビルドする</summary>
 
-この案内はタグ [`v0.2.2-preview.1`](https://github.com/airmum/rinmado/tree/v0.2.2-preview.1) の内容に対応しています。タグのソースを取得し、JDK 17、Android SDK Platform 36、Build Tools 35.0.0 と 36.0.0 を用意し、`JAVA_HOME` と `ANDROID_HOME` を設定します。
+この案内はタグ [`v0.3.0-preview.1`](https://github.com/airmum/rinmado/tree/v0.3.0-preview.1) の内容に対応しています。タグのソースを取得し、JDK 17、Android SDK Platform 36、Build Tools 35.0.0 と 36.0.0 を用意し、`JAVA_HOME` と `ANDROID_HOME` を設定します。
 
 - 標準版のビルド　`bash build.sh` で未署名の APK を作成します。配布版の更新には同じ署名が必要です。
 - テストとビルド　`bash tools/ci.sh`。詳細は[ビルドと署名の手順](docs/releases.md)を参照してください。
