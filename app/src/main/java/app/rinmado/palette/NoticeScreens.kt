@@ -100,31 +100,6 @@ internal fun NoticeBand(
         autoAdvance = state.autoAdvance)
 }
 
-@Composable
-internal fun NoticePane(activity: PaletteActivity, onShowAll: () -> Unit, modifier: Modifier = Modifier) {
-    val state by activity.notices.state.collectAsState()
-    if (!state.enabled || state.items.isEmpty()) return
-    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.clickable(onClick = onShowAll).padding(horizontal = Space.s, vertical = Space.xs)) {
-            Text("通知　全${state.items.size}件", style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary)
-            state.items.take(4).forEach { item ->
-                Row(Modifier.heightIn(min = Size.touch), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    Box(Modifier.size(Size.noticeIcon)) { NoticeIcon(item.pkg()) }
-                    Column {
-                        Text(item.name(), style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                        Text(item.text().ifBlank { item.reason() }, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (item.text().isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
-                    }
-                }
-            }
-        }
-    }
-}
-
 private fun openOriginal(activity: PaletteActivity, item: Item): Boolean {
     if (NoticeListener.current(activity, item) == null) return false
     if (item.canOpen()) return activity.launchOnce { NoticeListener.open(activity, item) }

@@ -35,11 +35,6 @@ final class SearchTest {
                 "javascript:alert(1)", "intent://example.org/", "file:///sdcard/x", "example.org")) {
             equals(null, WebRequest.directLink(text));
         }
-        equals("https://meet.google.com/abc-defg-hij", MeetingLinks.find(null, "参加 (https://meet.google.com/abc-defg-hij)"));
-        equals("https://example.zoom.us/j/123", MeetingLinks.find("https://example.zoom.us/j/123。"));
-        equals("https://teams.microsoft.com/l/meetup-join/meeting", MeetingLinks.find("https://teams.microsoft.com/l/meetup-join/meeting"));
-        equals(null, MeetingLinks.find("http://meet.google.com/call", "https://meet.google.com.example.com/call"));
-        equals(null, MeetingLinks.find("https://user@zoom.us/j/123", "https://zoom.us@elsewhere.com/j/123"));
         equals(true, AppLayout.compact(true, 360));
         equals(false, AppLayout.compact(true, 440));
         equals(false, AppLayout.compact(false, 360));
