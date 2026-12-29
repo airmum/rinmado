@@ -55,7 +55,9 @@ final class SearchEngine {
         }
     }
 
-    record Results(List<Entry> entries, Habits.Scene scene, Set<String> hidden, Set<String> pins) {}
+    record Results(List<Entry> entries, HabitSettings.Selection selection, Set<String> hidden, Set<String> pins) {
+        Habits.Scene scene() { return selection.scene(); }
+    }
 
     Results find(List<Match.Indexed<Entry>> snapshot, String query, boolean library, int mode,
             List<Habits.Use> local, int historyVersion) throws InterruptedException {
@@ -63,7 +65,8 @@ final class SearchEngine {
         try {
             var now = ZonedDateTime.now();
             long time = now.toInstant().toEpochMilli();
-            var scene = HabitSettings.activeScene(habits, prefs, now);
+            var selection = HabitSettings.resolve(habits, prefs, now);
+            var scene = selection.scene();
             var hidden = habits.hidden(scene.id());
             var pins = habits.pinned(scene.id());
             boolean browsing = query.isBlank();
@@ -95,8 +98,22 @@ final class SearchEngine {
                     useCounts, true));
             }
             String answer = Calculation.answer(query);
-            if (answer != null) found.add(0, new Entry("calc", answer, "", Kind.CALC, null, null));
-            return new Results(found, scene, hidden, pins);
+            if (answer != null) {
+                // A calculation-like literal can also be the exact name or alias of an app.
+                // Keep those existing matches ahead of the calculation. "=" remains an
+                // explicit arithmetic request, and every other result keeps its original order.
+                int at = 0;
+                String literal = Match.normalized(query);
+                if (!literal.startsWith("=")) {
+                    for (int i = 0; i < found.size(); i++) {
+                        var entry = found.get(i);
+                        if (entry.kind() == Kind.APP && (literal.equals(Match.normalized(entry.title()))
+                                || literal.equals(Match.normalized(entry.alias())))) at = i + 1;
+                    }
+                }
+                found.add(at, new Entry("calc", answer, "", Kind.CALC, null, null));
+            }
+            return new Results(found, selection, hidden, pins);
         } finally { Trace.endSection(); }
     }
 }

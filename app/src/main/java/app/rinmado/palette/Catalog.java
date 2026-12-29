@@ -53,7 +53,11 @@ public final class Catalog {
         engine = new SearchEngine(prefs, habits);
     }
 
-    public record Data(List<Entry> all, List<Entry> quick, Entry event, String scene, boolean unavailable) {}
+    public record Data(List<Entry> all, List<Entry> quick, Entry event, String scene, boolean unavailable, String sceneReason) {
+        public Data(List<Entry> all, List<Entry> quick, Entry event, String scene, boolean unavailable) {
+            this(all, quick, event, scene, unavailable, "通常");
+        }
+    }
 
     void invalidate() {
         base = search = previous = List.of();
@@ -89,7 +93,7 @@ public final class Catalog {
         needsSources = true;
         if (!clockTick) prepareSearch();
         return new Data(all.entries(), quick.entries(), events.isEmpty() || !canReadEvents() ? null : events.get(0),
-                quick.scene().id(), incomplete);
+                quick.scene().id(), incomplete, quick.selection().reason());
     }
 
     interface Source { void read(List<Entry> entries); }

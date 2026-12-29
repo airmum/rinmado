@@ -20,7 +20,7 @@ import app.rinmado.palette.ui.components.InlineMessageData
 import app.rinmado.palette.ui.theme.*
 
 internal enum class Page { Home, Apps, Detail, Settings, Board }
-internal enum class Overlay { More, Notices, Edit, Web, Options, Alias, Fn, Torch }
+internal enum class Overlay { More, Notices, Edit, Web, Options, Alias, Forget, Fn, Torch }
 
 open class PaletteActivity : ComponentActivity() {
     class SearchShortcut : PaletteActivity()
@@ -49,6 +49,7 @@ open class PaletteActivity : ComponentActivity() {
     internal var message by mutableStateOf<InlineMessageData?>(null)
     internal var session by mutableIntStateOf(0)
     private var active = false
+    private var stopSceneMonitor: (() -> Unit)? = null
     private val guard = Runnable { secure() }
     private var launched = false
     private var externalInFlight = false
@@ -136,6 +137,7 @@ open class PaletteActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         active = true
+        stopSceneMonitor = SceneConnections.observe(this, ::changed)
         externalInFlight = false
         if (launched) reset()
         secure()
@@ -146,6 +148,8 @@ open class PaletteActivity : ComponentActivity() {
     }
     override fun onPause() {
         active = false
+        stopSceneMonitor?.invoke()
+        stopSceneMonitor = null
         home.cancelEnter()
         NoticeListener.observers.remove(guard)
         controls.stop()

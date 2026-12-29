@@ -117,7 +117,15 @@ internal fun BoardPage(board: WidgetBoard, onClose: () -> Unit) {
                 }
             }
         }) {
-        HomeWidgets(placement, board, info.agenda, notices.items.size, onAction = a::perform)
+        val state by board.model.state.collectAsState()
+        if (state.grid?.items?.isEmpty() == true && state.message == null) {
+            Column(Modifier.fillMaxWidth().heightIn(min = area.height / 2), verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("長押ししてウィジェットを追加", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = ::startEditing) { Text("ウィジェットを追加") }
+            }
+        }
+        HomeWidgets(placement, board, info.agenda, notices.items.size, scroll = scroll, onAction = a::perform)
     }
 }
 
@@ -360,11 +368,19 @@ private fun EditorGrid(board: WidgetBoard, grid: BoardGrid, state: BoardState, s
     }
 }
 
+internal fun widgetScrollDirection(edges: Int, position: Float, viewport: Int, band: Float): Int = when {
+    edges != BoardGrid.MOVE && edges and (BoardGrid.TOP or BoardGrid.BOTTOM) == 0 -> 0
+    viewport <= 0 -> 0
+    position < band -> -1
+    position > viewport - band -> 1
+    else -> 0
+}
+
 @Composable
 internal fun EditorTile(
     board: WidgetBoard, grid: BoardGrid, state: BoardState, index: Int, start: Tile,
     cell: Int, row: Int, gap: Int, scroll: ScrollState?, viewport: Int, adjust: () -> Unit,
-    home: HomePlacement? = null, tap: (() -> Unit)? = null,
+    home: HomePlacement? = null, tap: (() -> Unit)? = null, scrollBase: Float = 0f,
     liveContent: (@Composable () -> Unit)? = null,
 ) {
     val density = LocalDensity.current
@@ -419,22 +435,16 @@ internal fun EditorTile(
         active = false
         if (home == null) board.model.preview(null, null) else home.preview = null
     }
-    if (active && scroll != null) {
+    if (active && scroll != null && viewport > 0) {
         val band = with(density) { Size.touch.toPx() }.coerceAtMost(viewport / 4f)
         val y = when {
             edges and BoardGrid.TOP != 0 -> start.y().toFloat()
             edges and BoardGrid.BOTTOM != 0 -> (start.y() + start.h()).toFloat()
             else -> start.y() + start.h() / 2f
         } * row + amount.y
-        val direction by remember(scroll, edges, y, viewport, band) {
+        val direction by remember(scroll, edges, y, viewport, band, scrollBase) {
             derivedStateOf {
-                val position = y - scroll.value
-                when {
-                    edges != BoardGrid.MOVE && edges and (BoardGrid.TOP or BoardGrid.BOTTOM) == 0 -> 0
-                    position < band -> -1
-                    position > viewport - band -> 1
-                    else -> 0
-                }
+                widgetScrollDirection(edges, y + scrollBase - scroll.value, viewport, band)
             }
         }
         LaunchedEffect(direction) {

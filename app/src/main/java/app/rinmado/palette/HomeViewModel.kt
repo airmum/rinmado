@@ -36,6 +36,8 @@ internal data class HomeState(
 
 internal fun interface Finder { fun find(query: String): List<Entry> }
 
+internal const val ENTER_WINDOW_MS = 800L
+
 // Publish on the UI thread only. A queued index refresh must finish before a new search.
 internal class HomeViewModel(private val injected: Finder? = null) : ViewModel() {
     private val worker = Executors.newSingleThreadExecutor()
@@ -71,7 +73,7 @@ internal class HomeViewModel(private val injected: Finder? = null) : ViewModel()
                     if (job == loadId) {
                         if (NoticeListener.includeNew(model.prefs, packages)) NoticeListener.changed()
                         catalog.value = if (data.event() != null && !model.canReadEvents())
-                            Catalog.Data(data.all(), data.quick(), null, data.scene(), data.unavailable())
+                            Catalog.Data(data.all(), data.quick(), null, data.scene(), data.unavailable(), data.sceneReason())
                         else data
                         current = current.copy(catalogWarning =
                             if (data.unavailable()) "一部の検索先を読み込めませんでした" else null)
@@ -93,13 +95,27 @@ internal class HomeViewModel(private val injected: Finder? = null) : ViewModel()
     }
     fun record(entry: Entry, query: String) {
         val model = source ?: return
-        val scene = catalog.value?.scene() ?: "default"
-        val time = System.currentTimeMillis()
+        val now = java.time.ZonedDateTime.now()
+        val choice = HabitSettings.resolve(model.habits, model.prefs, now)
+        val displayed = catalog.value
+        // Recheck at the time of the launch. The displayed catalog may predate a connection change.
+        val scene = if (displayed?.scene() == choice.scene().id() && displayed.sceneReason() == choice.reason())
+            choice.learningScene() else ""
+        val time = now.toInstant().toEpochMilli()
         worker.execute {
             if (model.prefs.getBoolean("rememberLaunches", true))
                 model.habits.record(entry.id(), entry.icon().packageName, time, scene, Habits.shortQuery(query))
         }
     }
+    fun forgetPackage(packageName: String, complete: () -> Unit) {
+        val model = source ?: return
+        // Serialize the removal with previously queued launch records.
+        worker.execute {
+            model.habits.resetPackage(packageName)
+            main.post(complete)
+        }
+    }
+
     fun reset(ime: Boolean = false) {
         generation++
         pending = null
@@ -156,7 +172,7 @@ internal class HomeViewModel(private val injected: Finder? = null) : ViewModel()
                     if (revoked) {
                         pending = null
                         if (agenda != null) catalog.value = Catalog.Data(agenda.all(), agenda.quick(), null,
-                            agenda.scene(), agenda.unavailable())
+                            agenda.scene(), agenda.unavailable(), agenda.sceneReason())
                     }
                     if (partial || revoked)
                         current = current.copy(catalogWarning = "一部の検索先を読み込めませんでした")
@@ -204,7 +220,7 @@ internal class HomeViewModel(private val injected: Finder? = null) : ViewModel()
             return
         }
         if (pending != null) return
-        val deadline = android.os.SystemClock.uptimeMillis() + SearchSession.ENTER_WINDOW_MS
+        val deadline = android.os.SystemClock.uptimeMillis() + ENTER_WINDOW_MS
         val request = Pending(current.selected?.id(), deadline, action)
         pending = request
         main.postAtTime({

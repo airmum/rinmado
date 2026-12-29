@@ -52,7 +52,7 @@ internal fun keyReturn(feel: Int): FiniteAnimationSpec<Float> = when {
 
 /** ウィジェットのドラッグ後スナップ。 */
 fun <T> dragSpring(): FiniteAnimationSpec<T> =
-    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
+    if (!ValueAnimator.areAnimatorsEnabled()) snap() else spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
 
 /**
  * 端末の「アニメーションを減らす」（ANIMATOR_DURATION_SCALE）が 0 かどうか。

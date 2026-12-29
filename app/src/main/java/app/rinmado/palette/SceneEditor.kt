@@ -26,13 +26,15 @@ private fun timeLabel(minute: Int) = String.format(Locale.ROOT, "%02d:%02d", min
 internal fun SettingsState.SceneEditor() {
     val habits = a.model.habits
     val scenes = habits.scenes()
-    val current = HabitSettings.activeScene(habits, prefs, ZonedDateTime.now())
+    val selection = HabitSettings.resolve(habits, prefs, ZonedDateTime.now())
+    val current = selection.scene()
+    val currentLabel = if (selection.confirmed()) current.name() else "${current.name()}（接続未確認）"
     val ids = listOf("auto", "default") + scenes.map { it.id() }
     val labels = listOf("自動", "通常") + scenes.map { it.name() }
     SettingsChoice("今の場面", "手動で選ぶと自動切替が止まります", labels,
         ids.indexOf(prefs.getString("activeScene", "auto"))) { update { putString("activeScene", ids[it]) } }
     var rules by remember { mutableStateOf<Habits.Scene?>(null) }
-    Action("pin: hide:", "固定と除外", "この場面のおすすめを編集します", current.name()) { rules = current }
+    Action("pin: hide:", "固定と除外", "この場面のおすすめを編集します", currentLabel) { rules = current }
     rules?.let { scene ->
         var search by remember { mutableStateOf("") }
         AlertDialog(onDismissRequest = { rules = null }, properties = settingsSecure,

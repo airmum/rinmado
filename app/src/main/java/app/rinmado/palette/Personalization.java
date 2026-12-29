@@ -98,6 +98,22 @@ final class Personalization {
         }
     }
 
+    /** Clear package-level learning, including every launcher component of the package. */
+    void resetPackage(String packageName) {
+        synchronized (HISTORY_LOCK) {
+            var retained = localHistoryLocked(System.currentTimeMillis()).stream()
+                    .filter(event -> !packageName.equals(event.packageName())).toList();
+            var edit = prefs.edit();
+            for (String key : prefs.getAll().keySet()) {
+                if (key.startsWith("usage:") && KeyInput.belongsTo(key.substring("usage:".length()), packageName))
+                    edit.remove(key);
+            }
+            recent = List.copyOf(retained);
+            historySource = encode(retained);
+            edit.putString("habitHistory", historySource).apply();
+        }
+    }
+
     List<Habits.Scene> scenes() {
         var scenes = new ArrayList<Habits.Scene>();
         JSONArray saved = array("scenes");

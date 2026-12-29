@@ -235,6 +235,17 @@ internal fun Options(a: PaletteActivity) {
             dismissButton = { TextButton(onClick = dismiss) { Text("取消") } })
         return
     }
+    if (menu == Overlay.Forget && app != null) {
+        SettingsConfirm("学習を消去", "「${app.title()}」と同じパッケージの起動履歴、回数、短い検索語を消去します。別名、固定・除外、通知の設定は残ります。元に戻せません。",
+            "消去", dismiss) {
+            a.home.forgetPackage(app.icon().packageName) {
+                RecommendedWidget.refresh(a)
+                a.changed()
+                a.say("アプリの学習を消去しました")
+            }
+        }
+        return
+    }
     val choices = linkedMapOf<String, () -> Unit>()
     val title = when (menu) {
         Overlay.More -> {
@@ -261,6 +272,7 @@ internal fun Options(a: PaletteActivity) {
                 }
             }
             choices["別名を編集"] = { a.overlay = Overlay.Alias }
+            choices["学習を消去"] = { a.overlay = Overlay.Forget }
             choices["アプリ情報"] = { a.launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 ("package:" + app.icon().packageName).toUri())) }
             app.title()

@@ -7,9 +7,6 @@ import android.bluetooth.BluetoothProfile
 import android.content.*
 import android.content.pm.PackageManager
 import android.net.wifi.WifiManager
-import androidx.compose.runtime.*
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.*
 
 
@@ -18,6 +15,7 @@ internal fun Context.allowed(permission: String) =
 
 internal fun sceneChip(scene: Habits.Scene, reason: String, order: String): String {
     val basic = "${scene.name()}・$order"
+    if (reason == "接続未確認") return "${scene.name()}・接続未確認・$order"
     if (scene.id() == "default" || order != "よく開く順") return basic
     fun hour(minute: Int) = if (minute % 60 == 0) (minute / 60).toString()
         else "${minute / 60}時${minute % 60}分"
@@ -34,34 +32,79 @@ internal fun sceneChip(scene: Habits.Scene, reason: String, order: String): Stri
     return "${scene.name()}・${condition}に$order"
 }
 
-/** Names stay in memory while the screen is active. No timestamps, addresses or connection log. */
+/** A missing name and a confirmed empty result have different meanings. */
+internal data class ConnectedNames(val names: Set<String> = emptySet(), val complete: Boolean = false) {
+    fun match(name: String?): ConnectionMatch = when {
+        name.isNullOrEmpty() -> ConnectionMatch.No
+        name in names -> ConnectionMatch.Yes
+        complete -> ConnectionMatch.No
+        else -> ConnectionMatch.Unknown
+    }
+
+    companion object {
+        val Disconnected = ConnectedNames(complete = true)
+    }
+}
+
+internal enum class ConnectionMatch { Yes, No, Unknown }
+
+internal data class ConnectionSnapshot(
+    val bluetooth: ConnectedNames = ConnectedNames(),
+    val wifi: ConnectedNames = ConnectedNames(),
+) {
+    companion object {
+        val Unknown = ConnectionSnapshot()
+    }
+}
+
+private data class ConnectionNeeds(val bluetooth: Boolean, val wifi: Boolean) {
+    val any get() = bluetooth || wifi
+}
+
+/** One foreground monitor per process. Connection names are held only in memory. */
 @SuppressLint("MissingPermission")
 internal object SceneConnections {
-    @Volatile private var profiles: Map<Int, Set<String>> = emptyMap()
-    @Volatile private var wifi: String? = null
+    @Volatile private var foreground = ConnectionSnapshot.Unknown
+    private var monitor: Monitor? = null
+    private val profileKinds = listOf(BluetoothProfile.A2DP, BluetoothProfile.HEADSET, BluetoothProfile.LE_AUDIO)
 
-    @JvmStatic
-    fun matches(c: Context, p: SharedPreferences, id: String): Boolean {
-        val bt = p.getString("scene.bt:$id", null)
-        val ssid = p.getString("scene.wifi:$id", null)
-        return (!bt.isNullOrEmpty() && c.allowed(BLUETOOTH_CONNECT) && profiles.values.any { bt in it }) ||
-            (!ssid.isNullOrEmpty() && c.allowed(ACCESS_FINE_LOCATION) && ssid == wifi)
+    private fun needs(c: Context, prefs: SharedPreferences, habits: Personalization): ConnectionNeeds {
+        if (prefs.getString("activeScene", "auto") != "auto") return ConnectionNeeds(false, false)
+        val scenes = habits.scenes()
+        return ConnectionNeeds(
+            c.allowed(BLUETOOTH_CONNECT) && scenes.any { !prefs.getString("scene.bt:${it.id()}", "").isNullOrEmpty() },
+            c.allowed(ACCESS_FINE_LOCATION) && scenes.any { !prefs.getString("scene.wifi:${it.id()}", "").isNullOrEmpty() },
+        )
     }
 
-    fun reason(c: Context, p: SharedPreferences, id: String): String {
-        if (p.getString("activeScene", "auto") != "auto") return "手動"
-        if (id == "default") return "通常"
-        val bt = p.getString("scene.bt:$id", null)
-        if (bt != null && c.allowed(BLUETOOTH_CONNECT) && profiles.values.any { bt in it }) return "Bluetooth"
-        return if (matches(c, p, id)) "Wi-Fi" else "時間帯"
-    }
+    // Permissions can be revoked between a read and the next ranking or launch.
+    private fun permitted(c: Context, value: ConnectionSnapshot) = ConnectionSnapshot(
+        bluetooth = if (c.allowed(BLUETOOTH_CONNECT)) value.bluetooth else ConnectedNames(),
+        wifi = if (c.allowed(ACCESS_FINE_LOCATION)) value.wifi else ConnectedNames(),
+    )
+
+    @JvmStatic fun current(c: Context): ConnectionSnapshot = permitted(c, foreground)
 
     @Suppress("DEPRECATION")
-    fun currentWifi(c: Context): String? = runCatching {
-        if (!c.allowed(ACCESS_FINE_LOCATION)) return null
-        c.applicationContext.getSystemService(WifiManager::class.java)?.connectionInfo?.ssid
-            ?.takeUnless { it == "<unknown ssid>" }?.removeSurrounding("\"")
-    }.getOrNull()
+    private fun readWifi(c: Context): ConnectedNames {
+        if (!c.allowed(ACCESS_FINE_LOCATION)) return ConnectedNames()
+        return runCatching {
+            val manager = c.getSystemService(WifiManager::class.java) ?: return ConnectedNames()
+            if (manager.wifiState == WifiManager.WIFI_STATE_DISABLED) return ConnectedNames.Disconnected
+            val info = manager.connectionInfo ?: return ConnectedNames()
+            when (info.supplicantState) {
+                android.net.wifi.SupplicantState.DISCONNECTED, android.net.wifi.SupplicantState.INACTIVE ->
+                    ConnectedNames.Disconnected
+                android.net.wifi.SupplicantState.COMPLETED -> {
+                    val ssid = info.ssid?.removeSurrounding("\"")?.takeUnless { it == WifiManager.UNKNOWN_SSID }
+                    if (ssid.isNullOrEmpty()) ConnectedNames() else ConnectedNames(setOf(ssid), true)
+                }
+                else -> ConnectedNames()
+            }
+        }.getOrDefault(ConnectedNames())
+    }
+
+    fun currentWifi(c: Context): String? = readWifi(c.applicationContext).names.firstOrNull()
 
     fun paired(c: Context): List<String> = runCatching {
         if (!c.allowed(BLUETOOTH_CONNECT)) return emptyList()
@@ -69,109 +112,179 @@ internal object SceneConnections {
             .mapNotNull { it.name }.distinct().sorted()
     }.getOrDefault(emptyList())
 
-    fun listen(a: PaletteActivity, update: () -> Unit): () -> Unit {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        val prefs = a.prefs
-        val scenes = a.model.habits.scenes()
-        val useWifi = scenes.any { prefs.contains("scene.wifi:${it.id()}") } && a.allowed(ACCESS_FINE_LOCATION)
-        val useBt = scenes.any { prefs.contains("scene.bt:${it.id()}") } && a.allowed(BLUETOOTH_CONNECT)
-        val manager = if (useBt) a.getSystemService(BluetoothManager::class.java) else null
-        val adapter = manager?.adapter
-        val proxies = mutableMapOf<Int, BluetoothProfile>()
-        var refreshJob: Job? = null
-        fun refresh() {
-            refreshJob?.cancel()
-            refreshJob = scope.launch {
-                val bound = proxies.toMap()
-                val (names, network) = withContext(Dispatchers.IO) {
-                    val names = if (useBt && a.allowed(BLUETOOTH_CONNECT)) {
-                        (bound.mapValues { runCatching { it.value.connectedDevices }.getOrDefault(emptyList()) } +
-                            (BluetoothProfile.GATT to runCatching {
-                                manager?.getConnectedDevices(BluetoothProfile.GATT).orEmpty()
-                            }.getOrDefault(emptyList()))).mapValues { (_, devices) ->
-                            devices.mapNotNull { runCatching { it.name }.getOrNull() }.toSet()
-                        }
-                    } else emptyMap()
-                    names to if (useWifi) currentWifi(a) else null
-                }
-                if (profiles != names || network != wifi) {
-                    profiles = names
-                    wifi = network
-                    update()
-                }
-            }
+    private fun readNames(devices: List<android.bluetooth.BluetoothDevice>): ConnectedNames {
+        val names = devices.map { runCatching { it.name }.getOrNull()?.takeIf(String::isNotBlank) }
+        return ConnectedNames(names.filterNotNull().toSet(), names.none { it == null })
+    }
+
+    /** The callback is on Main. Even a proxy delivered after timeout/cancellation is closed. */
+    private suspend fun readProfile(c: Context, adapter: android.bluetooth.BluetoothAdapter, kind: Int): ConnectedNames {
+        val state = withContext(Dispatchers.IO) {
+            runCatching { adapter.getProfileConnectionState(kind) }.getOrNull()
         }
-        val listener = object : BluetoothProfile.ServiceListener {
-            override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                if (!scope.isActive) {
-                    runCatching { adapter?.closeProfileProxy(profile, proxy) }
-                    return
-                }
-                proxies[profile] = proxy
-                refresh()
+        if (state == BluetoothProfile.STATE_DISCONNECTED) return ConnectedNames.Disconnected
+        if (state == BluetoothProfile.STATE_CONNECTING || state == BluetoothProfile.STATE_DISCONNECTING)
+            return ConnectedNames()
+
+        return withContext(Dispatchers.Main.immediate) {
+            val connected = CompletableDeferred<BluetoothProfile?>()
+            var closed = false
+            var disconnected = false
+            var owned: BluetoothProfile? = null
+            fun close(profile: BluetoothProfile) {
+                runCatching { adapter.closeProfileProxy(kind, profile) }
             }
-            override fun onServiceDisconnected(profile: Int) {
-                if (scope.isActive) {
-                    proxies.remove(profile)
-                    refresh()
+            val listener = object : BluetoothProfile.ServiceListener {
+                override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
+                    if (closed || connected.isCompleted) close(proxy)
+                    else {
+                        owned = proxy
+                        connected.complete(proxy)
+                    }
+                }
+                override fun onServiceDisconnected(profile: Int) {
+                    if (!closed) {
+                        disconnected = true
+                        connected.complete(null)
+                    }
                 }
             }
-        }
-        if (adapter != null) {
-            listOf(BluetoothProfile.A2DP, BluetoothProfile.HEADSET, BluetoothProfile.LE_AUDIO).forEach {
-                runCatching { adapter.getProfileProxy(a.applicationContext, listener, it) }
+            try {
+                if (!runCatching { adapter.getProfileProxy(c, listener, kind) }.getOrDefault(false))
+                    return@withContext ConnectedNames()
+                val proxy = withTimeoutOrNull(600) { connected.await() } ?: return@withContext ConnectedNames()
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { readNames(proxy.connectedDevices) }.getOrDefault(ConnectedNames())
+                }
+                if (disconnected) ConnectedNames() else result
+            } finally {
+                closed = true
+                owned?.let(::close)
             }
-        }
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                refresh()
-            }
-        }
-        val filter = IntentFilter(Intent.ACTION_TIME_TICK).apply {
-            if (useWifi) addAction(WifiManager.NETWORK_STATE_CHANGED_ACTION)
-            if (useBt) {
-                addAction(android.bluetooth.BluetoothAdapter.ACTION_CONNECTION_STATE_CHANGED)
-                addAction(android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
-                addAction(android.bluetooth.BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED)
-            }
-        }
-        // Ignore all broadcast payloads and ask the system for the actual current state.
-        a.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        refresh()
-        return {
-            scope.cancel()
-            a.unregisterReceiver(receiver)
-            proxies.forEach { (type, proxy) -> runCatching { adapter?.closeProfileProxy(type, proxy) } }
-            profiles = emptyMap()
-            wifi = null
         }
     }
-}
 
-@Composable
-internal fun SceneMonitor(a: PaletteActivity, changed: () -> Unit) {
-    val latest by rememberUpdatedState(changed)
-    DisposableEffect(a) {
-        var close: (() -> Unit)? = null
-        fun restart() {
-            close?.invoke()
-            close = if (a.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
-                a.model.habits.scenes().any { a.prefs.contains("scene.bt:${it.id()}") ||
-                    a.prefs.contains("scene.wifi:${it.id()}") } && a.prefs.getString("activeScene", "auto") == "auto"
-            ) SceneConnections.listen(a) { latest() } else null
+    private suspend fun readBluetooth(c: Context): ConnectedNames = coroutineScope {
+        val manager = c.getSystemService(BluetoothManager::class.java)
+            ?: return@coroutineScope ConnectedNames()
+        val adapter = manager.adapter ?: return@coroutineScope ConnectedNames()
+        val state = withContext(Dispatchers.IO) { runCatching { adapter.state }.getOrNull() }
+        if (state == android.bluetooth.BluetoothAdapter.STATE_OFF) return@coroutineScope ConnectedNames.Disconnected
+        if (state != android.bluetooth.BluetoothAdapter.STATE_ON) return@coroutineScope ConnectedNames()
+        val gatt = async(Dispatchers.IO) {
+            runCatching { readNames(manager.getConnectedDevices(BluetoothProfile.GATT)) }.getOrDefault(ConnectedNames())
         }
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME || event == Lifecycle.Event.ON_STOP) restart()
+        val profiles = profileKinds.map { kind -> async { readProfile(c, adapter, kind) } }
+        val parts = profiles.awaitAll() + gatt.await()
+        ConnectedNames(parts.flatMap { it.names }.toSet(), parts.all { it.complete })
+    }
+
+    private suspend fun sample(c: Context, needs: ConnectionNeeds): ConnectionSnapshot = coroutineScope {
+        val bt = async { if (needs.bluetooth) readBluetooth(c) else ConnectedNames() }
+        val wifi = async(Dispatchers.IO) { if (needs.wifi) readWifi(c) else ConnectedNames() }
+        permitted(c, ConnectionSnapshot(bt.await(), wifi.await()))
+    }
+
+    /** Only the widget's existing background worker calls this bounded one-shot read. */
+    @JvmStatic fun forWidget(c: Context, prefs: SharedPreferences): ConnectionSnapshot {
+        check(android.os.Looper.myLooper() != android.os.Looper.getMainLooper())
+        return runBlocking {
+            val app = c.applicationContext
+            try {
+                withTimeoutOrNull(1_000) { sample(app, needs(app, prefs, Personalization(app, prefs))) } ?: ConnectionSnapshot.Unknown
+            } catch (_: RuntimeException) {
+                ConnectionSnapshot.Unknown
+            }
         }
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == "scenes" || key == "activeScene" || key?.startsWith("scene.") == true) restart()
+    }
+
+    // All monitor registration and cancellation happens on Main, like Activity lifecycle callbacks.
+    fun observe(c: Context, changed: () -> Unit): () -> Unit {
+        val shared = monitor ?: Monitor(c.applicationContext).also { monitor = it }
+        val token = Any()
+        shared.clients[token] = changed
+        if (shared.clients.size == 1) shared.start() else shared.refresh(false)
+        return {
+            shared.clients.remove(token)
+            if (shared.clients.isEmpty() && monitor === shared) {
+                shared.stop()
+                monitor = null
+                foreground = ConnectionSnapshot.Unknown
+            }
         }
-        a.lifecycle.addObserver(observer)
-        a.prefs.registerOnSharedPreferenceChangeListener(listener)
-        onDispose {
-            a.prefs.unregisterOnSharedPreferenceChangeListener(listener)
-            a.lifecycle.removeObserver(observer)
-            close?.invoke()
+    }
+
+    private class Monitor(private val app: Context) {
+        val clients = linkedMapOf<Any, () -> Unit>()
+        private val prefs = app.getSharedPreferences("rinmado", Context.MODE_PRIVATE)
+        private val habits = Personalization(app, prefs)
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        private var job: Job? = null
+        private var registered: ConnectionNeeds? = null
+        private val preference = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "scenes" || key == "activeScene" || key?.startsWith("scene.") == true) refresh(true)
+        }
+        private val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                // Never trust connection names or states in broadcast payloads.
+                refresh(intent.action != Intent.ACTION_TIME_TICK)
+            }
+        }
+
+        fun start() {
+            prefs.registerOnSharedPreferenceChangeListener(preference)
+            refresh(true)
+        }
+
+        private fun publish(value: ConnectionSnapshot) {
+            if (foreground == value) return
+            foreground = value
+            clients.values.toList().forEach { it() }
+        }
+
+        fun refresh(invalidate: Boolean) {
+            if (!scope.isActive) return
+            val need = needs(app, prefs, habits)
+            val nextRegistration = need.takeIf { it.any }
+            if (nextRegistration != registered) {
+                if (registered != null) app.unregisterReceiver(receiver)
+                registered = null
+                if (need.any) {
+                    val filter = IntentFilter(Intent.ACTION_TIME_TICK).apply {
+                        if (need.wifi) addAction(WifiManager.NETWORK_STATE_CHANGED_ACTION)
+                        if (need.bluetooth) {
+                            addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
+                            addAction(android.bluetooth.BluetoothAdapter.ACTION_CONNECTION_STATE_CHANGED)
+                            addAction(android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
+                            addAction(android.bluetooth.BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED)
+                            addAction(android.bluetooth.BluetoothLeAudio.ACTION_LE_AUDIO_CONNECTION_STATE_CHANGED)
+                        }
+                    }
+                    // These protected system broadcasts can originate from the Bluetooth process.
+                    app.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+                    registered = need
+                }
+            }
+            job?.cancel()
+            if (invalidate || !need.any) publish(ConnectionSnapshot.Unknown)
+            if (need.any) job = scope.launch {
+                if (invalidate) delay(100) // collapse bursts while the radio changes state
+                val result = try {
+                    withTimeoutOrNull(1_000) { sample(app, need) } ?: ConnectionSnapshot.Unknown
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: RuntimeException) {
+                    ConnectionSnapshot.Unknown
+                }
+                publish(result)
+            }
+        }
+
+        fun stop() {
+            scope.cancel()
+            prefs.unregisterOnSharedPreferenceChangeListener(preference)
+            if (registered != null) app.unregisterReceiver(receiver)
+            registered = null
         }
     }
 }

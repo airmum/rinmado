@@ -11,6 +11,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -23,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -107,6 +110,8 @@ internal fun HomeWidgets(
     agenda: DeviceIndex.Entry? = null,
     count: Int = 0,
     backPreview: Boolean = false,
+    scroll: ScrollState? = null,
+    viewportTop: Float? = null,
     onAction: (String) -> Unit,
 ) {
     val externalOnly = placement.externalOnly
@@ -129,17 +134,24 @@ internal fun HomeWidgets(
     val last = tiles.maxOf { it.value.y() + it.value.h() }
     val info by board.a.info.state.collectAsState()
     val now = info.now
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val density = LocalDensity.current
+    val density = LocalDensity.current
+    val row = with(density) { grid.heightDp.dp.roundToPx() }
+    var scrollBase by remember(grid, row, first, viewportTop) { mutableFloatStateOf(Float.NaN) }
+    val tracked = if (scroll != null && viewportTop != null) Modifier.onGloballyPositioned {
+        scrollBase = it.positionInRoot().y + scroll.value - viewportTop - first * row
+    } else Modifier
+    BoxWithConstraints(Modifier.fillMaxWidth().then(tracked)) {
         val cell = (constraints.maxWidth / grid.columns).coerceAtLeast(1)
-        val row = with(density) { grid.heightDp.dp.roundToPx() }
         val gap = with(density) { Space.xs.roundToPx() }
         if (!backPreview) SideEffect {
             placement.first = first
             if (!board.editing && board.a.page == placement.page) board.cell = cell
         }
         val homeState = state.copy(selected = placement.selected, preview = placement.preview)
-        BoardExtent((last - first) * row)
+        val previewEnd = placement.preview?.let { it.y() + it.h() + 1 }
+        val extent = if (scroll != null && previewEnd != null)
+            maxOf(last, previewEnd).coerceAtMost(BoardGrid.ROWS) else last
+        BoardExtent((extent - first) * row)
         tiles.forEach { (index, t) ->
             val kind = t.kind()
             val selected = placement.selected == index
@@ -163,8 +175,10 @@ internal fun HomeWidgets(
                         }
                     }
                 }
-                EditorTile(board, grid, homeState, index, t, cell, row, gap, null, 0, {},
-                    home = placement, tap = tap) {
+                val base = if (viewportTop == null) -first * row.toFloat() else scrollBase
+                EditorTile(board, grid, homeState, index, t, cell, row, gap,
+                    scroll.takeIf { base.isFinite() && !backPreview }, scroll?.viewportSize ?: 0, {},
+                    home = placement, tap = tap, scrollBase = base) {
                     if (kind.startsWith("widget:")) {
                         val w = (t.w() * cell - gap).coerceAtLeast(1)
                         val h = t.h() * row - gap

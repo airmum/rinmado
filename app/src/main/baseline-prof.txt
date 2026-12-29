@@ -194,7 +194,6 @@ HSPLapp/rinmado/palette/PaletteActivity;->getSession$app_trialRelease()I
 HSPLapp/rinmado/palette/PaletteActivity;->onCreate$lambda$2(Lapp/rinmado/palette/PaletteActivity;Landroidx/compose/runtime/Composer;I)Lkotlin/Unit;
 HSPLapp/rinmado/palette/PaletteActivity;->reset$app_trialRelease()V
 HSPLapp/rinmado/palette/PredictivePageKt;->PredictivePage(ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
-HSPLapp/rinmado/palette/SceneConnectionsKt;->SceneMonitor(Lapp/rinmado/palette/PaletteActivity;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;I)V
 HSPLapp/rinmado/palette/SearchKt;->EntryIcon$lambda$0$0(Landroid/content/Context;)Landroid/widget/ImageView;
 HSPLapp/rinmado/palette/SearchKt;->EntryIcon$lambda$1$0(Lapp/rinmado/palette/DeviceIndex$Entry;Landroid/widget/ImageView;)Lkotlin/Unit;
 HSPLapp/rinmado/palette/SearchKt;->EntryIcon(Lapp/rinmado/palette/DeviceIndex$Entry;Landroidx/compose/runtime/Composer;I)V
@@ -316,7 +315,6 @@ Lapp/rinmado/palette/QuickControls$1;
 Lapp/rinmado/palette/QuickControls;
 Lapp/rinmado/palette/ReadingDictionary;
 Lapp/rinmado/palette/SceneConnections;
-Lapp/rinmado/palette/SceneConnectionsKt$SceneMonitor$lambda$1$0$$inlined$onDispose$1;
 Lapp/rinmado/palette/SceneConnectionsKt;
 Lapp/rinmado/palette/SearchEngine$Rank;
 Lapp/rinmado/palette/SearchEngine$Results;
@@ -1064,15 +1062,9 @@ SPLapp/rinmado/palette/ReadingDictionary;->append(Ljava/lang/String;Ljava/util/S
 SPLapp/rinmado/palette/ReadingDictionary;->lambda$append$0(I)Z
 SPLapp/rinmado/palette/SceneConnections;-><clinit>()V
 SPLapp/rinmado/palette/SceneConnections;-><init>()V
-SPLapp/rinmado/palette/SceneConnections;->reason(Landroid/content/Context;Landroid/content/SharedPreferences;Ljava/lang/String;)Ljava/lang/String;
-SPLapp/rinmado/palette/SceneConnectionsKt$SceneMonitor$lambda$1$0$$inlined$onDispose$1;-><init>(Lapp/rinmado/palette/PaletteActivity;Landroid/content/SharedPreferences$OnSharedPreferenceChangeListener;Landroidx/lifecycle/LifecycleEventObserver;Lkotlin/jvm/internal/Ref$ObjectRef;)V
 SPLapp/rinmado/palette/SceneConnectionsKt;->$r8$lambda$-k6RSfwRnB0Fr8pDTJFkVOgEPH4(Lkotlin/jvm/internal/Ref$ObjectRef;Lapp/rinmado/palette/PaletteActivity;Landroidx/compose/runtime/State;Landroidx/lifecycle/LifecycleOwner;Landroidx/lifecycle/Lifecycle$Event;)V
 SPLapp/rinmado/palette/SceneConnectionsKt;->$r8$lambda$Y5Fc39Xi5m8zW90ufRB8Sqv7W-k(Lapp/rinmado/palette/PaletteActivity;Landroidx/compose/runtime/State;Landroidx/compose/runtime/DisposableEffectScope;)Landroidx/compose/runtime/DisposableEffectResult;
 SPLapp/rinmado/palette/SceneConnectionsKt;->$r8$lambda$lMCRRvHuw_vwz8Z9SuguGkHG3hU(Lkotlin/jvm/internal/Ref$ObjectRef;Lapp/rinmado/palette/PaletteActivity;Landroidx/compose/runtime/State;Landroid/content/SharedPreferences;Ljava/lang/String;)V
-SPLapp/rinmado/palette/SceneConnectionsKt;->SceneMonitor$lambda$1$0$2(Lkotlin/jvm/internal/Ref$ObjectRef;Lapp/rinmado/palette/PaletteActivity;Landroidx/compose/runtime/State;Landroidx/lifecycle/LifecycleOwner;Landroidx/lifecycle/Lifecycle$Event;)V
-SPLapp/rinmado/palette/SceneConnectionsKt;->SceneMonitor$lambda$1$0$3(Lkotlin/jvm/internal/Ref$ObjectRef;Lapp/rinmado/palette/PaletteActivity;Landroidx/compose/runtime/State;Landroid/content/SharedPreferences;Ljava/lang/String;)V
-SPLapp/rinmado/palette/SceneConnectionsKt;->SceneMonitor$lambda$1$0$restart(Lkotlin/jvm/internal/Ref$ObjectRef;Lapp/rinmado/palette/PaletteActivity;Landroidx/compose/runtime/State;)V
-SPLapp/rinmado/palette/SceneConnectionsKt;->SceneMonitor$lambda$1$0(Lapp/rinmado/palette/PaletteActivity;Landroidx/compose/runtime/State;Landroidx/compose/runtime/DisposableEffectScope;)Landroidx/compose/runtime/DisposableEffectResult;
 SPLapp/rinmado/palette/SceneConnectionsKt;->sceneChip(Lapp/rinmado/palette/Habits$Scene;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 SPLapp/rinmado/palette/SearchEngine$Rank;->$record$equals(Ljava/lang/Object;)Z
 SPLapp/rinmado/palette/SearchEngine$Rank;-><init>(ILapp/rinmado/palette/Habits$Scene;ILjava/time/ZoneId;J)V

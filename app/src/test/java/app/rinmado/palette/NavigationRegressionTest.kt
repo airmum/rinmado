@@ -173,6 +173,16 @@ class NavigationRegressionTest {
         check(a.page == Page.Board && a.widgets.editing)
     }
 
+    @Test fun edgeScrollOnlyFollowsVerticalMovementOrResize() {
+        val viewport = 700
+        val band = 48f
+        check(widgetScrollDirection(BoardGrid.MOVE, 40f, viewport, band) == -1)
+        check(widgetScrollDirection(BoardGrid.MOVE, 350f, viewport, band) == 0)
+        check(widgetScrollDirection(BoardGrid.BOTTOM, 665f, viewport, band) == 1)
+        check(widgetScrollDirection(BoardGrid.RIGHT, 690f, viewport, band) == 0)
+        check(widgetScrollDirection(BoardGrid.MOVE, 0f, 0, band) == 0)
+    }
+
     @Test fun moveAfterHomeReopensUsesTheNewPlacement() = changeWidgetAfterReopen(resize = false)
 
     @Test fun resizeAfterHomeReopensUsesTheNewPlacement() = changeWidgetAfterReopen(resize = true)
