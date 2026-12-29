@@ -7,6 +7,9 @@
 package app.rinmado.palette.ui.components
 
 import app.rinmado.palette.ui.theme.overWallpaper
+import app.rinmado.palette.ui.theme.LocalClearWallpaper
+import app.rinmado.palette.ui.theme.WallpaperEdge
+import androidx.compose.ui.graphics.Shadow
 import android.content.res.Configuration
 import app.rinmado.palette.ui.theme.LocalHomeStyle
 import app.rinmado.palette.ui.theme.ClockFace
@@ -104,11 +107,13 @@ fun ClockDisplay(state: ClockDisplayState, modifier: Modifier = Modifier, tile: 
 private fun PrintClock(time: String, style: TextStyle) {
     val colors = MaterialTheme.colorScheme
     val colon = time.indexOf(':')
+    val bare = LocalClearWallpaper.current
     val bounds = remember(time) { mutableStateOf<Rect?>(null) }
     val digits = remember(time, style.color) {
         buildAnnotatedString {
             append(time)
-            addStyle(SpanStyle(color = style.color.copy(alpha = 0f)), colon, colon + 1)
+            // A transparent glyph must not paint the clock's wallpaper shadow.
+            addStyle(SpanStyle(color = style.color.copy(alpha = 0f), shadow = Shadow.None), colon, colon + 1)
         }
     }
     BasicText(
@@ -119,7 +124,13 @@ private fun PrintClock(time: String, style: TextStyle) {
             val stamp = StampSize(side, side)
             for (sign in -1..1 step 2) {
                 val at = Offset(box.center.x - side * .6f, box.center.y + sign * box.height * .14f - side * .4f)
-                drawRect(colors.tertiaryContainer, at + Offset(side * .22f, side * .19f), stamp)
+                val registration = Offset(side * .22f, side * .19f)
+                if (bare) {
+                    val edge = Size.outline.toPx()
+                    drawRect(WallpaperEdge, at - Offset(edge, edge),
+                        StampSize(side + registration.x + edge * 2, side + registration.y + edge * 2))
+                }
+                drawRect(colors.tertiaryContainer, at + registration, stamp)
                 drawRect(colors.primary, at, stamp)
             }
         },

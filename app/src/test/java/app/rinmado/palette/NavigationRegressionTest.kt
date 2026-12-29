@@ -9,6 +9,10 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.node.RootForTest
@@ -118,6 +122,20 @@ class NavigationRegressionTest {
         check(a.home.state.value.ime && a.home.state.value.value == value)
     }
 
+    @Test fun widgetEditorReturnsToTheSettingsGroupThatOpenedIt() = withActivity(resume = true) { a ->
+        a.settings()
+        a.settingsPosition = PaletteActivity.SettingsPosition("widgets", "")
+        a.go(Page.Board)
+        settle()
+        check(a.boardReturnToSettings)
+        a.back()
+        settle()
+        check(a.page == Page.Settings)
+        check(a.settingsPosition?.page == "widgets")
+        a.settings()
+        check(a.settingsPosition == null)
+    }
+
     @Test fun boardOpensWithoutEditorAndOnlyOppositeSwipeReturns() = withActivity(resume = true) { a ->
         val touch = (a.window.decorView as android.view.ViewGroup).descendants.first { it is RootForTest }
         fun gesture(dx: Float, dy: Float, hold: Boolean = false) {
@@ -171,6 +189,45 @@ class NavigationRegressionTest {
         check(a.widgets.editing) { "Long press did not open editor: ${a.page}, ${a.widgets.data?.encode()}" }
         gesture(120f, 0f)
         check(a.page == Page.Board && a.widgets.editing)
+    }
+
+    @Test fun directBoardDragScrollsAndCancelPreservesSavedGrid() = withActivity(resume = true) { a ->
+        val saved = "grid3:3:76\nlight\t0\t2\t1\t1\nsound\t1\t6\t1\t1"
+        a.prefs.edit().putString(BoardViewModel.CURRENT, saved).commit()
+        a.widgets.model.reload()
+        a.page = Page.Board
+        val placement = HomePlacement(false, Page.Board)
+        val scroll = androidx.compose.foundation.ScrollState(0)
+        a.setContent {
+            RinmadoTheme(Appearance.Light, Palette.Paper) {
+                androidx.compose.foundation.layout.Box(
+                    androidx.compose.ui.Modifier.fillMaxWidth().height(240.dp).verticalScroll(scroll)
+                ) { HomeWidgets(placement, a.widgets, scroll = scroll) {} }
+            }
+        }
+        settle()
+        val touch = (a.window.decorView as android.view.ViewGroup).descendants.first { it is RootForTest }
+        placement.select(0)
+        settle()
+        val x = a.widgets.cell / 2f
+        val y = 190f
+        val down = SystemClock.uptimeMillis()
+        fun send(action: Int, at: Float) {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, at, 0)
+            try { touch.dispatchTouchEvent(event) } finally { event.recycle() }
+        }
+        send(MotionEvent.ACTION_DOWN, y)
+        settle(40)
+        send(MotionEvent.ACTION_MOVE, 232f)
+        repeat(60) {
+            if (scroll.value == 0) { Thread.sleep(20); settle(20) }
+        }
+        check(scroll.value > 0) { "Edge drag did not scroll: value=${scroll.value}, max=${scroll.maxValue}, viewport=${scroll.viewportSize}, preview=${placement.preview}, selection=${placement.selected}, cell=${a.widgets.cell}" }
+        check(placement.preview != null)
+        send(MotionEvent.ACTION_CANCEL, 232f)
+        settle()
+        check(placement.preview == null)
+        check(a.prefs.getString(BoardViewModel.CURRENT, null) == saved)
     }
 
     @Test fun edgeScrollOnlyFollowsVerticalMovementOrResize() {

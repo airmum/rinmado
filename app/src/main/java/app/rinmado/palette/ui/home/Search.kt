@@ -46,18 +46,22 @@ internal fun LibraryButton(a: PaletteActivity) {
 
 @Composable
 private fun LibraryGlyph() {
-    val ink = MaterialTheme.colorScheme.onSurface
+    val bare = LocalClearWallpaper.current
+    val ink = if (bare) WallpaperInk else MaterialTheme.colorScheme.onSurface
     Canvas(Modifier.size(Size.icon)) {
         val step = size.minDimension / 4f
-        for (y in 1..3) for (x in 1..3)
-            drawCircle(ink, step / 3f, androidx.compose.ui.geometry.Offset(x * step, y * step))
+        for (y in 1..3) for (x in 1..3) {
+            val center = androidx.compose.ui.geometry.Offset(x * step, y * step)
+            if (bare) drawCircle(WallpaperEdge, step / 3f + Size.outline.toPx(), center)
+            drawCircle(ink, step / 3f, center)
+        }
     }
 }
 
 @Composable
 internal fun MoreButton(a: PaletteActivity) {
     IconButton(onClick = { a.overlay = Overlay.More }, modifier = Modifier.semantics { contentDescription = "その他" }) {
-        Text("⋮", style = MaterialTheme.typography.titleLarge)
+        Text("⋮", style = MaterialTheme.typography.titleLarge.overWallpaper())
     }
 }
 

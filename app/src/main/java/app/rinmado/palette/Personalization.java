@@ -13,6 +13,11 @@ final class Personalization {
     static final int AUTOMATIC = 0, PIN = 1, HIDE = 2;
     // Activities and widget receivers share a process and the same preferences.
     private static final Object HISTORY_LOCK = new Object();
+    private static final java.util.concurrent.atomic.AtomicLong LEARNING_REVISION = new java.util.concurrent.atomic.AtomicLong();
+    static long learningRevision() { return LEARNING_REVISION.get(); }
+    // User events from all Activities enqueue in the same order on Main.
+    // The writer outlives a HOME or shortcut Activity.
+    private static final java.util.concurrent.ExecutorService HISTORY_WRITER = java.util.concurrent.Executors.newSingleThreadExecutor();
     // Local to the UI owner. Never share history through the process-wide app catalog.
     private String historySource;
     private List<Habits.Use> recent = List.of();
@@ -42,6 +47,12 @@ final class Personalization {
         return recent;
     }
 
+    // Called by the catalog/widget worker, never by Main. Apply earlier launch records before ranking.
+    static void awaitQueuedWrites() throws InterruptedException {
+        try { HISTORY_WRITER.submit(() -> {}).get(); }
+        catch (java.util.concurrent.ExecutionException failure) { throw new IllegalStateException(failure); }
+    }
+
     List<Habits.Use> historySnapshot(long now) {
         synchronized(HISTORY_LOCK){return readHistory(now, false);}
     }
@@ -59,6 +70,32 @@ final class Personalization {
         var retained = Habits.history(events, List.of(), now);
         if (prune && retained.size() != saved.length()) prefs.edit().putString("habitHistory", encode(retained)).apply();
         return retained;
+    }
+
+    void recordLater(String appId, String packageName, long now, String scene, String shortQuery, Runnable complete) {
+        HISTORY_WRITER.execute(() -> {
+            try {
+                if (prefs.getBoolean("rememberLaunches", true)) record(appId, packageName, now, scene, shortQuery);
+            } finally { complete.run(); }
+        });
+    }
+
+    void forgetLater(String packageName, java.util.function.Consumer<Boolean> complete) {
+        HISTORY_WRITER.execute(() -> {
+            boolean removed;
+            try { removed = resetPackage(packageName); }
+            catch (RuntimeException failure) { removed = false; }
+            complete.accept(removed);
+        });
+    }
+
+    void forgetAllLater(java.util.function.Consumer<Boolean> complete) {
+        HISTORY_WRITER.execute(() -> {
+            boolean removed;
+            try { removed = reset(); }
+            catch (RuntimeException failure) { removed = false; }
+            complete.accept(removed);
+        });
     }
 
     List<Habits.Use> record(String appId, String packageName, long now, String scene, String shortQuery) {
@@ -86,7 +123,7 @@ final class Personalization {
         return history.toString();
     }
 
-    void reset() {
+    boolean reset() {
         synchronized(HISTORY_LOCK){
             historySource = null;
             recent = List.of();
@@ -94,15 +131,17 @@ final class Personalization {
             for (String key : prefs.getAll().keySet()) {
                 if (key.startsWith("usage:")) edit.remove(key);
             }
-            edit.apply();
+            boolean saved = edit.commit();
+            LEARNING_REVISION.incrementAndGet();
+            return saved;
         }
     }
 
     /** Clear package-level learning, including every launcher component of the package. */
-    void resetPackage(String packageName) {
+    boolean resetPackage(String packageName) {
         synchronized (HISTORY_LOCK) {
             var retained = localHistoryLocked(System.currentTimeMillis()).stream()
-                    .filter(event -> !packageName.equals(event.packageName())).toList();
+                    .filter(event -> !packageName.equals(event.packageName())).collect(java.util.stream.Collectors.toList());
             var edit = prefs.edit();
             for (String key : prefs.getAll().keySet()) {
                 if (key.startsWith("usage:") && KeyInput.belongsTo(key.substring("usage:".length()), packageName))
@@ -110,7 +149,9 @@ final class Personalization {
             }
             recent = List.copyOf(retained);
             historySource = encode(retained);
-            edit.putString("habitHistory", historySource).apply();
+            boolean saved = edit.putString("habitHistory", historySource).commit();
+            LEARNING_REVISION.incrementAndGet();
+            return saved;
         }
     }
 

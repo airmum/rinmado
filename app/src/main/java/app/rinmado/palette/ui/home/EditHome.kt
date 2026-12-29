@@ -1,4 +1,4 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 
 package app.rinmado.palette
 
@@ -46,8 +46,10 @@ internal fun EditHome(a: PaletteActivity, layout: LayoutOptions, preview: (Layou
             }
             Adjust("おすすめ件数", layout.count, 0..24) { preview(layout.copy(count = it)) }
             Adjust("おすすめ列数", layout.columns, 3..6) { preview(layout.copy(columns = it)) }
-            TextButton(onClick = { cancel(); a.go(Page.Board) }) { Text("ウィジェットの配置") }
-            TextButton(onClick = { cancel(); a.settings() }) { Text("設定") }
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { cancel(); a.go(Page.Board) }) { Text("ウィジェットの配置") }
+                TextButton(onClick = { cancel(); a.settings() }) { Text("設定") }
+            }
         }
     }
 }

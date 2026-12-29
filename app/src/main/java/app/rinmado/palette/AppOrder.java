@@ -21,11 +21,12 @@ final class AppOrder {
     static List<DeviceIndex.Entry> arrange(List<DeviceIndex.Entry> apps, Set<String> pins, Set<String> hidden,
             Map<String, Double> scores, SharedPreferences prefs, int mode) {
         boolean counts = mode != NAME && prefs.getBoolean("rememberLaunches", true);
+        var usage = counts ? prefs.getAll() : Map.of();
         var order = Comparator.<DeviceIndex.Entry, Boolean>comparing(app -> !pins.contains(app.id()))
             .thenComparing(Comparator.comparingDouble((DeviceIndex.Entry app) ->
                 pins.contains(app.id()) ? 0d : scores.getOrDefault(app.icon().getPackageName(), 0d)).reversed())
             .thenComparing(Comparator.comparingInt((DeviceIndex.Entry app) ->
-                counts && !pins.contains(app.id()) ? prefs.getInt("usage:" + app.id(), 0) : 0).reversed())
+                counts && !pins.contains(app.id()) ? (usage.get("usage:" + app.id()) instanceof Number value ? value.intValue() : 0) : 0).reversed())
             .thenComparing(app -> Match.normalized(app.title()))
             .thenComparing(DeviceIndex.Entry::id);
         return apps.stream().filter(app -> app.kind() == DeviceIndex.Kind.APP && !hidden.contains(app.id()))

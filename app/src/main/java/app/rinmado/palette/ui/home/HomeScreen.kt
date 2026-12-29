@@ -103,7 +103,9 @@ internal fun RinmadoApp(a: PaletteActivity, version: Int) {
     })) {
         CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
             PredictivePage(returnHome && !fnActive && a.overlay == null, a::back, destination = {
-                if (a.layer) SearchLayer(a, HomeState(), apps, version, preview = true)
+                if (a.page == Page.Board && a.boardReturnToSettings)
+                    SettingsScreen(a, apps, a.group, {}, {}, preview = true)
+                else if (a.layer) SearchLayer(a, HomeState(), apps, version, preview = true)
                 else HomeScreen(a, if (a.learning.isNotEmpty()) home else HomeState(),
                     layout, data, Modifier, version, preview = true)
             }) {
@@ -126,7 +128,7 @@ internal fun RinmadoApp(a: PaletteActivity, version: Int) {
                             Page.Home -> if (a.layer) SearchLayer(a, home, apps, version)
                                 else HomeScreen(a, home, layout, data, transform, version)
                             Page.Apps -> Library(a, apps)
-                            Page.Board -> BoardPage(a.widgets) { a.reset() }
+                            Page.Board -> BoardPage(a.widgets, a::closeBoard)
                             Page.Detail -> NoticePage(a, a::back, { a.settings("notifications") }, transform)
                             Page.Settings -> SettingsScreen(a, apps, a.group, a::back, { a.go(Page.Board) })
                         }
@@ -319,13 +321,14 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                     val band = if (signal) {
                         Modifier.padding(horizontal = Space.xxs, vertical = Space.xs)
                             .clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(colors.surface).padding(horizontal = Space.xs)
+                            .background(colors.surface.copy(alpha = if (clearKeys) 0f else 1f)).padding(horizontal = Space.xs)
                     } else if (celadon) {
                         Modifier.padding(Space.xs).clip(MaterialTheme.shapes.large)
-                            .background(colors.surface).padding(horizontal = Space.xxs)
+                            .background(colors.surface.copy(alpha = if (clearKeys) 0f else 1f)).padding(horizontal = Space.xxs)
                     } else {
-                        Modifier.background(colors.surface).drawWithContent {
+                        Modifier.background(colors.surface.copy(alpha = if (clearKeys) 0f else 1f)).drawWithContent {
                             drawContent()
+                            if (clearKeys) return@drawWithContent
                             val edge = Size.outline.toPx()
                             drawRect(colors.outlineVariant, size = size.copy(height = edge))
                             drawRect(colors.outlineVariant, androidx.compose.ui.geometry.Offset(0f, size.height - edge),
@@ -337,7 +340,7 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                         if (home.editing) Field(a, home)
                         else Row(verticalAlignment = Alignment.CenterVertically) {
                             NoticeBand(a, { a.perform("notices") }, { a.go(Page.Detail) },
-                                Modifier.weight(1f).then(modifier), !preview && a.overlay == null)
+                                Modifier.weight(1f).then(modifier), !preview && a.overlay == null, clearBackground = clearKeys)
                             LibraryButton(a)
                             MoreButton(a)
                         }

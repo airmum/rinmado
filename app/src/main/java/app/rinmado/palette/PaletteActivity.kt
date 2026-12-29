@@ -58,6 +58,7 @@ open class PaletteActivity : ComponentActivity() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> {
+                    model.nextScreen()
                     notices.pause()
                     reset()
                     if (layer) finish()
@@ -131,7 +132,8 @@ open class PaletteActivity : ComponentActivity() {
     private fun begin(intent: Intent) {
         reset()
         when (intent.action) {
-            RecommendedWidget.SETTINGS, PaletteWidgets.PIN_SETUP -> settings("suggestions")
+            RecommendedWidget.SETTINGS -> settings("widgets")
+            PaletteWidgets.PIN_SETUP -> settings("suggestions")
         }
     }
     override fun onResume() {
@@ -221,6 +223,8 @@ open class PaletteActivity : ComponentActivity() {
     }
 
     internal fun reset() {
+        boardReturnToSettings = false
+        settingsPosition = null
         if (widgets.editing) widgets.discard()
         page = Page.Home
         group = ""
@@ -232,10 +236,16 @@ open class PaletteActivity : ComponentActivity() {
         message = null
         home.reset(layer && !prefs.getBoolean("shortcutABC", false))
     }
+    internal data class SettingsPosition(val page: String, val query: String)
+    internal var settingsPosition: SettingsPosition? = null
+    internal var boardReturnToSettings = false
+        private set
     internal var boardFrom: Int? = null
         private set
 
     internal fun go(target: Page) {
+        boardReturnToSettings = target == Page.Board && page == Page.Settings
+        if (!boardReturnToSettings && target != Page.Settings) settingsPosition = null
         boardFrom = null
         overlay = null
         home.cancelEnter()
@@ -243,12 +253,20 @@ open class PaletteActivity : ComponentActivity() {
         page = target
     }
     internal fun settings(initial: String = "") {
+        settingsPosition = null
         group = initial
         go(Page.Settings)
+    }
+    internal fun closeBoard() {
+        if (boardReturnToSettings) {
+            if (widgets.editing) widgets.discard()
+            go(Page.Settings)
+        } else reset()
     }
     internal fun back() {
         when {
             overlay != null -> overlay = null
+            page == Page.Board -> closeBoard()
             page == Page.Apps && learning.isNotEmpty() -> { learning = ""; go(Page.Home) }
             page != Page.Home -> reset()
             home.state.value.mode == app.rinmado.palette.ui.components.AbcKeyboardMode.Fn ->
@@ -277,7 +295,9 @@ open class PaletteActivity : ComponentActivity() {
                 return
             }
             if (prefs.getBoolean("rememberLaunches", true))
-                home.record(entry, if (page == Page.Apps) "" else home.state.value.value.text)
+                home.record(entry, if (page == Page.Apps) "" else home.state.value.value.text) {
+                    if (active && !isDestroyed) changed()
+                }
         } else if (!launch(entry.action())) return
         launched = true
         if (layer) finish()

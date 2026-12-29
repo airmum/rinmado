@@ -67,6 +67,9 @@ internal object SceneConnections {
     @Volatile private var foreground = ConnectionSnapshot.Unknown
     private var monitor: Monitor? = null
     private val profileKinds = listOf(BluetoothProfile.A2DP, BluetoothProfile.HEADSET, BluetoothProfile.LE_AUDIO)
+    // A delayed platform callback has no cancellation handle. Avoid duplicate
+    // requests until that callback arrives and the proxy can be closed.
+    private val pendingProfiles = mutableMapOf<Int, Any>()
 
     private fun needs(c: Context, prefs: SharedPreferences, habits: Personalization): ConnectionNeeds {
         if (prefs.getString("activeScene", "auto") != "auto") return ConnectionNeeds(false, false)
@@ -79,8 +82,8 @@ internal object SceneConnections {
 
     // Permissions can be revoked between a read and the next ranking or launch.
     private fun permitted(c: Context, value: ConnectionSnapshot) = ConnectionSnapshot(
-        bluetooth = if (c.allowed(BLUETOOTH_CONNECT)) value.bluetooth else ConnectedNames(),
-        wifi = if (c.allowed(ACCESS_FINE_LOCATION)) value.wifi else ConnectedNames(),
+        bluetooth = if (value.bluetooth == ConnectedNames() || c.allowed(BLUETOOTH_CONNECT)) value.bluetooth else ConnectedNames(),
+        wifi = if (value.wifi == ConnectedNames() || c.allowed(ACCESS_FINE_LOCATION)) value.wifi else ConnectedNames(),
     )
 
     @JvmStatic fun current(c: Context): ConnectionSnapshot = permitted(c, foreground)
@@ -119,14 +122,20 @@ internal object SceneConnections {
 
     /** The callback is on Main. Even a proxy delivered after timeout/cancellation is closed. */
     private suspend fun readProfile(c: Context, adapter: android.bluetooth.BluetoothAdapter, kind: Int): ConnectedNames {
-        val state = withContext(Dispatchers.IO) {
-            runCatching { adapter.getProfileConnectionState(kind) }.getOrNull()
-        }
-        if (state == BluetoothProfile.STATE_DISCONNECTED) return ConnectedNames.Disconnected
-        if (state == BluetoothProfile.STATE_CONNECTING || state == BluetoothProfile.STATE_DISCONNECTING)
-            return ConnectedNames()
+        // The profile-state API can return DISCONNECTED on a binder failure.
+        // Only an explicitly unsupported LE Audio profile can be skipped.
+        if (kind == BluetoothProfile.LE_AUDIO && withContext(Dispatchers.IO) {
+            runCatching { adapter.isLeAudioSupported }.getOrNull()
+        } == android.bluetooth.BluetoothStatusCodes.FEATURE_NOT_SUPPORTED) return ConnectedNames.Disconnected
 
         return withContext(Dispatchers.Main.immediate) {
+            if (pendingProfiles.containsKey(kind)) return@withContext ConnectedNames()
+            val token = Any()
+            pendingProfiles[kind] = token
+            fun releaseRequest() {
+                if (pendingProfiles[kind] === token) pendingProfiles.remove(kind)
+            }
+            var requested = false
             val connected = CompletableDeferred<BluetoothProfile?>()
             var closed = false
             var disconnected = false
@@ -136,7 +145,13 @@ internal object SceneConnections {
             }
             val listener = object : BluetoothProfile.ServiceListener {
                 override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                    if (closed || connected.isCompleted) close(proxy)
+                    if (closed) {
+                        close(proxy)
+                        releaseRequest()
+                    } else if (connected.isCompleted) {
+                        close(proxy)
+                        if (owned == null) releaseRequest()
+                    }
                     else {
                         owned = proxy
                         connected.complete(proxy)
@@ -150,8 +165,8 @@ internal object SceneConnections {
                 }
             }
             try {
-                if (!runCatching { adapter.getProfileProxy(c, listener, kind) }.getOrDefault(false))
-                    return@withContext ConnectedNames()
+                requested = runCatching { adapter.getProfileProxy(c, listener, kind) }.getOrDefault(false)
+                if (!requested) return@withContext ConnectedNames()
                 val proxy = withTimeoutOrNull(600) { connected.await() } ?: return@withContext ConnectedNames()
                 val result = withContext(Dispatchers.IO) {
                     runCatching { readNames(proxy.connectedDevices) }.getOrDefault(ConnectedNames())
@@ -160,6 +175,7 @@ internal object SceneConnections {
             } finally {
                 closed = true
                 owned?.let(::close)
+                if (!requested || owned != null) releaseRequest()
             }
         }
     }
@@ -169,7 +185,10 @@ internal object SceneConnections {
             ?: return@coroutineScope ConnectedNames()
         val adapter = manager.adapter ?: return@coroutineScope ConnectedNames()
         val state = withContext(Dispatchers.IO) { runCatching { adapter.state }.getOrNull() }
-        if (state == android.bluetooth.BluetoothAdapter.STATE_OFF) return@coroutineScope ConnectedNames.Disconnected
+        if (state == android.bluetooth.BluetoothAdapter.STATE_OFF) {
+            withContext(Dispatchers.Main.immediate) { pendingProfiles.clear() }
+            return@coroutineScope ConnectedNames.Disconnected
+        }
         if (state != android.bluetooth.BluetoothAdapter.STATE_ON) return@coroutineScope ConnectedNames()
         val gatt = async(Dispatchers.IO) {
             runCatching { readNames(manager.getConnectedDevices(BluetoothProfile.GATT)) }.getOrDefault(ConnectedNames())
@@ -185,7 +204,7 @@ internal object SceneConnections {
         permitted(c, ConnectionSnapshot(bt.await(), wifi.await()))
     }
 
-    /** Only the widget's existing background worker calls this bounded one-shot read. */
+    /** Widget worker requests a one-shot sample with a callback deadline. Binder calls can still take longer. */
     @JvmStatic fun forWidget(c: Context, prefs: SharedPreferences): ConnectionSnapshot {
         check(android.os.Looper.myLooper() != android.os.Looper.getMainLooper())
         return runBlocking {

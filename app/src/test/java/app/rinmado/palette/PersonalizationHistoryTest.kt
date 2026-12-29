@@ -13,6 +13,34 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class PersonalizationHistoryTest {
+    @Test fun earlierUnclassifiedLaunchAndLaterConfirmedLaunchBothSurvive() {
+        val app = RuntimeEnvironment.getApplication()
+        val p = app.getSharedPreferences("unknown-history", Context.MODE_PRIVATE)
+        val habits = Personalization(app, p)
+        val now = System.currentTimeMillis()
+        habits.record("app:example/.Main", "example", now - 3_000, "", "ka")
+        habits.record("app:example/.Main", "example", now, "home", "ke")
+        val history = habits.localHistory(now)
+        assertEquals(listOf("", "home"), history.map { it.scene() })
+        assertEquals(listOf("ka", "ke"), history.map { it.shortQuery() })
+    }
+
+    @Test fun writesAndForgettingAreOrderedAcrossOwners() {
+        val app = RuntimeEnvironment.getApplication()
+        val p = app.getSharedPreferences("history-queue", Context.MODE_PRIVATE)
+        val one = Personalization(app, p)
+        val two = Personalization(app, p)
+        val now = System.currentTimeMillis()
+        val done = java.util.concurrent.CountDownLatch(1)
+        val id = "app:example/.Main"
+        one.recordLater(id, "example", now - 100, "old", "ka") {}
+        two.forgetLater("example") { check(it) }
+        one.recordLater(id, "example", now, "new", "ke") { done.countDown() }
+        assertTrue(done.await(3, java.util.concurrent.TimeUnit.SECONDS))
+        assertEquals(listOf("new"), two.localHistory(now).map { it.scene() })
+        assertEquals(1, p.getInt("usage:$id", 0))
+    }
+
     @Test fun forgetPackageRemovesOnlyThatPackagesLearningAcrossComponentsAndReaders() {
         val app = RuntimeEnvironment.getApplication()
         val p = app.getSharedPreferences("history-test", Context.MODE_PRIVATE)

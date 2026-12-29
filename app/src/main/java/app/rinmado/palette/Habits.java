@@ -61,6 +61,9 @@ public final class Habits {
         events.addAll(system);
         events.removeIf(event -> event.time < now - RETENTION || event.time > now);
         events.sort(Comparator.comparingLong(Use::time));
+        // Unclassified local launches also use an empty scene. With no system events
+        // to merge, keep each local launch and its own short search word.
+        if (system.isEmpty()) return List.copyOf(events.subList(Math.max(0, events.size() - LIMIT), events.size()));
         var distinct = new ArrayList<Use>();
         var latest = new HashMap<String, Integer>();
         for (Use event : events) {

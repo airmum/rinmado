@@ -238,10 +238,12 @@ internal fun Options(a: PaletteActivity) {
     if (menu == Overlay.Forget && app != null) {
         SettingsConfirm("学習を消去", "「${app.title()}」と同じパッケージの起動履歴、回数、短い検索語を消去します。別名、固定・除外、通知の設定は残ります。元に戻せません。",
             "消去", dismiss) {
-            a.home.forgetPackage(app.icon().packageName) {
-                RecommendedWidget.refresh(a)
-                a.changed()
-                a.say("アプリの学習を消去しました")
+            a.home.forgetPackage(app.icon().packageName) { ok ->
+                RecommendedWidget.refresh(a.applicationContext)
+                if (!a.isDestroyed) {
+                    a.changed()
+                    a.say(if (ok) "アプリの学習を消去しました" else "学習を保存先から消去できませんでした")
+                }
             }
         }
         return
@@ -249,9 +251,9 @@ internal fun Options(a: PaletteActivity) {
     val choices = linkedMapOf<String, () -> Unit>()
     val title = when (menu) {
         Overlay.More -> {
-            choices["アプリ一覧"] = { a.go(Page.Apps) }
-            choices["端末キーボード"] = { a.home.input(true) }
-            choices["専用ABC"] = { a.home.input(false) }
+            if (a.layer) choices["アプリ一覧"] = { a.go(Page.Apps) }
+            if (home.ime) choices["専用ABC"] = { a.home.input(false) }
+            else if (a.layer) choices["端末キーボード"] = { a.home.input(true) }
             if (!a.layer) {
                 choices["通知一覧"] = { a.perform("notices") }
                 choices["Android の通知パネル"] = { a.gesturePanel() }

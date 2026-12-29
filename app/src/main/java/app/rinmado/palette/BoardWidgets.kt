@@ -52,15 +52,15 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-internal val clockTypes = linkedMapOf("clock" to "デジタル", "bold" to "デジタル（太字）", "date" to "日付", "day" to "曜日と日")
+internal val clockTypes = linkedMapOf("clock" to "デジタル", "bold" to "デジタル（太字）", "analog" to "アナログ", "date" to "日付", "day" to "曜日と日")
 private val parts = linkedMapOf(
-    "clock" to "時計", "date" to "日付", "agenda" to "次の予定", "notices" to "通知",
+    "clock" to "デジタル時計", "analog" to "アナログ時計", "calendar" to "月間カレンダー", "date" to "日付", "agenda" to "次の予定", "notices" to "通知",
     "light" to "ライト", "sound" to "着信音", "camera" to "カメラ", "settings" to "設定",
     "battery" to "電池", "volume" to "音量",
 )
 
-// The previous analogue key retains its original footprint, displayed as a digital clock.
-internal fun Tile.kind() = if (key() == "analog") "clock" else key()
+// The original analog key is also used by older saved grids.
+internal fun Tile.kind() = key()
 internal fun WidgetBoard.label(tile: Tile): String = when {
     tile.key().startsWith("widget:") -> host.name(tile)
     else -> parts[tile.kind()] ?: clockTypes[tile.kind()]
@@ -162,12 +162,12 @@ internal fun HomeWidgets(
                     if (selected) placement.select(-1)
                     else if (!kind.startsWith("widget:")) {
                         val action = when (kind) {
-                            "date", "day" -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)
+                            "date", "day", "calendar" -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)
                             "battery" -> Intent(Intent.ACTION_POWER_USAGE_SUMMARY)
                             else -> null
                         }
                         when {
-                            kind == "clock" || kind == "bold" -> board.a.perform("clock")
+                            kind == "clock" || kind == "bold" || kind == "analog" -> board.a.perform("clock")
                             kind == "agenda" && agenda == null -> board.warn("次の予定はありません")
                             kind == "agenda" && agenda?.id() != board.a.info.state.value.agenda?.id() -> board.warn("予定が変わりました")
                             action == null -> onAction(kind)
@@ -203,14 +203,10 @@ internal fun HomeWidgets(
                             "day" -> now.format(DateTimeFormatter.ofPattern("d日 E", Locale.JAPAN))
                             "agenda" -> agenda?.title() ?: "次の予定はありません"
                             "notices" -> "通知"
-                            "battery" -> {
-                                val percent = board.a.getSystemService(BatteryManager::class.java)
-                                    ?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-                                if (percent != null && percent in 0..100) "電池 $percent%" else "電池"
-                            }
                             else -> board.label(t)
                         }
-                        BoardPart(kind, caption, agenda?.detail(), count)
+                        BoardPart(kind, caption, agenda?.detail(), count, now,
+                            if (kind == "battery") batteryPercent(board.a) else null)
                     }
                 }
             }
@@ -219,7 +215,13 @@ internal fun HomeWidgets(
 }
 
 @Composable
-internal fun BoardPart(kind: String, caption: String, detail: String?, count: Int) {
+internal fun BoardPart(kind: String, caption: String, detail: String?, count: Int,
+                       now: java.time.ZonedDateTime, battery: Int? = null) {
+    when (kind) {
+        "analog" -> { AnalogPart(now, Modifier.padding(Space.xxs)); return }
+        "calendar" -> { CalendarPart(now, Modifier.padding(Space.xxs)); return }
+        "battery" -> { BatteryPart(battery, Modifier.padding(Space.xxs)); return }
+    }
     Column(Modifier.padding(Space.xxs), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
         if (kind == "clock" || kind == "bold") {
@@ -245,6 +247,10 @@ internal fun BoardPart(kind: String, caption: String, detail: String?, count: In
                 MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelMedium).overWallpaper())
     }
 }
+
+internal fun batteryPercent(context: android.content.Context): Int? =
+    runCatching { context.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) }
+        .getOrNull()?.takeIf { it in 0..100 }
 
 // A new Compose node may be created before the old one is released. Only move the
 // activity-local child between our own slots, and only in the committed factory.
@@ -373,11 +379,23 @@ internal fun AddWidgetSheet(board: WidgetBoard, split: Boolean, dismiss: () -> U
         if (tab == 0) {
             LazyColumn {
                 items(parts.keys.toList()) { key ->
+                    val columns = board.data?.columns ?: 4
+                    val width = when (key) {
+                        "calendar" -> minOf(columns, 4)
+                        "clock", "agenda", "analog", "battery" -> 2
+                        else -> 1
+                    }
+                    val height = when (key) {
+                        "calendar" -> 3
+                        "analog" -> 2
+                        else -> 1
+                    }
                     ListItem(
                         headlineContent = { Text(parts.getValue(key)) },
+                        supportingContent = { Text("${width}列 × ${height}行") },
                         modifier = Modifier.clickable(role = Role.Button) {
                             dismiss()
-                            if (!board.add(key, if (key == "clock" || key == "agenda") 2 else 1, 1))
+                            if (!board.add(key, width, height))
                                 board.warn("配置できる空きがありません")
                         },
                     )

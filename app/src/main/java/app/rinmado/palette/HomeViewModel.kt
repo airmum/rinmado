@@ -93,7 +93,7 @@ internal class HomeViewModel(private val injected: Finder? = null) : ViewModel()
         }
         change(current.value, true)
     }
-    fun record(entry: Entry, query: String) {
+    fun record(entry: Entry, query: String, complete: () -> Unit) {
         val model = source ?: return
         val now = java.time.ZonedDateTime.now()
         val choice = HabitSettings.resolve(model.habits, model.prefs, now)
@@ -102,18 +102,15 @@ internal class HomeViewModel(private val injected: Finder? = null) : ViewModel()
         val scene = if (displayed?.scene() == choice.scene().id() && displayed.sceneReason() == choice.reason())
             choice.learningScene() else ""
         val time = now.toInstant().toEpochMilli()
-        worker.execute {
-            if (model.prefs.getBoolean("rememberLaunches", true))
-                model.habits.record(entry.id(), entry.icon().packageName, time, scene, Habits.shortQuery(query))
-        }
-    }
-    fun forgetPackage(packageName: String, complete: () -> Unit) {
-        val model = source ?: return
-        // Serialize the removal with previously queued launch records.
-        worker.execute {
-            model.habits.resetPackage(packageName)
+        model.habits.recordLater(entry.id(), entry.icon().packageName, time, scene, Habits.shortQuery(query)) {
             main.post(complete)
         }
+    }
+    fun forgetPackage(packageName: String, complete: (Boolean) -> Unit) {
+        source?.habits?.forgetLater(packageName) { ok -> main.post { complete(ok) } }
+    }
+    fun forgetHistory(complete: (Boolean) -> Unit) {
+        source?.habits?.forgetAllLater { ok -> main.post { complete(ok) } }
     }
 
     fun reset(ime: Boolean = false) {
