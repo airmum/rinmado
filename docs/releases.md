@@ -16,7 +16,7 @@
 | 0.1.1 | 85 | 2026-12-27 | bc076d712ae4f94e17c50465c7b86cde253cc10c311806a8533344af060a3051 | 標準版。点と線・青磁と杏を追加。内画面の仕切り線を廃止し、一覧と検索に Rinmado を表示。 |
 | 0.1.0 | 84 | 2026-12-26 | 0387683e9c2e66b40a9ea14a1d76571f62395d6c035c75e8bd51b89d3d4d32a3 | [試用版](https://github.com/airmum/rinmado/releases/tag/v0.1.0)（開発用署名） |
 
-正式版は `app.rinmado.palette`。現行のタグは `v0.3.1-preview.1`、配布ファイルは [Rinmado-0.3.1.apk](https://github.com/airmum/rinmado/releases/download/v0.3.1-preview.1/Rinmado-0.3.1.apk) と [SHA256SUMS.txt](https://github.com/airmum/rinmado/releases/download/v0.3.1-preview.1/SHA256SUMS.txt)。APKの版名は `0.3.1-preview.1`（94）。既存のObtainium用APKフィルターに合わせ、通常のリリースとして公開した。所有者署名済みAPKの証明書、PR #11のマージ後のタグ bf6bf50 と検証済みコードの一致、公開APKのハッシュを照合。最終ローカル検査572件、425枚×4の画像比較、通常・Security・UI Lint、[GitHub CI](https://github.com/airmum/rinmado/actions/runs/52627852340) が成功した。Fold8実機受入は継続する。
+正式版は `app.rinmado.palette`。現行のタグは `v0.3.1-preview.1`、配布ファイルは [Rinmado-0.3.1.apk](https://github.com/airmum/rinmado/releases/download/v0.3.1-preview.1/Rinmado-0.3.1.apk) と [SHA256SUMS.txt](https://github.com/airmum/rinmado/releases/download/v0.3.1-preview.1/SHA256SUMS.txt)。APKの版名は `0.3.1-preview.1`（94）。既存のObtainium用APKフィルターに合わせ、通常のリリースとして公開した。所有者署名済みAPKの証明書、PR #11のマージ後のタグ bf6bf50 と検証済みコードの一致、公開APKのハッシュを照合。最終ローカル検査572件、425枚×4の画像比較、通常・Security・UI Lint、[GitHub CI](https://github.com/airmum/rinmado/actions/runs/52627852340) が成功した。Android 15検証用AVDのObtainium 1.7.6で93→94への上書きを確認し、初回インストール日時、更新元と導入APKのSHA-256を照合した。Fold8実機受入は継続する。
 
 93の公開とObtainium上書きはタグ491120a、548試験、391枚×4画像比較、[CI](https://github.com/airmum/rinmado/actions/runs/52494295585) の合格、Android 15仮想端末の92→93更新により確認済み。
 
