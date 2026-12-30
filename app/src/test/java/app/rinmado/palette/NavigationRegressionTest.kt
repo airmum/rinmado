@@ -124,6 +124,34 @@ class NavigationRegressionTest {
         check(shadowOf(a).nextStartedActivity == null)
     }
 
+    @Test fun directAppLaunchDoesNotLearnActiveSearchText() = withActivity(resume = true) { a ->
+        val target = DeviceIndex.Entry("app:sample/.Main", "Sample", "", DeviceIndex.Kind.APP,
+            Intent(), ComponentName("sample", "sample.Main"))
+        a.prefs.edit().putBoolean("rememberLaunches", true).apply()
+        a.home.begin(TextFieldValue("sample"))
+        a.open(target)
+        Personalization.awaitQueuedWrites()
+        val events = a.model.habits.localHistory(System.currentTimeMillis()).filter { it.packageName() == "sample" }
+        check(events.size == 1 && events.single().shortQuery().isEmpty()) { events.toString() }
+    }
+
+    @Test fun selectedSearchResultLearnsOnlyBoundedPrefix() = withActivity(resume = true) { a ->
+        val target = DeviceIndex.Entry("app:sample/.Main", "Sample", "", DeviceIndex.Kind.APP,
+            Intent(), ComponentName("sample", "sample.Main"))
+        a.prefs.edit().putBoolean("rememberLaunches", true).apply()
+        a.home.publish(a.home.begin(TextFieldValue("sample")), listOf(target))
+        a.setContent {
+            RinmadoTheme(Appearance.Light, Palette.Paper) {
+                Results(a, a.home.state.collectAsState().value, false)
+            }
+        }
+        settle()
+        action(a, "Sample")()
+        Personalization.awaitQueuedWrites()
+        val events = a.model.habits.localHistory(System.currentTimeMillis()).filter { it.packageName() == "sample" }
+        check(events.size == 1 && events.single().shortQuery() == "samp" && events.single().prefixOnly()) { events.toString() }
+    }
+
     @Test fun absentImeReturnsToAbcWithQueryIntact() = withActivity { a ->
         a.home.begin(TextFieldValue("ka", TextRange(1)))
         a.home.input(true)

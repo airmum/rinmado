@@ -41,6 +41,22 @@ class PersonalizationHistoryTest {
         assertEquals(1, p.getInt("usage:$id", 0))
     }
 
+    @Test fun longQueriesRetainOnlyPrefixAndLegacyDirectSelectionIsPreserved() {
+        val app = RuntimeEnvironment.getApplication()
+        val p = app.getSharedPreferences("prefix-history-test", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        p.edit().putString("habitHistory", org.json.JSONArray().put(org.json.JSONArray()
+            .put("old").put(now - 2000).put("default").put("app:old").put("phot")).toString()).apply()
+        val first = Personalization(app, p)
+        first.record("app:new", "new", now, "default", "photomemo")
+        val read = Personalization(app, p).localHistory(now)
+        assertEquals(listOf("phot", "phot"), read.map { it.shortQuery() })
+        assertEquals(listOf(false, true), read.map { it.prefixOnly() })
+        assertFalse(p.getString("habitHistory", "").orEmpty().contains("photomemo"))
+        first.resetPackage("new")
+        assertEquals(listOf(false), Personalization(app, p).localHistory(now).map { it.prefixOnly() })
+    }
+
     @Test fun forgetPackageRemovesOnlyThatPackagesLearningAcrossComponentsAndReaders() {
         val app = RuntimeEnvironment.getApplication()
         val p = app.getSharedPreferences("history-test", Context.MODE_PRIVATE)

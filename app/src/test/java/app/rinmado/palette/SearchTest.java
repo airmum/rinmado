@@ -150,11 +150,54 @@ final class SearchTest {
         equals(List.of("photos", "editor", "memo"),
             engine.find(photos, "", 3, id -> forPho.getOrDefault(id, 0), id -> 0, true));
 
-        // Production flags: exact names first, then use counts ahead of learned partial matches.
-        equals("photos", engine.find(photos, "pho", 3,
+        // Production flags: exact names/aliases first, then learned partial matches and usage.
+        equals("memo", engine.find(photos, "pho", 3,
             id -> forPho.getOrDefault(id, 0), id -> 0, true, true).get(0));
         equals("memo", engine.find(photos, "photo memo", 3,
             id -> 0, id -> 0, true, true).get(0));
+
+        // Only retain a short, normalized prefix; do not save URLs or multiword queries.
+        equals("phot", Habits.recordedQuery("ＰＨＯＴＯ").text());
+        equals("かれんだ", Habits.recordedQuery("カレンダー").text());
+        equals("𠮷abc", Habits.recordedQuery("𠮷abcde").text());
+        equals("", Habits.recordedQuery("https://example.com").text());
+        equals("", Habits.recordedQuery("photo memo").text());
+        var prefixHistory = List.of(
+            new Habits.Use("app.memo", now - 60_000, "default", "memo", "phot"),
+            new Habits.Use("app.memo", now - 50_000, "default", "memo", "phot"),
+            new Habits.Use("app.memo", now - 40_000, "default", "memo", "pho"),
+            new Habits.Use("app.editor", now - 30_000, "default", "editor", "phot"));
+        var shorter = Habits.searchChoices(prefixHistory, "p", now);
+        equals(java.util.Map.of("memo", 3), shorter);
+        equals("memo", engine.find(photos, "p", 3,
+            id -> shorter.getOrDefault(id, 0), id -> 0, true, true).get(0));
+        equals("editor", engine.find(photos, "p", 3,
+            id -> 0, id -> 0, false, true).get(0));
+        equals(java.util.Map.of(), Habits.searchChoices(prefixHistory, "photo", now));
+        var conflict = new java.util.ArrayList<>(prefixHistory);
+        conflict.add(new Habits.Use("app.editor", now - 10_000, "default", "editor", "p"));
+        equals(java.util.Map.of(), Habits.searchChoices(conflict, "p", now));
+        conflict.add(new Habits.Use("app.editor", now - 5_000, "default", "editor", "p"));
+        equals(java.util.Map.of("editor", 2), Habits.searchChoices(conflict, "p", now));
+        var ambiguous = new java.util.ArrayList<>(prefixHistory);
+        ambiguous.add(new Habits.Use("app.editor", now - 10_000, "default", "editor", "phot"));
+        ambiguous.add(new Habits.Use("app.editor", now - 5_000, "default", "editor", "phot"));
+        equals(java.util.Map.of(), Habits.searchChoices(ambiguous, "p", now));
+        equals(true, Habits.recordedQuery("photomemo").prefixOnly());
+        equals(false, Habits.recordedQuery("phot").prefixOnly());
+        var truncated = List.of(
+            new Habits.Use("app.photos", now - 30_000, "default", "photos", "phot"),
+            new Habits.Use("app.memo", now - 20_000, "default", "memo", "phot", true),
+            new Habits.Use("app.memo", now - 10_000, "default", "memo", "phot", true));
+        equals(java.util.Map.of(), Habits.searchChoices(truncated, "phot", now));
+        var inferredOnly = new java.util.ArrayList<>(truncated.subList(1, 3));
+        inferredOnly.add(new Habits.Use("app.memo", now - 5_000, "default", "memo", "phot", true));
+        equals(java.util.Map.of("memo", 3), Habits.searchChoices(inferredOnly, "phot", now));
+        inferredOnly.add(truncated.get(0));
+        equals(java.util.Map.of(), Habits.searchChoices(inferredOnly, "phot", now));
+        equals(List.of("exact", "alias", "popular"), engine.find(priority, "camera", 3,
+            id -> id.equals("popular") ? 8 : 0, id -> 0, true, true));
+        equals(List.of(), engine.find(photos, "z", 3, id -> 8, id -> 0, true, true));
 
         equals("56", Calculation.answer("７ × ８"));
         equals("9", Calculation.answer("(1+2) * 3"));

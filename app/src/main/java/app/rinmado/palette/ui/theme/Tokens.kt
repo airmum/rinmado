@@ -20,7 +20,6 @@ object Space {
 object Size {
     val wide = 600.dp
     val compactHeight = 480.dp
-    val layerBlur = 18.dp
     val zero: Dp = 0.dp
     val outline: Dp = 1.dp
     val badge: Dp = 16.dp

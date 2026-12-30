@@ -44,7 +44,7 @@ internal fun SettingsState.SuggestionSettings(scenes: () -> Unit) {
         listOf("時間・場面に合わせる", "最近使った順", "よく開く順", "名前順"), listOf(0, 1, 2, 4))
     Action("activeScene scenes pin: hide: scene.bt: scene.wifi: Bluetooth Wi-Fi 曜日 時間", "場面を選ぶ・編集する",
         "自動切替の条件と固定・除外を設定できます", currentLabel, scenes)
-    Toggle("rememberLaunches", "起動履歴を記録", "開いたアプリと短い検索語を端末に保存します", true)
+    Toggle("rememberLaunches", "起動履歴を記録", "開いたアプリと検索語の先頭最大4文字を端末に保存します", true)
 
 
     var message by remember { mutableStateOf("") }
