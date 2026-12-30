@@ -18,7 +18,7 @@ import java.time.ZonedDateTime
 internal fun SettingsState.SuggestionSettings(scenes: () -> Unit) {
     Preview(setOf("suggestionCount", "suggestionColumns", "suggestionNames", "suggestionBadges"),
         "おすすめ件数 列数 アプリ名 バッジ 通知件数", { TilePreview() }) {
-        Choice("suggestionCount", "おすすめ件数", "0 件にするとおすすめを隠します", 4,
+        Choice("suggestionCount", "おすすめ件数", "画面に収まる最大件数。0件で非表示", 4,
             (0..24).map { "$it 件" } )
         Choice("suggestionColumns", "おすすめ列数", "横に並ぶアプリの数を選びます", 4,
             (3..6).map { "$it 列" }, (3..6).toList())
@@ -110,7 +110,7 @@ internal fun SettingsState.WidgetSettings(board: () -> Unit) {
     if (query.isEmpty()) Text("ホームの配置", Modifier.padding(horizontal = Space.m, vertical = Space.s),
         color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
     Action("board.v3", "ウィジェットの配置", "内蔵・他社製の追加、移動、サイズの変更", click = board)
-    Toggle("one.homeExternalWidgets", "外画面のウィジェット", "他社のウィジェットもホームに表示します", false)
+    Toggle("one.homeExternalWidgets", "外画面のウィジェット", "他社製も収まる範囲で表示します。残りはウィジェット画面に残ります", false)
     if (query.isEmpty()) Text("他のホームで使うおすすめ", Modifier.padding(horizontal = Space.m, vertical = Space.s),
         color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
     Choice(RecommendedWidget.MODE, "おすすめウィジェットの順序", "他のホームで使う並び順です", -1,

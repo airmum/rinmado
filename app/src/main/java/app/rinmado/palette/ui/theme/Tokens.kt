@@ -45,13 +45,16 @@ object Size {
     val indicator: Dp = 3.dp      // 選択中の結果行のインジケータ
     val selectionStroke: Dp = 2.dp
     val signalClock: Dp = 248.dp
-    val lakeMark: Dp = 60.dp
     val clockDial: Dp = 160.dp
     val widgetMinimum: Dp = 144.dp // 8方向の48dpタッチ領域が重ならない最小辺
     val dialogContentHeight: Dp = 360.dp
     val settingsNavWidth: Dp = 264.dp
     val settingsStackedWidth: Dp = 400.dp
     val widgetPreviewHeight: Dp = 112.dp
+    val calendarMonthWidth: Dp = 168.dp
+    val calendarMonthHeight: Dp = 200.dp
+    val calendarWeekWidth: Dp = 128.dp
+    val calendarWeekHeight: Dp = 76.dp
     val widgetPreviewTall: Dp = 216.dp
     val widgetCatalogColumn: Dp = 148.dp
     val boardSwipeTravel: Dp = 64.dp

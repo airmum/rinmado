@@ -10,8 +10,6 @@ import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -39,10 +37,11 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 
 internal data class LayoutOptions(
-    val face: Int, val low: Boolean, val wall: Int, val count: Int, val columns: Int
+    val face: Int, val low: Boolean, val wall: Int, val count: Int, val columns: Int, val calendar: Boolean = false
 ) {
     constructor(a: PaletteActivity) : this(a.prefs.getInt("face", 0), a.prefs.getBoolean("one.clockLow", false),
-        a.prefs.getInt("wall", 3), a.prefs.getInt("suggestionCount", 4), a.prefs.getInt("suggestionColumns", 4))
+        a.prefs.getInt("wall", 3), a.prefs.getInt("suggestionCount", 4), a.prefs.getInt("suggestionColumns", 4),
+        a.prefs.getBoolean(HOME_CALENDAR, false))
     fun save(a: PaletteActivity) {
         a.prefs.edit {
             putInt("face", face)
@@ -50,6 +49,7 @@ internal data class LayoutOptions(
             putInt("wall", wall)
             putInt("suggestionCount", count)
             putInt("suggestionColumns", columns)
+            putBoolean(HOME_CALENDAR, calendar)
         }
         a.changed()
     }
@@ -195,23 +195,36 @@ private fun Modifier.gestures(a: PaletteActivity, clock: Boolean = false, previe
     }
 
 @Composable
-private fun ClockHeader(a: PaletteActivity, layout: LayoutOptions, wide: Boolean, previewDrag: (Offset) -> Unit) {
+private fun ClockHeader(a: PaletteActivity, layout: LayoutOptions, wide: Boolean, previewDrag: (Offset) -> Unit,
+                        available: androidx.compose.ui.unit.Dp) {
     val info by a.info.state.collectAsState()
-    // A wallpaper may be bright at the clock even when its overall colour is dark.
-    // Keep padding stable when the idle text shadow replaces the contrast surface.
-    val plate = if (layout.wall == 4 && (layout.face != 3 || info.agenda != null)) {
+    val instruments = layout.face == ANALOG_HOME_FACE || layout.calendar
+    val clockAction = Modifier.gestures(a, true, previewDrag)
+        .semantics { onClick("時計を開く") { a.perform("clock"); true } }
+    val plate = if (!instruments && layout.wall == 4 && (layout.face != 3 || info.agenda != null)) {
         Modifier.width(IntrinsicSize.Max)
             .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = if (LocalClearWallpaper.current) 0f else Alpha.wallpaperPill),
                 MaterialTheme.shapes.large)
             .padding(horizontal = Space.s, vertical = Space.xs)
     } else Modifier.fillMaxWidth()
-    Column(Modifier.padding(horizontal = Space.m).then(plate)) {
-        if (layout.face != 3) {
+    Column(Modifier.heightIn(max = available).padding(horizontal = Space.m).then(plate)) {
+        if (instruments) {
+            val calendarAction = Modifier.clickable(onClickLabel = "カレンダーを開く") {
+                a.launch(android.content.Intent(android.content.Intent.ACTION_MAIN)
+                    .addCategory(android.content.Intent.CATEGORY_APP_CALENDAR))
+            }
+            CompositionLocalProvider(LocalClearWallpaper provides (layout.wall == 4)) {
+                HomeInstruments(info.now, layout.face, layout.calendar,
+                    Modifier.heightIn(max = (available - if (info.agenda != null && available >= Size.touch * 2)
+                        Size.touch else Size.zero).coerceAtLeast(Size.zero)),
+                    clockModifier = clockAction, calendarModifier = calendarAction)
+            }
+        } else if (layout.face != 3) {
             ClockDisplay(ClockDisplayState(info.now.format(DateTimeFormatter.ofPattern("H:mm")),
                 if (layout.face == 1) ClockStyle.Bold else ClockStyle.Light, wide, true, true,
                 info.now.format(DateTimeFormatter.ofPattern("M月d日")),
                 info.now.format(DateTimeFormatter.ofPattern("EEEE", java.util.Locale.JAPAN))),
-                Modifier.gestures(a, true, previewDrag).semantics { onClick("時計を開く") { a.perform("clock"); true } })
+                clockAction)
         }
         info.agenda?.let { item ->
             Row(Modifier.fillMaxWidth().heightIn(min = Size.touch).clickable { a.open(item) },
@@ -219,7 +232,6 @@ private fun ClockHeader(a: PaletteActivity, layout: LayoutOptions, wide: Boolean
                 val colors = MaterialTheme.colorScheme
                 when (LocalHomeStyle.current.marker) {
                     Marker.RedDot -> Box(Modifier.size(Space.s).background(SignalRed, androidx.compose.foundation.shape.CircleShape))
-                    Marker.Dot -> Box(Modifier.size(Space.s).background(colors.tertiary, androidx.compose.foundation.shape.CircleShape))
                     Marker.Register -> Canvas(Modifier.size(Space.s)) {
                         val side = size.width * .75f
                         val mark = androidx.compose.ui.geometry.Size(side, side)
@@ -233,6 +245,17 @@ private fun ClockHeader(a: PaletteActivity, layout: LayoutOptions, wide: Boolean
             }
         }
     }
+}
+
+internal fun homeHeaderBudget(layout: LayoutOptions, agenda: Boolean, font: Float,
+                              available: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp {
+    val body = when {
+        layout.calendar -> Size.widgetPreviewTall * font
+        layout.face == ANALOG_HOME_FACE -> Size.clockDial
+        layout.face != 3 -> Size.clockDial * font
+        else -> Size.zero
+    }
+    return minOf(available, body + if (agenda) Size.touch else Size.zero)
 }
 
 @Composable
@@ -263,22 +286,20 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
         WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
         val width = minOf(maxWidth / 2, maxWidth - Size.inputPaneMinimum)
         val infoPane: @Composable () -> Unit = {
-            val paneScroll = rememberScrollState()
-            var viewportTop by remember { mutableStateOf<Float?>(null) }
-            Column(Modifier.width(width).fillMaxHeight()
-                .onGloballyPositioned { viewportTop = it.positionInRoot().y }
+            BoxWithConstraints(Modifier.width(width).fillMaxHeight()
                 .semantics { isTraversalGroup = true }.gestures(a, previewDrag = previewDrag)
-                .verticalScroll(paneScroll, enabled = paneScroll.maxValue > 0).heightIn(min = maxHeight)
-                .padding(horizontal = Space.xs, vertical = Space.l).navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(Space.l)) {
-                Box { if (!layout.low) ClockHeader(a, layout, true, previewDrag) }
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    // Board parts have no plate, even when typing or holding Fn.
+                .padding(horizontal = Space.xs, vertical = Space.l).navigationBarsPadding()) {
+                val font = LocalDensity.current.fontScale.coerceAtLeast(1f)
+                val clockHeight = homeHeaderBudget(layout, info.agenda != null, font, maxHeight)
+                val boardHeight = (maxHeight - clockHeight - Space.xs).coerceAtLeast(Size.zero)
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    if (!layout.low) ClockHeader(a, layout, true, previewDrag, clockHeight)
                     CompositionLocalProvider(LocalClearWallpaper provides (layout.wall == 4)) {
-                        HomeWidgets(placement, a.widgets, data?.event(), notices.items.size, preview,
-                            scroll = paneScroll.takeIf { viewportTop != null }, viewportTop = viewportTop, onAction = a::perform)
+                        Box(Modifier.fillMaxWidth().heightIn(max = boardHeight)) {
+                            HomeWidgets(placement, a.widgets, data?.event(), notices.items.size, preview, onAction = a::perform)
+                        }
                     }
-                    if (layout.low) ClockHeader(a, layout, true, previewDrag)
+                    if (layout.low) ClockHeader(a, layout, true, previewDrag, clockHeight)
                 }
             }
         }
@@ -292,40 +313,50 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                 else BoxWithConstraints(Modifier.fillMaxSize().gestures(a, previewDrag = previewDrag)) {
                     val columns = layout.columns.coerceIn(1, (maxWidth / Size.touch).toInt().coerceAtLeast(1))
                     val items = data?.quick().orEmpty().take(layout.count.coerceIn(0, 100))
-                    // Large Fn labels grow the key rows. Leave room for two-line app names.
                     val expandedFn = !wide && home.mode == AbcKeyboardMode.Fn && LocalDensity.current.fontScale > 1.3f
-                    // An empty scroll range must not intercept home swipes.
-                    val homeScroll = rememberScrollState()
                     val top = if (compact || expandedFn) Space.xxs else Space.xl
-                    // Apply the minimum to the scroll content, keeping overflow reachable.
-                    Column(
-                        Modifier.fillMaxWidth().verticalScroll(homeScroll, enabled = homeScroll.maxValue > 0,
-                            reverseScrolling = compact && items.size <= columns)
-                            .heightIn(min = maxHeight).padding(top = top, bottom = Space.xs),
-                        verticalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(Modifier.fillMaxWidth()) {
-                            if (!wide && !layout.low) ClockHeader(a, layout, false, previewDrag)
-                            if (!wide && p.getBoolean("one.homeExternalWidgets", false))
-                                HomeWidgets(placement, a.widgets, data?.event(), notices.items.size, preview, onAction = a::perform)
-                            if (!wide && layout.low) { Spacer(Modifier.height(Space.xl)); ClockHeader(a, layout, false, previewDrag) }
+                    val font = LocalDensity.current.fontScale.coerceAtLeast(1f)
+                    val names = p.getBoolean("suggestionNames", true)
+                    val labelHeight = with(LocalDensity.current) { MaterialTheme.typography.labelMedium.lineHeight.toDp() }
+                    val rowHeight = Size.appIcon + Space.xs * 2 + if (names) labelHeight * 2 + Space.xxs else Size.zero
+                    val height = (maxHeight - top - Space.xs).coerceAtLeast(Size.zero)
+                    val wantsScene = p.getBoolean("home.showScene", false)
+                    val sceneHeight = if (wantsScene && height >= rowHeight + Size.touch * 2) Size.touch else Size.zero
+                    val minimumInfo = if (!wide) homeHeaderBudget(layout, info.agenda != null, font,
+                        (height - (if (layout.count > 0) rowHeight else Size.zero) - sceneHeight).coerceAtLeast(Size.zero)) else Size.zero
+                    val rows = ((height - sceneHeight - minimumInfo) / rowHeight).toInt().coerceAtLeast(0)
+                    Column(Modifier.fillMaxSize().padding(top = top, bottom = Space.xs)) {
+                        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                            if (!wide) {
+                                val clockHeight = homeHeaderBudget(layout, info.agenda != null, font, maxHeight)
+                                val widgetHeight = (maxHeight - clockHeight).coerceAtLeast(Size.zero)
+                                Column(Modifier.fillMaxSize(),
+                                    verticalArrangement = if (layout.low) Arrangement.Bottom else Arrangement.Top) {
+                                    if (!layout.low) ClockHeader(a, layout, false, previewDrag, clockHeight)
+                                    if (p.getBoolean("one.homeExternalWidgets", false) && widgetHeight > Size.zero)
+                                        Box(Modifier.fillMaxWidth().heightIn(max = widgetHeight)) {
+                                            HomeWidgets(placement, a.widgets, data?.event(), notices.items.size, preview, onAction = a::perform)
+                                        }
+                                    if (layout.low) ClockHeader(a, layout, false, previewDrag, clockHeight)
+                                }
+                            }
                         }
                         Column(Modifier.fillMaxWidth()) {
-                            if (p.getBoolean("home.showScene", false)) SuggestionChip(onClick = { a.settings("scenes") },
+                            if (sceneHeight > Size.zero) SuggestionChip(onClick = { a.settings("scenes") },
                                 colors = if (layout.wall == 4 && !clearKeys) SuggestionChipDefaults.suggestionChipColors(
                                     containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = Alpha.wallpaperPill)
                                 ) else SuggestionChipDefaults.suggestionChipColors(),
-                                label = { Text(info.scene, style = LocalTextStyle.current.overWallpaper(), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                                modifier = Modifier.padding(horizontal = Space.m))
-                            if (items.isEmpty() && layout.count > 0) Text("おすすめはまだありません",
+                                label = { Text(info.scene, style = LocalTextStyle.current.overWallpaper(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                modifier = Modifier.padding(horizontal = Space.m).heightIn(max = sceneHeight))
+                            if (items.isEmpty() && layout.count > 0 && rows > 0) Text("おすすめはまだありません",
                                 Modifier.padding(Space.m), style = LocalTextStyle.current.overWallpaper())
-                            items.chunked(columns).forEach { row ->
+                            items.take(rows * columns).chunked(columns).forEach { row ->
                                 Row(Modifier.fillMaxWidth().padding(horizontal = Space.xxs)) {
                                     row.forEach { entry ->
                                         val count = if (p.getBoolean("suggestionBadges", true))
                                             notices.items.count { it.pkg() == entry.icon()?.packageName } else 0
                                         AppTile(AppTileState(entry.title(), count), { a.open(entry) }, Modifier.weight(1f),
-                                            { a.options(entry) }, layout.wall == 4, p.getBoolean("suggestionNames", true)) {
+                                            { a.options(entry) }, layout.wall == 4, names) {
                                             EntryIcon(entry)
                                         }
                                     }
@@ -339,21 +370,14 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
         }
         val input: @Composable () -> Unit = {
             val colors = MaterialTheme.colorScheme
-            val celadon = LocalHomeStyle.current.band == BandStyle.Inset
             val signal = LocalHomeStyle.current.band == BandStyle.Pill
-            val dock = if (celadon) MaterialTheme.shapes.extraLarge.copy(
-                bottomStart = androidx.compose.foundation.shape.CornerSize(Size.zero),
-                bottomEnd = androidx.compose.foundation.shape.CornerSize(Size.zero))
-            else androidx.compose.ui.graphics.RectangleShape
-            Surface(color = colors.surfaceContainerLow.copy(alpha = if (clearKeys) 0f else 1f), shape = dock) {
+            Surface(color = colors.surfaceContainerLow.copy(alpha = if (clearKeys) 0f else 1f),
+                shape = androidx.compose.ui.graphics.RectangleShape) {
                 Column(Modifier.windowInsetsPadding(insets.only(WindowInsetsSides.Bottom))) {
                     val band = if (signal) {
                         Modifier.padding(horizontal = Space.xxs, vertical = Space.xs)
                             .clip(androidx.compose.foundation.shape.CircleShape)
                             .background(colors.surface.copy(alpha = if (clearKeys) 0f else 1f)).padding(horizontal = Space.xs)
-                    } else if (celadon) {
-                        Modifier.padding(Space.xs).clip(MaterialTheme.shapes.large)
-                            .background(colors.surface.copy(alpha = if (clearKeys) 0f else 1f)).padding(horizontal = Space.xxs)
                     } else {
                         Modifier.background(colors.surface.copy(alpha = if (clearKeys) 0f else 1f)).drawWithContent {
                             drawContent()

@@ -13,11 +13,9 @@ import app.rinmado.palette.ui.theme.KeyStyle
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.graphics.luminance
-import app.rinmado.palette.ui.theme.WindowKey
 import app.rinmado.palette.ui.theme.WallpaperInk
 import app.rinmado.palette.ui.theme.WallpaperEdge
 import androidx.compose.ui.graphics.Shadow
-import app.rinmado.palette.ui.theme.ApricotKey
 import app.rinmado.palette.ui.theme.SignalDarkKey
 import app.rinmado.palette.ui.theme.SignalDarkFunction
 import app.rinmado.palette.ui.theme.SignalRed
@@ -151,20 +149,13 @@ fun AbcKey(
     val colors = MaterialTheme.colorScheme
     val down = state.enabled && (state.pressed || touched)
     val assignment = state.assignmentLabel.takeIf { state.fnVisible }
-    val celadon = LocalHomeStyle.current.keys == KeyStyle.Window
     val signal = LocalHomeStyle.current.keys == KeyStyle.Round
     val print = LocalHomeStyle.current.keys == KeyStyle.Print
     val darkSignal = signal && colors.surface.luminance() < 0.5f
     val signalLetter = signal && !state.functionKey && !state.fnVisible
     val round = signalLetter && LocalDensity.current.fontScale <= 1.3f
-    val keyShape = when {
-        signal && (state.enterKey || state.label == "空白" || signalLetter) -> androidx.compose.foundation.shape.CircleShape
-        !celadon -> MaterialTheme.shapes.small
-        state.enterKey -> ApricotKey
-        state.functionKey -> androidx.compose.foundation.shape.CircleShape
-        state.fnVisible -> MaterialTheme.shapes.small
-        else -> WindowKey
-    }
+    val keyShape = if (signal && (state.enterKey || state.label == "空白" || signalLetter))
+        androidx.compose.foundation.shape.CircleShape else MaterialTheme.shapes.small
     val printing = print && state.enterKey && state.enterAction != EnterAction.Idle
     val accent = down || state.toggled || (state.enterKey && (!print || printing))
     val bare = clearKeys && !down && !state.toggled
@@ -177,7 +168,6 @@ fun AbcKey(
         print && state.enterKey && !accent -> colors.surfaceContainerHighest
         signal && state.enterKey && !down -> SignalRed
         signal && down -> colors.onSurface
-        celadon && state.enterKey && !down -> if (colors.surface.luminance() < 0.5f) colors.tertiary else colors.tertiaryContainer
         accent -> colors.primary
         assignment != null -> colors.secondaryContainer
         signal && state.label == "Fn" -> colors.onSurface
@@ -185,8 +175,6 @@ fun AbcKey(
         darkSignal -> SignalDarkKey
         signal && state.functionKey -> colors.surfaceContainerHighest
         signal -> colors.surfaceContainerLowest
-        celadon && state.functionKey -> colors.surfaceContainerHighest
-        celadon -> colors.surface
         else -> colors.surfaceContainerLow.copy(alpha = 0f)
     }
     val foreground = when {
@@ -194,14 +182,11 @@ fun AbcKey(
         bare -> colors.onSurface
         signal && state.enterKey && !down -> SignalOnRed
         signal && down -> colors.surface
-        celadon && state.enterKey && !down -> if (colors.surface.luminance() < 0.5f) colors.onTertiary else colors.onTertiaryContainer
         accent -> colors.onPrimary
         signal && state.label == "Fn" -> colors.surface
         assignment != null -> colors.onSecondaryContainer
-        celadon && state.functionKey -> colors.primary
         else -> colors.onSurface
     }
-    val ripple = celadon && state.label == "空白" && LocalDensity.current.fontScale <= 1.3f
     val depth by animateFloatAsState(
         targetValue = if (down && android.animation.ValueAnimator.areAnimatorsEnabled()) keyDepth(feel) else 1f,
         animationSpec = if (down) snap() else keyReturn(feel), label = "Key return",
@@ -255,18 +240,6 @@ fun AbcKey(
                         val at = androidx.compose.ui.geometry.Offset(center.x - bar.width / 2, size.height - stroke * 2)
                         drawRect(colors.tertiaryContainer, at + androidx.compose.ui.geometry.Offset(stroke * 2, stroke), bar)
                         drawRect(colors.primary, at, bar)
-                    }
-                })
-            }
-            if (!bare && ripple) {
-                // Echo the lake on the clock. The middle of the key stays clear for the label.
-                Box(Modifier.matchParentSize().drawBehind {
-                    val gap = size.width * .04f
-                    for (ring in 1..3) {
-                        val r = ring * gap
-                        for (x in listOf(0f, size.width)) drawCircle(
-                            foreground.copy(alpha = .45f), r, androidx.compose.ui.geometry.Offset(x, center.y),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(Size.outline.toPx()))
                     }
                 })
             }

@@ -23,6 +23,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
+import app.rinmado.palette.ui.theme.ClockFace
+import app.rinmado.palette.ui.theme.LocalHomeStyle
+import app.rinmado.palette.ui.theme.SignalRed
+import app.rinmado.palette.ui.theme.SignalOnRed
 import app.rinmado.palette.ui.theme.LocalClearWallpaper
 import app.rinmado.palette.ui.theme.Size
 import app.rinmado.palette.ui.theme.Space
@@ -43,7 +47,9 @@ internal fun AnalogPart(now: ZonedDateTime, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val wallpaper = LocalClearWallpaper.current
     val ink = if (wallpaper) WallpaperInk else colors.onSurface
-    val accent = if (wallpaper) WallpaperInk else colors.primary
+    val dots = LocalHomeStyle.current.clock == ClockFace.Dots
+    val print = LocalHomeStyle.current.clock == ClockFace.Print
+    val accent = if (wallpaper) WallpaperInk else if (dots) SignalRed else colors.primary
     val time = now.format(DateTimeFormatter.ofPattern("H:mm"))
     BoxWithConstraints(modifier.fillMaxSize().clearAndSetSemantics { contentDescription = "アナログ時計 $time" },
         contentAlignment = Alignment.Center) {
@@ -64,8 +70,15 @@ internal fun AnalogPart(now: ZonedDateTime, modifier: Modifier = Modifier) {
                 val start = point(a, r * if (i % 3 == 0) .74f else .82f)
                 val end = point(a, r * .91f)
                 val stroke = maxOf(outline, r * if (i % 3 == 0) .046f else .021f)
-                if (wallpaper) drawLine(WallpaperEdge, start, end, stroke + outline, StrokeCap.Round)
-                drawLine(ink, start, end, stroke, StrokeCap.Round)
+                if (dots && i % 3 != 0) {
+                    val radius = maxOf(outline, r * .024f)
+                    val position = point(a, r * .865f)
+                    if (wallpaper) drawCircle(WallpaperEdge, radius + outline, position)
+                    drawCircle(ink, radius, position)
+                } else {
+                    if (wallpaper) drawLine(WallpaperEdge, start, end, stroke + outline, StrokeCap.Round)
+                    drawLine(ink, start, end, stroke, StrokeCap.Round)
+                }
             }
             val hour = (now.hour % 12 + now.minute / 60.0) * 30.0
             val minute = now.minute * 6.0
@@ -80,6 +93,7 @@ internal fun AnalogPart(now: ZonedDateTime, modifier: Modifier = Modifier) {
             drawLine(accent, center, minuteEnd, hand, StrokeCap.Round)
             if (wallpaper) drawCircle(WallpaperEdge, hand * .88f + outline, center)
             drawCircle(ink, hand * .88f, center)
+            if (print && !wallpaper) drawCircle(colors.tertiaryContainer, hand * .55f, center + Offset(outline, outline))
             drawCircle(accent, hand * .48f, center)
         }
     }
@@ -122,6 +136,24 @@ internal fun DatePart(now: ZonedDateTime, modifier: Modifier = Modifier, weekday
     }
 }
 
+/** The mark belongs to the theme, and has a clear outline over wallpaper. */
+@Composable
+internal fun Modifier.calendarTodayMark(selected: Boolean): Modifier {
+    if (!selected) return this
+    val colors = MaterialTheme.colorScheme
+    val style = LocalHomeStyle.current.clock
+    val shape = if (style == ClockFace.Print) MaterialTheme.shapes.extraSmall else CircleShape
+    return if (LocalClearWallpaper.current) border(Size.outline, WallpaperInk, shape)
+    else background(if (style == ClockFace.Dots) SignalRed else colors.primaryContainer, shape)
+}
+
+@Composable
+internal fun calendarDayInk(selected: Boolean): androidx.compose.ui.graphics.Color {
+    val colors = MaterialTheme.colorScheme
+    if (!selected || LocalClearWallpaper.current) return colors.onSurface
+    return if (LocalHomeStyle.current.clock == ClockFace.Dots) SignalOnRed else colors.onPrimaryContainer
+}
+
 /** Compact tiles retain today's full date. Larger tiles show a month without per-day hit targets. */
 @Composable
 internal fun CalendarPart(now: ZonedDateTime, modifier: Modifier = Modifier) {
@@ -129,11 +161,10 @@ internal fun CalendarPart(now: ZonedDateTime, modifier: Modifier = Modifier) {
     val label = now.format(DateTimeFormatter.ofPattern("yyyy年M月"))
     val today = now.format(DateTimeFormatter.ofPattern("M月d日 E", Locale.JAPAN))
     val colors = MaterialTheme.colorScheme
-    val wallpaper = LocalClearWallpaper.current
     BoxWithConstraints(modifier.fillMaxSize().clearAndSetSemantics { contentDescription = "カレンダー $label 今日 $today" },
         contentAlignment = Alignment.Center) {
         val font = LocalDensity.current.fontScale.coerceAtLeast(1f)
-        if (maxWidth < 168.dp * font || maxHeight < 200.dp * font) {
+        if (maxWidth < Size.calendarMonthWidth * font || maxHeight < Size.calendarMonthHeight * font) {
             DatePart(now, calendar = true)
         } else {
             val weeks = monthCells(month).dropLastWhile { week -> week.all { it == null } }
@@ -155,14 +186,11 @@ internal fun CalendarPart(now: ZonedDateTime, modifier: Modifier = Modifier) {
                             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                                 if (day != null) {
                                     val selected = day == now.dayOfMonth
-                                    if (selected) Box(Modifier.size(24.dp * font).then(
-                                        if (wallpaper) Modifier.border(Size.outline, WallpaperInk, CircleShape)
-                                        else Modifier.background(colors.primaryContainer, CircleShape)
-                                    ))
+                                    if (selected) Box(Modifier.size(Size.icon * font).calendarTodayMark(true))
                                     Text(day.toString(), maxLines = 1,
                                         style = MaterialTheme.typography.labelMedium.copy(
                                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (selected && !wallpaper) colors.onPrimaryContainer else colors.onSurface,
+                                            color = calendarDayInk(selected),
                                             fontFeatureSettings = "tnum").overWallpaper())
                                 }
                             }

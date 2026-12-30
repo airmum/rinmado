@@ -1,7 +1,6 @@
 package app.rinmado.palette.ui.theme
 
 import android.content.Context
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -45,20 +44,21 @@ enum class Appearance(val pref: Int) {
 /** 保存済みの「配色」は表示順と独立した pref で識別する。 */
 enum class Palette(val pref: Int, val label: String) {
     Dynamic(0, "端末の色"), Brand(1, "Rinmado ブルー"), Paper(2, "生成り・墨黒"),
-    Celadon(3, "青磁と杏"), Signal(4, "点と線"), Riso(5, "二色刷り");
+    Signal(4, "点と線"), Riso(5, "二色刷り");
 
     companion object {
-        fun from(pref: Int): Palette = entries.firstOrNull { it.pref == pref } ?: Dynamic
+        // The retired ID 3 belongs to no new palette. Preserve other saved IDs.
+        fun from(pref: Int): Palette = if (pref == 3) Paper else entries.firstOrNull { it.pref == pref } ?: Dynamic
     }
 }
 
 // Palette IDs belong to saved settings. Components depend only on the appearance
 // of their own part. Input, hit testing and search behaviour remain theme independent.
-internal enum class KeyStyle { Ruled, Window, Round, Print }
-internal enum class ClockFace { Type, Lake, Dots, Print }
-internal enum class BandStyle { Flat, Inset, Pill }
-internal enum class SelectionStyle { Edge, Rounded, Pill }
-internal enum class Marker { Bar, Dot, RedDot, Register }
+internal enum class KeyStyle { Ruled, Round, Print }
+internal enum class ClockFace { Type, Dots, Print }
+internal enum class BandStyle { Flat, Pill }
+internal enum class SelectionStyle { Edge, Pill }
+internal enum class Marker { Bar, RedDot, Register }
 
 internal data class HomeStyle(
     val keys: KeyStyle = KeyStyle.Ruled,
@@ -71,12 +71,10 @@ internal data class HomeStyle(
 
 private val plain = HomeStyle()
 private val printStyle = HomeStyle(keys = KeyStyle.Print, clock = ClockFace.Print, marker = Marker.Register)
-private val landscape = HomeStyle(KeyStyle.Window, ClockFace.Lake, BandStyle.Inset, SelectionStyle.Rounded, Marker.Dot)
 private val dots = HomeStyle(KeyStyle.Round, ClockFace.Dots, BandStyle.Pill, SelectionStyle.Pill, Marker.RedDot, noticeBadge = true)
 
 internal val Palette.homeStyle: HomeStyle get() = when (this) {
     Palette.Dynamic, Palette.Paper, Palette.Brand -> plain
-    Palette.Celadon -> landscape
     Palette.Signal -> dots
     Palette.Riso -> printStyle
 }
@@ -86,7 +84,6 @@ internal val LocalHomeStyle = staticCompositionLocalOf { plain }
 internal fun ColorScheme.swatch(style: HomeStyle): List<Color> {
     val accent = when (style.marker) {
         Marker.RedDot -> SignalRed
-        Marker.Dot -> if (surface == CeladonLight.surface) tertiaryContainer else tertiary
         Marker.Bar -> tertiary
         Marker.Register -> tertiaryContainer
     }
@@ -111,7 +108,6 @@ fun RinmadoTheme(
     val context = LocalContext.current
     val scheme = when (palette) {
         Palette.Signal -> if (dark) SignalDark else SignalLight
-        Palette.Celadon -> if (dark) CeladonDark else CeladonLight
         Palette.Paper -> if (dark) Ink else Paper
         Palette.Riso -> if (dark) RisoDark else RisoLight
         Palette.Dynamic -> dynamicScheme(context, dark)
@@ -238,47 +234,6 @@ internal val Ink = BrandDark.copy(
     surfaceContainer = Color(0xFF272827), surfaceContainerHigh = Color(0xFF303130),
     surfaceContainerHighest = Color(0xFF383937), onSurfaceVariant = Color(0xFFBEBDB6),
     outlineVariant = Color(0xFF434541), outline = Color(0xFF928F88),
-)
-
-// 青磁と杏。文字キーを小さな窓に、決定キーを杏の実に見立てる。
-internal val WindowKey = RoundedCornerShape(50, 50, 14, 14)
-internal val ApricotKey = RoundedCornerShape(50, 14, 50, 50)
-internal val CeladonLight = lightColorScheme(
-    primary = Color(0xFF00675D), onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFBFEDE0), onPrimaryContainer = Color(0xFF003D36),
-    secondary = Color(0xFF3F655F), onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFCDE8E1), onSecondaryContainer = Color(0xFF143D37),
-    tertiary = Color(0xFFA44219), onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFFFAE73), onTertiaryContainer = Color(0xFF532008),
-    background = Color(0xFFF7F9F3), onBackground = Color(0xFF122E2D),
-    surface = Color(0xFFF7F9F3), onSurface = Color(0xFF122E2D),
-    surfaceVariant = Color(0xFFDCE8E0), onSurfaceVariant = Color(0xFF455F59),
-    surfaceBright = Color(0xFFFDFEF9), surfaceDim = Color(0xFFD3E0D9),
-    surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFE3F1E9),
-    surfaceContainer = Color(0xFFDDECE4), surfaceContainerHigh = Color(0xFFD6E8DF),
-    surfaceContainerHighest = Color(0xFFCEE1D8), surfaceTint = Color(0xFF00675D),
-    outline = Color(0xFF627C75), outlineVariant = Color(0xFFB9D1C7),
-    inverseSurface = Color(0xFF183532), inverseOnSurface = Color(0xFFE8F5EE),
-    inversePrimary = Color(0xFF88E1CB),
-)
-
-internal val CeladonDark = darkColorScheme(
-    primary = Color(0xFF88E1CB), onPrimary = Color(0xFF00382F),
-    primaryContainer = Color(0xFF104F47), onPrimaryContainer = Color(0xFFBBF8E7),
-    secondary = Color(0xFFACCDC2), onSecondary = Color(0xFF153732),
-    secondaryContainer = Color(0xFF264C46), onSecondaryContainer = Color(0xFFD2F1E7),
-    tertiary = Color(0xFFFFB784), onTertiary = Color(0xFF522000),
-    tertiaryContainer = Color(0xFF663619), onTertiaryContainer = Color(0xFFFFDFC8),
-    background = Color(0xFF0B191B), onBackground = Color(0xFFE6F3EC),
-    surface = Color(0xFF0B191B), onSurface = Color(0xFFE6F3EC),
-    surfaceVariant = Color(0xFF354C49), onSurfaceVariant = Color(0xFFB1CAC1),
-    surfaceBright = Color(0xFF334947), surfaceDim = Color(0xFF0B191B),
-    surfaceContainerLowest = Color(0xFF061112), surfaceContainerLow = Color(0xFF13292A),
-    surfaceContainer = Color(0xFF193032), surfaceContainerHigh = Color(0xFF20393A),
-    surfaceContainerHighest = Color(0xFF294443), surfaceTint = Color(0xFF88E1CB),
-    outline = Color(0xFF86A59B), outlineVariant = Color(0xFF31504E),
-    inverseSurface = Color(0xFFDCECE3), inverseOnSurface = Color(0xFF163332),
-    inversePrimary = Color(0xFF00675D),
 )
 
 // 点と線。赤は実行、選択位置、時刻の区切り。通常のテキストには無彩色を使う。

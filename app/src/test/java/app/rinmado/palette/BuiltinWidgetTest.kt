@@ -15,7 +15,6 @@ import app.rinmado.palette.ui.theme.Palette
 import app.rinmado.palette.ui.theme.RinmadoTheme
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
-import java.io.File
 import java.time.YearMonth
 import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
@@ -45,16 +44,18 @@ class BuiltinWidgetTest {
     @Test fun wallpaper() = render(true)
     @Test fun largeText() = render(false, 2f)
     @Test fun largeTextWallpaper() = render(true, 2f)
+    @Test fun signalLight() = render(false, palette = Palette.Signal)
+    @Test fun signalDark() = render(false, palette = Palette.Signal, dark = true)
 
     @OptIn(ExperimentalRoborazziApi::class)
-    private fun render(wallpaper: Boolean, scale: Float = 1f) {
+    private fun render(wallpaper: Boolean, scale: Float = 1f, palette: Palette = Palette.Riso, dark: Boolean = false) {
         RuntimeEnvironment.setQualifiers("ja-rJP-w360dp-h800dp-port-notnight-mdpi")
         RuntimeEnvironment.setFontScale(scale)
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val now = ZonedDateTime.parse("2026-12-22T07:42:00+09:00")
         try {
             controller.get().setContent {
-                RinmadoTheme(Appearance.Light, Palette.Riso) {
+                RinmadoTheme(if (dark) Appearance.Dark else Appearance.Light, palette) {
                     val colors = MaterialTheme.colorScheme
                     Column(Modifier.fillMaxSize().background(if (wallpaper) colors.inverseSurface else colors.surface)
                         .padding(8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -74,7 +75,8 @@ class BuiltinWidgetTest {
             }
             shadowOf(Looper.getMainLooper()).idleFor(800, TimeUnit.MILLISECONDS)
             val suffix = if (scale == 1f) "" else "-large"
-            captureScreenRoboImage(File("src/test/screenshots/builtin/${if (wallpaper) "wallpaper" else "light"}$suffix.png"))
+            val name = if (palette == Palette.Signal) "signal-${if (dark) "dark" else "light"}" else if (wallpaper) "wallpaper" else "light"
+            captureScreenRoboImage(previewFile("builtin/$name$suffix.png"))
         } finally {
             controller.pause().stop().destroy()
             shadowOf(Looper.getMainLooper()).idle()

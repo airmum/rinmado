@@ -87,6 +87,7 @@ internal class HomePlacement(val externalOnly: Boolean, val page: Page = Page.Ho
     var selected by mutableIntStateOf(-1)
     var preview by mutableStateOf<Tile?>(null)
     var first = 0
+    var end = BoardGrid.ROWS
     var bounds = androidx.compose.ui.geometry.Rect.Zero
 
     fun select(index: Int) {
@@ -96,6 +97,7 @@ internal class HomePlacement(val externalOnly: Boolean, val page: Page = Page.Ho
 
     fun problem(board: WidgetBoard, grid: BoardGrid, index: Int, next: Tile): String? {
         val other = grid.items.getOrNull(grid.swapTarget(index, next))
+        if (page == Page.Home && next.y() + next.h() > end) return "ホームに収まる範囲で配置してください"
         if (next.y() < first || (externalOnly && other != null && !other.key().startsWith("widget:")))
             return "別の部品が配置されています"
         return board.problem(index, next)
@@ -133,12 +135,11 @@ internal fun HomeWidgets(
     // The initial clock occupies the same slot as the home clock. As in the old
     // projection, only suppress that exact default. Moving or resizing it opts in.
     val skip = if (placement.page == Page.Home && grid.items.firstOrNull() == Tile("clock", 0, 0, grid.columns, 2)) 2 else 0
-    val tiles = grid.items.withIndex().filter { (_, tile) ->
+    val candidates = grid.items.withIndex().filter { (_, tile) ->
         tile.y() >= skip && (!externalOnly || tile.key().startsWith("widget:"))
     }
-    if (tiles.isEmpty()) return
+    if (candidates.isEmpty()) return
     val first = if (externalOnly) remember(grid, skip) { grid.coverStart(skip) } else skip
-    val last = tiles.maxOf { it.value.y() + it.value.h() }
     val info by board.a.info.state.collectAsState()
     val now = info.now
     val density = LocalDensity.current
@@ -150,10 +151,17 @@ internal fun HomeWidgets(
     BoxWithConstraints(Modifier.fillMaxWidth().then(tracked)) {
         val cell = (constraints.maxWidth / grid.columns).coerceAtLeast(1)
         val gap = with(density) { Space.xs.roundToPx() }
+        val end = if (placement.page == Page.Home && constraints.hasBoundedHeight)
+            (first + constraints.maxHeight / row.coerceAtLeast(1)).coerceAtMost(BoardGrid.ROWS) else BoardGrid.ROWS
+        val tiles = candidates.filter { (_, tile) -> tile.y() + tile.h() <= end }
         if (!backPreview) SideEffect {
             placement.first = first
+            placement.end = end
+            if (placement.selected >= 0 && tiles.none { it.index == placement.selected }) placement.select(-1)
             if (!board.editing && board.a.page == placement.page) board.cell = cell
         }
+        if (tiles.isEmpty()) return@BoxWithConstraints
+        val last = tiles.maxOf { it.value.y() + it.value.h() }
         val homeState = state.copy(selected = placement.selected, preview = placement.preview)
         val previewEnd = placement.preview?.let { it.y() + it.h() + 1 }
         val extent = if (scroll != null && previewEnd != null)

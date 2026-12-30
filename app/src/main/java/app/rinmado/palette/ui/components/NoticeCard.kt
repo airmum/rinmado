@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Button
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -179,11 +179,11 @@ fun NoticeCard(
                     TextButton(onClick = onSettings, modifier = Modifier.align(Alignment.End)) { Text("設定") }
                 }
                 if (state.expanded) {
-                    actions()
-                    FilledTonalButton(onClick = onOpen, enabled = !state.dismissing, elevation = null,
+                    Button(onClick = onOpen, enabled = !state.dismissing, elevation = null,
                         modifier = Modifier.fillMaxWidth().heightIn(min = Size.touch)) {
                         Text("元アプリで開く")
                     }
+                    actions()
                     if (notice.dismissible) TextButton(onClick = {
                         feedback.performHapticFeedback(HapticFeedbackType.Confirm)
                         onDismiss()

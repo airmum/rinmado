@@ -31,7 +31,7 @@ internal val settingsSecure = DialogProperties(securePolicy = SecureFlagPolicy.S
 private data class SettingsGroup(val title: String, val description: String, val icon: Int)
 
 private val groups = linkedMapOf(
-    "home" to SettingsGroup("見た目", "配色、壁紙、時計、アプリ一覧", R.drawable.setting_appearance),
+    "home" to SettingsGroup("見た目", "配色、時計、カレンダー、壁紙", R.drawable.setting_appearance),
     "widgets" to SettingsGroup("ウィジェット", "内蔵・他社製の配置とおすすめ", R.drawable.setting_widgets),
     "input" to SettingsGroup("入力と検索", "専用ABC、Fn、Web検索、ジェスチャー", R.drawable.setting_keyboard),
     "notifications" to SettingsGroup("通知", "帯の表示とアプリごとの通知", R.drawable.action_notices),

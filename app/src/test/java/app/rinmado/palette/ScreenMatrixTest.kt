@@ -148,7 +148,6 @@ class ScreenMatrixTest {
     @Test fun shortLight() = render(780, 360, false)
     @Test fun shortDark() = render(780, 360, true)
 
-    @Test fun celadonHomes() = themedHomes(Palette.Celadon)
     @Test fun twoInkHomes() {
         themedHomes(Palette.Riso)
         for (dark in listOf(false, true)) render(780, 360, dark, Palette.Riso)
@@ -180,7 +179,7 @@ class ScreenMatrixTest {
         for (scale in if (palette != Palette.Paper || height < 480) listOf(1f, 2f) else listOf(1f, 1.3f, 2f)) {
             RuntimeEnvironment.setQualifiers("ja-rJP-w${width}dp-h${height}dp-$orientation-$mode-mdpi")
             RuntimeEnvironment.setFontScale(scale)
-            val folder = File("src/test/screenshots/screens/${width}-$mode-$scale")
+            val folder = previewFile("screens/${width}-$mode-$scale")
             val controller = Robolectric.buildActivity(PaletteActivity::class.java).create().start().visible()
             val a = controller.get()
             val main = shadowOf(Looper.getMainLooper())
@@ -217,6 +216,9 @@ class ScreenMatrixTest {
                 @Composable fun home(state: HomeState) = HomeScreen(a, state, layout, data, Modifier, 0)
                 if (palette != Palette.Paper) {
                     capture(palette.name) { home(idle) }
+                    if (palette == Palette.Signal || palette == Palette.Riso) capture("${palette.name}Instruments") {
+                        HomeScreen(a, idle, layout.copy(face = ANALOG_HOME_FACE, calendar = true), data, Modifier, 0)
+                    }
                     if (palette == Palette.Riso || width == 360 && scale == 1f)
                         capture("${palette.name}Search") { home(result) }
                     if (palette == Palette.Riso && width == 360) {
@@ -249,6 +251,9 @@ class ScreenMatrixTest {
                     continue
                 }
                 capture("Home") { home(idle) }
+                if (scale != 1.3f) capture("HomeInstruments") {
+                    HomeScreen(a, idle, layout.copy(face = ANALOG_HOME_FACE, calendar = true), data, Modifier, 0)
+                }
                 if (height >= 480) capture("Wallpaper") {
                     Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.tertiaryContainer) {
                         HomeScreen(a, idle, layout.copy(wall = 4), data, Modifier, 0)
@@ -287,6 +292,11 @@ class ScreenMatrixTest {
                 capture("Apps") { Library(a, entries) }
                 capture("Settings") { SettingsScreen(a, entries, "", {}, {}) }
                 if (scale == 1f || scale == 2f) {
+                    a.prefs.edit().putInt("face", ANALOG_HOME_FACE).putBoolean(HOME_CALENDAR, true).apply()
+                    a.settingsPosition = PaletteActivity.SettingsPosition("home", "カレンダー")
+                    capture("HomeInformationSettings") { SettingsScreen(a, entries, "home", {}, {}) }
+                    a.settingsPosition = null
+                    a.prefs.edit().remove("face").remove(HOME_CALENDAR).apply()
                     capture("WidgetSettings") { SettingsScreen(a, entries, "widgets", {}, {}) }
                     capture("WidgetCatalog") { BuiltinCatalog(4) { _, _ -> } }
                     a.settingsPosition = PaletteActivity.SettingsPosition("", "ウィジェット")

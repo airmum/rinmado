@@ -29,7 +29,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Button
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -124,7 +124,7 @@ fun NoticeDetail(
                     TextButton(onClick = onSettings, modifier = Modifier.align(Alignment.End)) { Text("設定") }
                 }
             }
-            FilledTonalButton(onClick = onOpenApp, enabled = !ended, elevation = null,
+            Button(onClick = onOpenApp, enabled = !ended, elevation = null,
                 modifier = Modifier.fillMaxWidth().heightIn(min = Size.touch)) {
                 Text("元アプリで開く")
             }

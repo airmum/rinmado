@@ -4,6 +4,7 @@
 
 | versionName | versionCode | 日付 | SHA-256 | 備考 |
 |--|--|--|--|--|
+| 0.3.1-preview.2 | 95 | 開発中 | 未配布 | ホーム固定情報、アナログ時計・カレンダー、通知UX、青磁と杏の廃止と旧設定移行、候補画像の分離記録。 |
 | [0.3.1-preview.1](https://github.com/airmum/rinmado/releases/tag/v0.3.1-preview.1) | 94 | 2026-12-30 | 6ce82fd3ec48aa49ddcaeb314b93a9d7e748c7623358f716a6eeb1bb549194f8 | 設定の階層と検索、ウィジェット追加カタログ・配置編集・内蔵部品の表示、スワイプの追従と狭い画面の一覧への動線を改善。 |
 | [0.3.0-preview.1](https://github.com/airmum/rinmado/releases/tag/v0.3.0-preview.1) | 93 | 2026-12-29 | 1279967404803639510d1b04ae31e4709eb995c8aacc048779eea59354908c2b | 標準版。  接続条件の共有と未取得時の学習保護、アプリ単位の学習消去、検索とウィジェットの操作改善、待機入力欄の透過・壁紙選択・通知詳細の動線改善、画面消灯までおすすめ順位を維持、内蔵アナログ時計・月間カレンダー・電池残量、Enterで先頭のWeb検索先を開く。 |
 | [0.2.2-preview.1](https://github.com/airmum/rinmado/releases/tag/v0.2.2-preview.1) | 92 | 2026-12-29 | 679b5bb41e00e70e6c6ab2d2999e0cc4583d8bc25e81e603d3c466029af2e9c8 | 標準版。 単色と壁紙での待機表示、ABC の押下プレビュー、おすすめの文字背景を修正。 |

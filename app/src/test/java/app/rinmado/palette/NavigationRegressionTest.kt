@@ -281,6 +281,83 @@ class NavigationRegressionTest {
         check(a.page == Page.Board && a.widgets.editing)
     }
 
+    @Test fun homeAppearanceCanSelectTheAnalogClockAndCalendar() = withActivity { a ->
+        a.page = Page.Settings
+        a.settingsPosition = PaletteActivity.SettingsPosition("home", "ホームの時計")
+        a.setContent {
+            RinmadoTheme(Appearance.Light, Palette.Paper) { SettingsScreen(a, emptyList(), "home", {}, {}) }
+        }
+        settle()
+        action(a, "ホームの時計")()
+        settle()
+        val dialog = checkNotNull(org.robolectric.shadows.ShadowDialog.getLatestDialog())
+        action(a, "アナログ", checkNotNull(dialog.window).decorView)()
+        settle()
+        check(a.prefs.getInt("face", 0) == 0)
+        action(a, "適用", checkNotNull(dialog.window).decorView)()
+        settle()
+        check(a.prefs.getInt("face", -1) == ANALOG_HOME_FACE)
+        a.settingsPosition = PaletteActivity.SettingsPosition("home", "カレンダー")
+        a.setContent {
+            androidx.compose.runtime.key("calendar setting") {
+                RinmadoTheme(Appearance.Light, Palette.Paper) { SettingsScreen(a, emptyList(), "home", {}, {}) }
+            }
+        }
+        settle()
+        action(a, "ホームのカレンダー")()
+        settle()
+        check(a.prefs.getBoolean(HOME_CALENDAR, false))
+        check(LayoutOptions(a).calendar)
+    }
+
+    @Test fun homeInformationKeepsRecommendationsAndKeysWithoutVerticalScroll() = withActivity { a ->
+        val clock = java.time.ZonedDateTime.parse("2026-12-22T07:42:00+09:00")
+        val entries = (1..24).map { n -> DeviceIndex.Entry("fixture$n", "見本$n", "",
+            DeviceIndex.Kind.APP, null, null) }
+        val catalog = Catalog.Data(entries, entries, null, "default", false)
+        a.info.update("通常", null, clock)
+        a.setContent {
+            RinmadoTheme(Appearance.Light, Palette.Paper) {
+                HomeScreen(a, HomeState(), LayoutOptions(ANALOG_HOME_FACE, false, 3, 24, 4, true),
+                    catalog, androidx.compose.ui.Modifier, 0)
+            }
+        }
+        settle()
+        val root = (a.window.decorView as android.view.ViewGroup).descendants
+            .filterIsInstance<RootForTest>().first().semanticsOwner.rootSemanticsNode
+        fun nodes(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap(::nodes)
+        val all = nodes(root)
+        val descriptions = all.flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
+        val texts = all.flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { value -> value.text } }
+        check(descriptions.any { it.startsWith("アナログ時計") })
+        check(descriptions.any { it.startsWith("カレンダー") })
+        check(texts.any { it.startsWith("見本") } && "見本24" !in texts)
+        check(all.none { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null })
+        val firstKey = checkNotNull(all.firstOrNull {
+            it.config.getOrNull(SemanticsProperties.ContentDescription)?.any { value -> value.equals("a", true) } == true
+        }) { "Key descriptions: $descriptions" }
+        check(firstKey.config[SemanticsActions.OnClick].action!!.invoke())
+        check(a.home.state.value.value.text.equals("a", true))
+    }
+
+    @Test fun homeProjectionFitsWithoutDiscardingOffscreenWidgetPlacement() = withActivity { a ->
+        val saved = "grid3:3:76\nlight\t0\t2\t1\t1\nsound\t1\t6\t1\t1"
+        a.prefs.edit().putString(BoardViewModel.CURRENT, saved).commit()
+        a.widgets.model.reload()
+        val placement = HomePlacement(false)
+        a.setContent {
+            RinmadoTheme(Appearance.Light, Palette.Paper) {
+                androidx.compose.foundation.layout.Box(
+                    androidx.compose.ui.Modifier.fillMaxWidth().height(240.dp)
+                ) { HomeWidgets(placement, a.widgets) {} }
+            }
+        }
+        settle()
+        check(placement.end == 3) { "Unexpected viewport end: ${placement.end}" }
+        check(a.prefs.getString(BoardViewModel.CURRENT, null) == saved)
+        check(a.widgets.data?.items?.size == 2)
+    }
+
     @Test fun directBoardDragScrollsAndCancelPreservesSavedGrid() = withActivity(resume = true) { a ->
         val saved = "grid3:3:76\nlight\t0\t2\t1\t1\nsound\t1\t6\t1\t1"
         a.prefs.edit().putString(BoardViewModel.CURRENT, saved).commit()

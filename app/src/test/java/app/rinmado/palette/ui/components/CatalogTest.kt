@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.isSystemInDarkTheme
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import app.rinmado.palette.previewFile
 import java.io.File
 import java.util.concurrent.TimeUnit
 import org.junit.Test
@@ -33,7 +34,7 @@ class CatalogTest {
     private fun render(dark: Boolean, scale: Float) {
         val mode = if (dark) "night" else "notnight"
         // A 412dp component preview, not a measured Fold8 display.
-        val folder = File("src/test/screenshots/$mode-${scale.toInt()}x")
+        val folder = previewFile("$mode-${scale.toInt()}x")
         fun capture(name: String, content: @Composable () -> Unit) {
             val height = if (name == "NoticeCard" || name == "NoticeDetail") 1600 else 960
             RuntimeEnvironment.setQualifiers("ja-rJP-w412dp-h${height}dp-port-$mode-mdpi")

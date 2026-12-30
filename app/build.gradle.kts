@@ -16,8 +16,8 @@ android {
         applicationId = "app.rinmado.palette"
         minSdk = 33
         targetSdk = 36
-        versionCode = 94
-        versionName = "0.3.1-preview.1"
+        versionCode = 95
+        versionName = "0.3.1-preview.2"
         resValue("string", "app_name", "Rinmado")
         resValue("string", "notice_listener_label", "Rinmado 通知プレビュー")
     }
@@ -106,12 +106,21 @@ dependencies {
 
 // Preview baselines are checked by default. Recording is always an explicit action.
 val recordPreviews = providers.gradleProperty("recordPreviews").map(String::toBoolean).orElse(false)
+val previewCandidates = providers.gradleProperty("previewCandidates")
 tasks.withType<Test>().configureEach {
     // Render Japanese fixtures consistently on developer machines and CI.
     systemProperty("user.language", "ja")
     systemProperty("user.country", "JP")
     systemProperty("user.timezone", "Asia/Tokyo")
     val record = recordPreviews.get()
+    previewCandidates.orNull?.let { directory ->
+        require(record) { "previewCandidates requires recordPreviews=true" }
+        val destination = rootProject.file(directory).canonicalFile
+        require(!destination.toPath().startsWith(project.file("src/test/screenshots").canonicalFile.toPath())) {
+            "previewCandidates must be outside the committed baselines"
+        }
+        systemProperty("rinmado.previewCandidates", destination.absolutePath)
+    }
     systemProperty("roborazzi.test.record", record)
     systemProperty("roborazzi.test.verify", !record)
     if (record) {

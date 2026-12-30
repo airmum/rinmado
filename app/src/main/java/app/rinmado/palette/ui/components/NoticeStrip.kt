@@ -183,6 +183,7 @@ fun NoticeStrip(
     ) {
         BoxWithConstraints {
             val wide = maxWidth >= Size.inputPaneMinimum + Size.touch
+            val showName = maxWidth >= Size.touch * 4 && LocalDensity.current.fontScale <= 1.3f
             Row(Modifier.fillMaxWidth().padding(horizontal = Space.xxs), verticalAlignment = Alignment.CenterVertically) {
                 if (notice == null) {
                     Text("そのまま入力して検索", style = MaterialTheme.typography.bodyMedium
@@ -202,7 +203,7 @@ fun NoticeStrip(
                         },
                         label = "notice-strip",
                     ) { item ->
-                        NoticeStripContent(item, index, notices.size, icon, showName = wide && LocalDensity.current.fontScale <= 1.3f,
+                        NoticeStripContent(item, index, notices.size, icon, showName = showName,
                             onOpen = { interaction(false); onOpen(item) })
                     }
                     if (notices.size > 1 && wide) {
@@ -247,10 +248,15 @@ private fun NoticeStripContent(
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
         Box(Modifier.size(Size.icon), contentAlignment = Alignment.Center) { icon(item) }
         if (showName && !item.bodyHidden && item.appName != text) {
-            Text(item.appName, Modifier.widthIn(max = Size.touch * 2), maxLines = 1,
-                overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium.overWallpaper())
-        }
-        Text(text, style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface).overWallpaper(),
+            Column(Modifier.weight(1f)) {
+                Text(listOf(item.appName, item.timeLabel).filter(String::isNotBlank).joinToString(" · "),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant).overWallpaper())
+                Text(text, style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface).overWallpaper(),
+                    maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            }
+        } else Text(text, Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface).overWallpaper(),
             maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }
 }
