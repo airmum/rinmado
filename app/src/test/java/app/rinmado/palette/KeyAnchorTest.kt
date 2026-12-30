@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.ViewGroup
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.node.RootForTest
 import androidx.core.view.descendants
 import androidx.compose.ui.semantics.SemanticsNode
@@ -38,6 +39,57 @@ class KeyAnchorTest {
     @Test fun lowScreenLargeText() = hold(780, 360, true, 2f)
     @Test fun inside() = hold(820, 760, false)
     @Test fun cover() = hold(360, 800, false)
+
+    @Test fun shortcutCoverMatchesHome() = shortcut(360, 800, false, false)
+    @Test fun shortcutInsideMatchesHome() = shortcut(820, 760, false, true)
+    @Test fun shortcutInsideLeftMatchesHome() = shortcut(820, 760, true, false)
+    @Test fun shortcutLowScreenMatchesHome() = shortcut(780, 360, true, true, 2f)
+    @Test fun shortcutUnpairedMatchesHome() = shortcut(820, 760, true, true, 1f, false)
+
+    private fun shortcut(width: Int, height: Int, roomy: Boolean, left: Boolean, scale: Float = 1f, pair: Boolean = true) {
+        val orientation = if (width > height) "land" else "port"
+        RuntimeEnvironment.setQualifiers("ja-rJP-w${width}dp-h${height}dp-$orientation-notnight-mdpi")
+        RuntimeEnvironment.setFontScale(scale)
+        val controller = Robolectric.buildActivity(PaletteActivity::class.java).create().start().visible()
+        val a = controller.get()
+        val main = shadowOf(Looper.getMainLooper())
+        var layer by mutableStateOf(false)
+        var state by mutableStateOf(HomeState())
+        try {
+            a.prefs.edit().putInt("home.abcSize.v2", if (roomy) 56 else 48)
+                .putBoolean("pair", pair).putBoolean("boardLeft", left).putBoolean("shortcut.clear", true).apply()
+            a.setContent {
+                RinmadoTheme(Appearance.Light, Palette.Paper) {
+                    Surface(Modifier.fillMaxSize()) {
+                        if (layer) SearchLayer(a, state, emptyList(), 0, preview = true)
+                        else HomeScreen(a, state, LayoutOptions(a), null, Modifier, 0, preview = true)
+                    }
+                }
+            }
+            fun anchors(): Map<String, Rect> {
+                main.idleFor(500, TimeUnit.MILLISECONDS)
+                val view = (a.window.decorView as ViewGroup).descendants.first { it is RootForTest } as RootForTest
+                fun find(n: SemanticsNode, label: String): SemanticsNode? =
+                    if (n.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true) n
+                    else n.children.firstNotNullOfOrNull { find(it, label) }
+                return listOf("q", "g", "m", "Fn", "削除", "端末キーボード").associateWith { label ->
+                    checkNotNull(find(view.semanticsOwner.rootSemanticsNode, label)).boundsInRoot
+                }
+            }
+            val expected = anchors()
+            layer = true
+            val idle = anchors()
+            check(expected == idle) { "Home: $expected; shortcut: $idle" }
+            state = HomeState(TextFieldValue("camera"))
+            val typing = anchors()
+            check(idle == typing) { "Shortcut idle: $idle; after input: $typing" }
+            state = HomeState()
+            check(idle == anchors())
+        } finally {
+            controller.stop().destroy()
+            main.idle()
+        }
+    }
 
     @OptIn(ExperimentalRoborazziApi::class)
     private fun hold(width: Int, height: Int, roomy: Boolean, scale: Float = 1f) {

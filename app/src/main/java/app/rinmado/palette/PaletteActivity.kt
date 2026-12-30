@@ -95,7 +95,7 @@ open class PaletteActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // A null window background alone leaves the hardware buffer opaque on API 35.
-        if (!layer) window.setFormat(android.graphics.PixelFormat.TRANSLUCENT)
+        window.setFormat(android.graphics.PixelFormat.TRANSLUCENT)
         enableEdgeToEdge()
         setRecentsScreenshotEnabled(false)
         secure()
@@ -187,8 +187,8 @@ open class PaletteActivity : ComponentActivity() {
             when (event.keyCode) {
                 KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> if (event.repeatCount == 0) enter()
                 KeyEvent.KEYCODE_DEL -> home.type("")
-                KeyEvent.KEYCODE_DPAD_UP -> home.select(if (layer) -1 else 1)
-                KeyEvent.KEYCODE_DPAD_DOWN -> home.select(if (layer) 1 else -1)
+                KeyEvent.KEYCODE_DPAD_UP -> home.select(1)
+                KeyEvent.KEYCODE_DPAD_DOWN -> home.select(-1)
                 else -> if (event.isPrintingKey && event.unicodeChar > 0)
                     home.type(String(Character.toChars(event.unicodeChar))) else return false
             }
@@ -234,7 +234,7 @@ open class PaletteActivity : ComponentActivity() {
         selectedApp = null
         launched = false
         message = null
-        home.reset(layer && !prefs.getBoolean("shortcutABC", false))
+        home.reset(layer && !prefs.getBoolean("shortcutABC", true))
     }
     internal data class SettingsPosition(val page: String, val query: String, val scroll: Int = 0)
     internal var settingsPosition: SettingsPosition? = null

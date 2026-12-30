@@ -81,9 +81,9 @@ internal fun SettingsState.InputSettings() {
                 }
             }, confirmButton = { TextButton({ fn = null }) { Text("閉じる") } })
     } else fn?.let { SettingsFnDialog(a, apps, it) { fn = null } }
-    Toggle("shortcutABC", "検索ショートカットで専用ABCを使う", "オフにすると端末のキーボードを使います", false)
+    Toggle("shortcutABC", "検索ショートカットで専用ABCを使う", "ホームと同じ専用ABCを表示します。オフにすると端末のキーボードを使います", true)
 
-    Toggle("shortcut.clear", "入力前はキーボードだけを表示", "検索ショートカットの背後に元の画面が見えます。文字を入力すると検索欄が現れます", true)
+    Toggle("shortcut.clear", "入力前はキーボードだけを表示", "起動直後は背後の画面とキーボードを表示します。入力すると検索欄が現れます", true)
 
     var aliases by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<String?>(null) }

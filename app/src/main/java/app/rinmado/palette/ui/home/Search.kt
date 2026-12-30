@@ -154,12 +154,12 @@ internal fun Results(a: PaletteActivity, home: HomeState, layer: Boolean) {
             waiting = true
         }
     }
-    // Home lays out index zero at the bottom. Read visible rows top to bottom.
+    // Keep the first usable result nearest the keyboard on both search surfaces.
     LazyColumn(Modifier.fillMaxWidth().then(if (layer) Modifier else Modifier.fillMaxHeight()).semantics {
         isTraversalGroup = true
         liveRegion = LiveRegionMode.Polite
         if (home.ready && home.catalogWarning == null) stateDescription = "端末の候補${home.hits.size}件"
-    }, state = scroll, reverseLayout = !layer) {
+    }, state = scroll, reverseLayout = true) {
         itemsIndexed(home.hits) { i, entry ->
             val alias = entry.alias().orEmpty().takeIf { it.isNotBlank() && it.contains(query, true) }
             val reading = alias ?: if (entry.icon() == null) "" else AppCatalog.key(entry).drop(1).takeUnless { it.equals(entry.title(), true) }.orEmpty()
@@ -168,7 +168,7 @@ internal fun Results(a: PaletteActivity, home: HomeState, layer: Boolean) {
                 at, if (at >= 0) at + query.length else 0, alias, enabled = home.ready,
                 retry = home.retryEnter),
                 { if (a.page == Page.Home && a.overlay == null && a.home.state.value === home && home.ready) a.open(entry) },
-                Modifier.semantics { traversalIndex = if (layer) i.toFloat() else -(i + 1f) }, icon = { EntryIcon(entry) })
+                Modifier.semantics { traversalIndex = -(i + 1f) }, icon = { EntryIcon(entry) })
         }
         if (waiting && home.committed) item {
             Text(if (home.hits.isEmpty()) "検索中…" else "更新中…", Modifier.padding(Space.xs))
@@ -185,7 +185,7 @@ internal fun Results(a: PaletteActivity, home: HomeState, layer: Boolean) {
                 if (a.home.state.value === home && a.page == Page.Home && a.overlay == null) a.web(query, URI.create(site.link(query)))
             }, Modifier.semantics {
                 val index = home.hits.size + i + 1f
-                traversalIndex = if (layer) index else -index
+                traversalIndex = -index
             }, icon = { Text(site.tag()) })
         }
         if (home.completeMiss) item {

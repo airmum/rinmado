@@ -270,7 +270,7 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
     val left = p.getBoolean("boardLeft", true)
     val area = windowArea()
     val compact = area.height < Size.compactHeight
-    val wide = !compact && area.width >= Size.wide && p.getBoolean("pair", true)
+    val wide = pairedHome(area, p.getBoolean("pair", true))
     val placement = remember(a.session, wide, area, a.widgets.generation) {
         HomePlacement(externalOnly = !wide)
     }
@@ -284,7 +284,7 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
         }
     }.windowInsetsPadding(insets.only(
         WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-        val width = minOf(maxWidth / 2, maxWidth - Size.inputPaneMinimum)
+        val width = companionPaneWidth(maxWidth)
         val infoPane: @Composable () -> Unit = {
             BoxWithConstraints(Modifier.width(width).fillMaxHeight()
                 .semantics { isTraversalGroup = true }.gestures(a, previewDrag = previewDrag)
@@ -305,7 +305,7 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
         }
         // On a short, wide screen the four key rows and the search band can otherwise
         // consume all the space for matches. Use the measured width after display cutouts.
-        val besideKeys = compact && !home.ime && maxWidth >= Size.wide
+        val besideKeys = resultsBesideKeys(area, maxWidth, home.ime)
         val content: @Composable ColumnScope.() -> Unit = {
             // Dispose the inactive side immediately, including its gesture and accessibility targets.
             Box(Modifier.weight(1f).fillMaxWidth()) {

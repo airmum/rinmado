@@ -8,7 +8,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import app.rinmado.palette.ui.theme.Size
 
 /** The current window minus permanent obstacles. Showing the IME must not switch Fold layouts. */
 @Composable
@@ -23,3 +25,13 @@ internal fun windowArea(): DpSize {
         )
     }
 }
+
+/** Geometry shared by the home and the search shortcut, after system insets. */
+internal fun pairedHome(area: DpSize, pair: Boolean): Boolean =
+    area.height >= Size.compactHeight && area.width >= Size.wide && pair
+
+internal fun resultsBesideKeys(area: DpSize, availableWidth: Dp, ime: Boolean): Boolean =
+    area.height < Size.compactHeight && !ime && availableWidth >= Size.wide
+
+internal fun companionPaneWidth(availableWidth: Dp): Dp =
+    minOf(availableWidth / 2, availableWidth - Size.inputPaneMinimum).coerceAtLeast(Size.zero)

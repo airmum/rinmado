@@ -287,6 +287,8 @@ class ScreenMatrixTest {
                     capture("WidgetCatalog") { BuiltinCatalog(4) { _, _ -> } }
                     capture("Empty") { home(HomeState(TextFieldValue("zzz"))) }
                     capture("Fn") { home(idle.copy(mode = app.rinmado.palette.ui.components.AbcKeyboardMode.Fn)) }
+                    capture("KeyboardOnly") { SearchLayer(a, idle, entries, 0) }
+                    capture("SearchLayer") { SearchLayer(a, result, entries, 0) }
                     continue
                 }
                 capture("Apps") { Library(a, entries) }
