@@ -64,7 +64,7 @@ final class Personalization {
             JSONArray item = saved.optJSONArray(i);
             if (item == null) continue;
             var event = new Habits.Use(item.optString(0), item.optLong(1), item.optString(2),
-                item.optString(3), item.optString(4));
+                item.optString(3), item.optString(4), item.optBoolean(5, false));
             if (!event.packageName().isEmpty()) events.add(event);
         }
         var retained = Habits.history(events, List.of(), now);
@@ -72,10 +72,11 @@ final class Personalization {
         return retained;
     }
 
-    void recordLater(String appId, String packageName, long now, String scene, String shortQuery, Runnable complete) {
+    void recordLater(String appId, String packageName, long now, String scene, String query, Runnable complete) {
+        var word = Habits.recordedQuery(query);
         HISTORY_WRITER.execute(() -> {
             try {
-                if (prefs.getBoolean("rememberLaunches", true)) record(appId, packageName, now, scene, shortQuery);
+                if (prefs.getBoolean("rememberLaunches", true)) record(appId, packageName, now, scene, word);
             } finally { complete.run(); }
         });
     }
@@ -98,11 +99,15 @@ final class Personalization {
         });
     }
 
-    List<Habits.Use> record(String appId, String packageName, long now, String scene, String shortQuery) {
+    List<Habits.Use> record(String appId, String packageName, long now, String scene, String query) {
+        return record(appId, packageName, now, scene, Habits.recordedQuery(query));
+    }
+
+    private List<Habits.Use> record(String appId, String packageName, long now, String scene, Habits.SearchWord word) {
         synchronized(HISTORY_LOCK){
             long cutoff=Math.max(now,System.currentTimeMillis());
             var events = new ArrayList<>(localHistoryLocked(cutoff));
-            events.add(new Habits.Use(packageName, now, scene, shortQuery.isEmpty() ? "" : appId, shortQuery));
+            events.add(new Habits.Use(packageName, now, scene, word.text().isEmpty() ? "" : appId, word.text(), word.prefixOnly()));
             var retained = Habits.history(events, List.of(), cutoff);
             String key = "usage:" + appId;
             recent = List.copyOf(retained);
@@ -117,7 +122,10 @@ final class Personalization {
         var history = new JSONArray();
         for (Habits.Use item : events) {
             var event = new JSONArray().put(item.packageName()).put(item.time()).put(item.scene());
-            if (!item.shortQuery().isEmpty()) event.put(item.appId()).put(item.shortQuery());
+            if (!item.shortQuery().isEmpty()) {
+                event.put(item.appId()).put(item.shortQuery());
+                if (item.prefixOnly()) event.put(true);
+            }
             history.put(event);
         }
         return history.toString();

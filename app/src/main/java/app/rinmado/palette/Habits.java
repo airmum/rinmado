@@ -18,11 +18,15 @@ public final class Habits {
     private static final long SESSION = Duration.ofMinutes(30).toMillis();
     private static final double DAY = Duration.ofDays(1).toMillis();
 
-    record Use(String packageName, long time, String scene, String appId, String shortQuery) {
+    record Use(String packageName, long time, String scene, String appId, String shortQuery, boolean prefixOnly) {
+        Use(String packageName, long time, String scene, String appId, String shortQuery) {
+            this(packageName, time, scene, appId, shortQuery, false);
+        }
         Use(String packageName, long time, String scene) {
             this(packageName, time, scene, "", "");
         }
     }
+    record SearchWord(String text, boolean prefixOnly) {}
     public record Scene(String id, String name, int days, int start, int end) {
         boolean matches(ZonedDateTime now) {
             if (days == 0 || start == end) return false;
@@ -86,20 +90,49 @@ public final class Habits {
         return length >= 1 && length <= 4 && key.codePoints().allMatch(Character::isLetterOrDigit) ? key : "";
     }
 
+    /** Store only a bounded prefix from a search that actually launched an app. */
+    static SearchWord recordedQuery(String input) {
+        String key = Match.normalized(input);
+        if (key.isEmpty() || !key.codePoints().allMatch(Character::isLetterOrDigit)) return new SearchWord("", false);
+        int length = key.codePointCount(0, key.length());
+        return new SearchWord(key.substring(0, key.offsetByCodePoints(0, Math.min(4, length))), length > 4);
+    }
+
     static Map<String, Integer> searchChoices(List<Use> local, String input, long now) {
         String key = shortQuery(input);
         if (key.isEmpty()) return Map.of();
-        var choices = new HashMap<String, Integer>();
-        int matches = 0;
-        for (int i = local.size() - 1; i >= 0 && matches < 8; i--) {
+        var direct = new HashMap<String, Integer>();
+        var prefix = new HashMap<String, Integer>();
+        int directMatches = 0, prefixMatches = 0;
+        for (int i = local.size() - 1; i >= 0 && (directMatches < 8 || prefixMatches < 8); i--) {
             Use event = local.get(i);
-            if (event.time < now - RETENTION || event.time > now || event.appId.isEmpty() ||
-                    !key.equals(event.shortQuery)) continue;
-            choices.merge(event.appId, 1, Integer::sum);
-            matches++;
+            if (event.time < now - RETENTION || event.time > now || event.appId.isEmpty()) continue;
+            if (key.equals(event.shortQuery) && !event.prefixOnly) {
+                if (directMatches < 8) {
+                    direct.merge(event.appId, 1, Integer::sum);
+                    directMatches++;
+                }
+            } else if (prefixMatches < 8 && event.shortQuery.startsWith(key)) {
+                prefix.merge(event.appId, 1, Integer::sum);
+                prefixMatches++;
+            }
         }
-        choices.values().removeIf(count -> count < 2);
-        return choices;
+        // Direct selections have precedence over inferred shorter prefixes.
+        var learned = new HashMap<>(direct);
+        learned.values().removeIf(count -> count < 2);
+        if (!learned.isEmpty()) return learned;
+
+        // Infer a shortcut only from repeated, unambiguous choices. A recent
+        // conflicting direct choice prevents inference from overriding it.
+        for (var candidate : prefix.entrySet()) {
+            int count = candidate.getValue();
+            String app = candidate.getKey();
+            if (count >= 3 && count > prefixMatches / 2 &&
+                    (direct.isEmpty() || direct.size() == 1 && direct.containsKey(app))) {
+                return Map.of(app, count);
+            }
+        }
+        return Map.of();
     }
 
     static Map<String, Double> scores(List<Use> events, long now, ZoneId zone, Scene scene, int mode,

@@ -144,7 +144,9 @@ final class Match {
             .thenComparing(h -> h.entry.name.text);
         // Compare before truncating. Keep literal names and exact aliases unambiguous.
         if (frequentApps && useCounts) {
-            order = Comparator.<Hit<T>, Boolean>comparing(h -> h.score < 96)
+            order = Comparator.<Hit<T>>comparingInt(h -> h.score >= 96 ? -h.score : 0)
+                .thenComparing(Comparator.comparingInt((Hit<T> h) ->
+                    h.entry.priority == 0 && h.score < 96 ? h.searchChoices : 0).reversed())
                 .thenComparing(Comparator.comparingInt((Hit<T> h) ->
                     h.entry.priority == 0 ? h.entry.usage : 0).reversed())
                 .thenComparing(order);

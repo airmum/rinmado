@@ -167,7 +167,7 @@ internal fun Results(a: PaletteActivity, home: HomeState, layer: Boolean) {
             ResultRow(ResultRowState(entry.title(), home.ready && home.selection == i, if (at >= 0) reading else "",
                 at, if (at >= 0) at + query.length else 0, alias, enabled = home.ready,
                 retry = home.retryEnter),
-                { if (a.page == Page.Home && a.overlay == null && a.home.state.value === home && home.ready) a.open(entry) },
+                { if (a.page == Page.Home && a.overlay == null && a.home.state.value === home && home.ready) a.openSearchResult(entry, query) },
                 Modifier.semantics { traversalIndex = -(i + 1f) }, icon = { EntryIcon(entry) })
         }
         if (waiting && home.committed) item {

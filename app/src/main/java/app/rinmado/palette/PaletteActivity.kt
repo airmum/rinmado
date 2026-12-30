@@ -277,7 +277,11 @@ open class PaletteActivity : ComponentActivity() {
             this !is HomeActivity -> finish()
         }
     }
-    internal fun open(entry: Entry) {
+    internal fun open(entry: Entry) = launchEntry(entry, "")
+
+    internal fun openSearchResult(entry: Entry, query: String) = launchEntry(entry, query)
+
+    private fun launchEntry(entry: Entry, query: String) {
         if (launched || externalInFlight || !active) return
         if (entry.kind() == Kind.CALC) {
             getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("計算結果", entry.title()))
@@ -296,7 +300,7 @@ open class PaletteActivity : ComponentActivity() {
                 return
             }
             if (prefs.getBoolean("rememberLaunches", true))
-                home.record(entry, if (page == Page.Apps) "" else home.state.value.value.text) {
+                home.record(entry, query) {
                     if (active && !isDestroyed) changed()
                 }
         } else if (!launch(entry.action())) return
@@ -339,9 +343,9 @@ open class PaletteActivity : ComponentActivity() {
         // may still reveal an empty result and must offer the explicit chooser.
         val provider = if (before.completeMiss && !WebRequest.isLinkInput(query)) home.webProviderShown(before) else null
         home.enter submit@{ hit ->
-            if (!active || page != Page.Home || overlay != null) return@submit
+            if (!active || page != Page.Home || overlay != null || home.state.value.value.text != query) return@submit
             if (hit != null) {
-                open(hit)
+                openSearchResult(hit, query)
             } else if (home.state.value.completeMiss && home.state.value.value.text == query) {
                 if (provider != null && Destinations.order(prefs).firstOrNull() == provider) {
                     web(query, java.net.URI.create(Destinations.all[provider].link(query)))

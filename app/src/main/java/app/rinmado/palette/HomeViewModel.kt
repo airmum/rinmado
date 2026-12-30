@@ -113,7 +113,7 @@ internal class HomeViewModel(private val injected: Finder? = null) : ViewModel()
         val scene = if (displayed?.scene() == choice.scene().id() && displayed.sceneReason() == choice.reason())
             choice.learningScene() else ""
         val time = now.toInstant().toEpochMilli()
-        model.habits.recordLater(entry.id(), entry.icon().packageName, time, scene, Habits.shortQuery(query)) {
+        model.habits.recordLater(entry.id(), entry.icon().packageName, time, scene, query) {
             main.post(complete)
         }
     }
