@@ -13,6 +13,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -102,6 +108,9 @@ internal fun SettingsScreen(
     var page by rememberSaveable(initial) { mutableStateOf(restored?.page ?: initial) }
     var query by rememberSaveable(initial) { mutableStateOf(restored?.query.orEmpty()) }
     var searchOpen by rememberSaveable(initial) { mutableStateOf(query.isNotEmpty()) }
+    var requestSearchFocus by remember { mutableStateOf(false) }
+    val searchFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
     var revision by remember { mutableIntStateOf(0) }
     if (!preview) DisposableEffect(a) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -133,6 +142,7 @@ internal fun SettingsScreen(
                 if (parent == null) back() else {
                     query = ""
                     searchOpen = false
+                    requestSearchFocus = false
                     page = parent
                 }
             }
@@ -146,13 +156,24 @@ internal fun SettingsScreen(
                         TextButton(onClick = navigateUp) { Text("← 戻る") }
                         Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                         if (!wide && shownPage.isNotEmpty() && !showSearch && !searching) {
-                            TextButton(onClick = { searchOpen = true }) { Text("検索") }
+                            TextButton(onClick = { searchOpen = true; requestSearchFocus = true }) { Text("検索") }
                         }
                     }
                     if (shownPage.isEmpty() || wide || searching || showSearch) {
-                        OutlinedTextField(shownQuery, { query = it }, Modifier.fillMaxWidth().padding(horizontal = Space.m),
+                        val fieldModifier = Modifier.fillMaxWidth().padding(horizontal = Space.m)
+                        OutlinedTextField(shownQuery, { query = it },
+                            if (showSearch) fieldModifier.focusRequester(searchFocus) else fieldModifier,
                             label = { Text("設定を検索") }, singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                             trailingIcon = { if (shownQuery.isNotEmpty()) TextButton({ query = "" }) { Text("消去") } })
+                        if (showSearch) LaunchedEffect(requestSearchFocus) {
+                            if (requestSearchFocus) {
+                                searchFocus.requestFocus()
+                                keyboard?.show()
+                                requestSearchFocus = false
+                            }
+                        }
                     }
                     Spacer(Modifier.height(Space.xs))
                     Row(Modifier.weight(1f)) {

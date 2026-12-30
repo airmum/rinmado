@@ -66,7 +66,7 @@ internal fun RinmadoApp(a: PaletteActivity, version: Int) {
     // A system back or a new intent can close the sheet without its Cancel button.
     var draft by remember(a.session, a.overlay == Overlay.Edit) { mutableStateOf<LayoutOptions?>(null) }
     val layout = draft ?: savedLayout
-    val paper = layout.wall == 4 && a.page == Page.Home && !a.layer
+    val paper = layout.wall == 4 && (a.page == Page.Home || a.page == Page.Detail) && !a.layer
     LaunchedEffect(data, version) {
         val id = data?.scene() ?: "default"
         val scene = a.model.habits.scenes().find { it.id() == id } ?: Habits.DEFAULT_SCENE
@@ -151,7 +151,9 @@ internal fun RinmadoApp(a: PaletteActivity, version: Int) {
                                 else HomeScreen(a, home, layout, data, transform, version)
                             Page.Apps -> Library(a, apps)
                             Page.Board -> BoardPage(a.widgets, a::closeBoard)
-                            Page.Detail -> NoticePage(a, a::back, { a.settings("notifications") }, transform)
+                            Page.Detail -> NoticePage(a, a::back, { a.settings("notifications") }, transform) {
+                                HomeScreen(a, HomeState(), layout, data, Modifier, version, preview = true)
+                            }
                             Page.Settings -> SettingsScreen(a, apps, a.group, a::back, { a.go(Page.Board) })
                         }
                     }
@@ -167,7 +169,7 @@ internal fun RinmadoApp(a: PaletteActivity, version: Int) {
                     a.requestPermissions(arrayOf(android.Manifest.permission.CAMERA), QuickControls.CAMERA)
                 }
                 Overlay.Fn -> SettingsFnDialog(a, apps, a.fnKey) { a.overlay = null }
-                Overlay.Edit -> EditHome(a, layout) { draft = it }
+                Overlay.Edit -> EditHome(a, layout, layout != savedLayout) { draft = it }
                 else -> Options(a)
             }
         }
@@ -175,24 +177,28 @@ internal fun RinmadoApp(a: PaletteActivity, version: Int) {
 }
 
 // Ignore touches consumed by tiles, the keyboard, scrollable lists and widgets.
-private fun Modifier.gestures(a: PaletteActivity, clock: Boolean = false, previewDrag: (Offset) -> Unit) =
-    pointerInput(a, clock) {
+@Composable
+private fun Modifier.gestures(a: PaletteActivity, clock: Boolean = false, previewDrag: (Offset) -> Unit): Modifier {
+    val geometry = windowArea()
+    val onPreviewDrag by rememberUpdatedState(previewDrag)
+    return pointerInput(a, clock, geometry) {
         detectTapGestures(onTap = { if (clock) a.perform("clock") },
             onDoubleTap = { a.gesture(4) }, onLongPress = { a.overlay = Overlay.Edit })
-    }.pointerInput(a) {
+    }.pointerInput(a, geometry) {
         var delta = Offset.Zero
-        detectDragGestures(onDragStart = { delta = Offset.Zero; previewDrag(Offset.Zero) },
+        detectDragGestures(onDragStart = { delta = Offset.Zero; onPreviewDrag(Offset.Zero) },
             onDragEnd = {
                 val (x, y) = delta
                 if (a.page == Page.Home && a.overlay == null && maxOf(abs(x), abs(y)) > Size.touch.toPx())
                     a.gesture(swipeDirection(delta))
-                previewDrag(Offset.Zero)
-            }, onDragCancel = { previewDrag(Offset.Zero) }) { _, change ->
+                onPreviewDrag(Offset.Zero)
+            }, onDragCancel = { onPreviewDrag(Offset.Zero) }) { _, change ->
             delta += change
-            previewDrag(if (a.page == Page.Home && a.overlay == null && a.gestureOpensBoard(swipeDirection(delta)))
+            onPreviewDrag(if (a.page == Page.Home && a.overlay == null && a.gestureOpensBoard(swipeDirection(delta)))
                 boardDragOffset(delta, Size.boardSwipeTravel.toPx()) else Offset.Zero)
         }
     }
+}
 
 @Composable
 private fun ClockHeader(a: PaletteActivity, layout: LayoutOptions, wide: Boolean, previewDrag: (Offset) -> Unit,
@@ -264,11 +270,12 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
     val notices by a.notices.state.collectAsState()
     val info by a.info.state.collectAsState()
     val p = a.prefs
-    var boardDrag by remember { mutableStateOf(Offset.Zero) }
-    val previewDrag: (Offset) -> Unit = { if (!preview) boardDrag = it }
+    val area = windowArea()
+    val boardGestureEnabled = !preview && !home.editing && a.overlay == null && a.page == Page.Home
+    var boardDrag by remember(area, a.session, boardGestureEnabled) { mutableStateOf(Offset.Zero) }
+    val previewDrag: (Offset) -> Unit = { if (boardGestureEnabled) boardDrag = it }
     val clearKeys = !home.editing && home.mode != AbcKeyboardMode.Fn && p.getBoolean("home.clearKeys", false)
     val left = p.getBoolean("boardLeft", true)
-    val area = windowArea()
     val compact = area.height < Size.compactHeight
     val wide = pairedHome(area, p.getBoolean("pair", true))
     val placement = remember(a.session, wide, area, a.widgets.generation) {
@@ -276,7 +283,7 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
     }
     BackHandler(!preview && a.page == Page.Home && placement.selected >= 0) { placement.select(-1) }
     LaunchedEffect(home.editing, a.page, a.overlay) { placement.select(-1); boardDrag = Offset.Zero }
-    val insets = WindowInsets.safeDrawing
+    val insets = dockInsets()
     BoxWithConstraints(Modifier.fillMaxSize().pointerInput(placement) {
         awaitEachGesture {
             val down = awaitFirstDown(false, androidx.compose.ui.input.pointer.PointerEventPass.Initial)
@@ -288,7 +295,7 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
         val infoPane: @Composable () -> Unit = {
             BoxWithConstraints(Modifier.width(width).fillMaxHeight()
                 .semantics { isTraversalGroup = true }.gestures(a, previewDrag = previewDrag)
-                .padding(horizontal = Space.xs, vertical = Space.l).navigationBarsPadding()) {
+                .padding(horizontal = Space.xs, vertical = Space.l).windowInsetsPadding(insets.only(WindowInsetsSides.Bottom))) {
                 val font = LocalDensity.current.fontScale.coerceAtLeast(1f)
                 val clockHeight = homeHeaderBudget(layout, info.agenda != null, font, maxHeight)
                 val boardHeight = (maxHeight - clockHeight - Space.xs).coerceAtLeast(Size.zero)
@@ -395,7 +402,7 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                             NoticeBand(a, { a.perform("notices") }, { a.go(Page.Detail) },
                                 Modifier.weight(1f).then(modifier), !preview && a.overlay == null, clearBackground = clearKeys)
                             LibraryButton(a)
-                            MoreButton(a)
+                            HomeSettingsButton(a)
                         }
                     }
                     Keys(a, home, data?.all().orEmpty(), version, clearKeys)
@@ -403,11 +410,11 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
             }
         }
         val sideContent: @Composable () -> Unit = {
-            Column(Modifier.width(width).fillMaxHeight().navigationBarsPadding()
+            Column(Modifier.width(width).fillMaxHeight().windowInsetsPadding(insets.only(WindowInsetsSides.Bottom))
                 .semantics { isTraversalGroup = true }, content = content)
         }
         CompositionLocalProvider(LocalClearWallpaper provides (clearKeys && layout.wall == 4)) {
-            Row(Modifier.fillMaxSize().followBoardDrag(boardDrag)) {
+            Row(Modifier.fillMaxSize().followBoardDrag(boardDrag, area, boardGestureEnabled)) {
                 if (wide && left) infoPane()
                 if (besideKeys && left) sideContent()
                 Column(Modifier.weight(1f).fillMaxHeight().semantics { isTraversalGroup = true },

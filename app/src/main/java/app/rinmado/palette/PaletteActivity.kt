@@ -224,6 +224,7 @@ open class PaletteActivity : ComponentActivity() {
 
     internal fun reset() {
         boardReturnToSettings = false
+        boardAddOnEntry = false
         settingsPosition = null
         if (widgets.editing) widgets.discard()
         page = Page.Home
@@ -243,15 +244,21 @@ open class PaletteActivity : ComponentActivity() {
     internal var moreIncludesLibrary: Boolean = false
     internal var boardFrom: Int? = null
         private set
+    internal var boardAddOnEntry by mutableStateOf(false)
 
     internal fun go(target: Page) {
         boardReturnToSettings = target == Page.Board && page == Page.Settings
         if (!boardReturnToSettings && target != Page.Settings) settingsPosition = null
         boardFrom = null
+        boardAddOnEntry = false
         overlay = null
         home.cancelEnter()
         if (target != Page.Home) home.keyboard(app.rinmado.palette.ui.components.AbcKeyboardMode.Letters)
         page = target
+    }
+    internal fun addWidgetFromHome() {
+        go(Page.Board)
+        boardAddOnEntry = true
     }
     internal fun settings(initial: String = "") {
         settingsPosition = null

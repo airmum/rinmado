@@ -59,9 +59,21 @@ private fun LibraryGlyph() {
 }
 
 @Composable
-internal fun MoreButton(a: PaletteActivity) {
-    IconButton(onClick = { a.moreIncludesLibrary = false; a.overlay = Overlay.More }, modifier = Modifier.semantics { contentDescription = "その他" }) {
-        Text("⋮", style = MaterialTheme.typography.titleLarge.overWallpaper())
+internal fun HomeSettingsButton(a: PaletteActivity) {
+    val bare = LocalClearWallpaper.current
+    val ink = if (bare) WallpaperInk else MaterialTheme.colorScheme.onSurface
+    Box(
+        Modifier.size(Size.touch).combinedClickable(
+            role = androidx.compose.ui.semantics.Role.Button,
+            onClickLabel = "設定",
+            onLongClickLabel = "ホームの操作",
+            onLongClick = { a.moreIncludesLibrary = false; a.overlay = Overlay.More },
+            onClick = { a.settings() },
+        ).semantics { contentDescription = "設定" },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (bare) ActionIcon("settings", Modifier.size(Size.icon + Size.outline * 2), WallpaperEdge)
+        ActionIcon("settings", Modifier.size(Size.icon), ink)
     }
 }
 

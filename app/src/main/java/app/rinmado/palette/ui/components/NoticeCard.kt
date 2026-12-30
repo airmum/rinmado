@@ -191,6 +191,11 @@ fun NoticeCard(
                         modifier = Modifier.fillMaxWidth().heightIn(min = Size.touch)) {
                         Text("この通知を消す", color = MaterialTheme.colorScheme.error)
                     }
+                } else {
+                    TextButton(onClick = onOpen, enabled = !state.dismissing,
+                        modifier = Modifier.align(Alignment.End).heightIn(min = Size.touch)) {
+                        Text("元アプリで開く")
+                    }
                 }
             }
         }

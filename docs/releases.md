@@ -4,6 +4,7 @@
 
 | versionName | versionCode | 日付 | SHA-256 | 備考 |
 |--|--|--|--|--|
+| 0.3.1-preview.4 | 97 | 未配布 | 署名前 | ホームから設定・追加へ直接移動、ウィジェットの調整、通知一覧・詳細、画面変更時の操作品質を改善。 |
 | [0.3.1-preview.3](https://github.com/airmum/rinmado/releases/tag/v0.3.1-preview.3) | 96 | 2026-12-30 | bfa1fd972e6101254002f0ce43c64800e5a4160cc21624fbd387fdcc583e9b36 | 検索ショートカットの位置・透過表示、短い検索語の学習。 |
 | [0.3.1-preview.2](https://github.com/airmum/rinmado/releases/tag/v0.3.1-preview.2) | 95 | 2026-12-30 | c3596393e0adb58089ec7f72d6081267620038b0e35a31d0d61237e2c6e45d3e | ホーム固定情報、アナログ時計・カレンダー、通知UX、青磁と杏の廃止と旧設定移行、候補画像の分離記録。 |
 | [0.3.1-preview.1](https://github.com/airmum/rinmado/releases/tag/v0.3.1-preview.1) | 94 | 2026-12-30 | 6ce82fd3ec48aa49ddcaeb314b93a9d7e748c7623358f716a6eeb1bb549194f8 | 設定の階層と検索、ウィジェット追加カタログ・配置編集・内蔵部品の表示、スワイプの追従と狭い画面の一覧への動線を改善。 |

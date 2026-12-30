@@ -6,6 +6,7 @@ import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import android.widget.ImageView
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -20,12 +21,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.viewinterop.AndroidView
 import app.rinmado.palette.NoticeListener.Item
 import app.rinmado.palette.ui.components.*
 import app.rinmado.palette.ui.theme.overWallpaper
+import app.rinmado.palette.ui.theme.Alpha
 import app.rinmado.palette.ui.theme.Size
 import app.rinmado.palette.ui.theme.Space
 import java.time.Duration
@@ -188,15 +192,19 @@ internal fun NoticeSheet(
                 }, Modifier.padding(Space.m), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             items(shown, key = { it.identity }) { item ->
-                var card by remember(item) { mutableStateOf(NoticeCardState()) }
-                NoticeCard(item.presentation(), card, { card = it(card) }, onOpen = {
+                var expanded by remember(item.identity) { mutableStateOf(false) }
+                var card by remember(item) { mutableStateOf(NoticeCardState(expanded = expanded)) }
+                NoticeCard(item.presentation(), card, {
+                    card = it(card)
+                    expanded = card.expanded
+                }, onOpen = {
                     if (openOriginal(activity, item)) onDismiss() else {
                         message = warning("通知を開けませんでした")
                         vm.refresh(activity)
                     }
                 }, onDismiss = { card = card.copy(dismissing = true) }, onDismissed = {
                     if (vm.dismiss(listOf(item)) == 0) message = warning("消去できませんでした")
-                    card = NoticeCardState()
+                    card = NoticeCardState(expanded = expanded)
                 }, icon = { NoticeIcon(item.pkg()) }, onSettings = onSettings,
                     actions = { NoticeActions(activity, item) {} })
             }
@@ -215,32 +223,47 @@ internal fun NoticeSheet(
 @Composable
 internal fun NoticePage(
     activity: PaletteActivity, onBack: () -> Unit, onSettings: () -> Unit, modifier: Modifier = Modifier,
+    background: (@Composable () -> Unit)? = null,
 ) {
     val vm = activity.notices
     val state by vm.state.collectAsState()
     DisposableEffect(vm) { onDispose { vm.clearDrafts() } }
     val item = state.items.firstOrNull { it.identity == state.detailId }
     var message by remember { mutableStateOf<InlineMessageData?>(null) }
-    Column(modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(Space.m),
-        verticalArrangement = Arrangement.Bottom) {
-        InlineMessage(message, { message = null })
-        // A repost has the same package and OS key, but may target a different conversation.
-        if (item == null && state.items.any { it.identity.substringAfter(':') == state.detailId?.substringAfter(':') }) {
-            Text("通知が更新されました。ホームから選び直してください。", style = MaterialTheme.typography.bodyLarge)
-            TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("ホームに戻る") }
-            return@Column
+    val area = windowArea()
+    val paired = pairedHome(area, activity.prefs.getBoolean("pair", true))
+    val inputOnRight = activity.prefs.getBoolean("boardLeft", true)
+    Box(Modifier.fillMaxSize()) {
+        if (background != null) {
+            Box(Modifier.matchParentSize().clearAndSetSemantics { hideFromAccessibility() }) { background() }
+            Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = Alpha.scrim))
+                .clickable(interactionSource = null, indication = null, onClickLabel = "通知の詳細を閉じる", onClick = onBack))
         }
-        val data = item?.presentation(detail = true) ?: NoticeData("", "通知", "", "", "", "", dismissible = false)
-        NoticeDetail(data, ended = item == null, onSettings = onSettings, onOpenApp = {
-            if (item != null && openOriginal(activity, item)) onBack() else {
-                message = warning("通知を開けませんでした")
-                vm.refresh(activity)
+        BoxWithConstraints(Modifier.matchParentSize().safeDrawingPadding()) {
+            val width = if (paired) maxWidth - companionPaneWidth(maxWidth) else maxWidth
+            Column(Modifier.align(if (!paired || inputOnRight) Alignment.BottomEnd else Alignment.BottomStart)
+                .width(width).heightIn(max = maxHeight).verticalScroll(rememberScrollState()).padding(Space.m),
+                verticalArrangement = Arrangement.Bottom) {
+                InlineMessage(message, { message = null })
+                // A repost has the same package and OS key, but may target a different conversation.
+                if (item == null && state.items.any { it.identity.substringAfter(':') == state.detailId?.substringAfter(':') }) {
+                    Text("通知が更新されました。ホームから選び直してください。", style = MaterialTheme.typography.bodyLarge)
+                    TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("ホームに戻る") }
+                    return@Column
+                }
+                val data = item?.presentation(detail = true) ?: NoticeData("", "通知", "", "", "", "", dismissible = false)
+                NoticeDetail(data, ended = item == null, onSettings = onSettings, onOpenApp = {
+                    if (item != null && openOriginal(activity, item)) onBack() else {
+                        message = warning("通知を開けませんでした")
+                        vm.refresh(activity)
+                    }
+                }, onDismiss = {
+                    if (item != null && vm.dismiss(listOf(item)) > 0) onBack()
+                    else message = warning("消去できませんでした")
+                }, onClose = onBack, icon = { if (item != null) NoticeIcon(item.pkg()) },
+                    modifier = modifier, actions = { if (item != null) NoticeActions(activity, item, onBack) })
             }
-        }, onDismiss = {
-            if (item != null && vm.dismiss(listOf(item)) > 0) onBack()
-            else message = warning("消去できませんでした")
-        }, onClose = onBack, icon = { if (item != null) NoticeIcon(item.pkg()) },
-            actions = { if (item != null) NoticeActions(activity, item, onBack) })
+        }
     }
 }
 

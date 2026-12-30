@@ -120,6 +120,7 @@ fun WidgetTile(
     val drag by rememberUpdatedState(onDragBy)
     val end by rememberUpdatedState(onDragEnd)
     val cancel by rememberUpdatedState(onDragCancel)
+    val resizeRequest by rememberUpdatedState(onResizeRequest)
     val resizeStart by rememberUpdatedState(onResizeStart)
     val resize by rememberUpdatedState(onResizeBy)
     val resizeEnd by rememberUpdatedState(onResizeEnd)
@@ -145,6 +146,12 @@ fun WidgetTile(
                     CustomAccessibilityAction("左へ1セル移動") { moveByCell(-1, 0) },
                     CustomAccessibilityAction("右へ1セル移動") { moveByCell(1, 0) },
                 ) + buildList {
+                    if (selected && (horizontal || vertical)) {
+                        add(CustomAccessibilityAction("位置とサイズを調整") {
+                            onResizeRequest(if (horizontal) ResizeHandle.Right else ResizeHandle.Bottom)
+                            true
+                        })
+                    }
                     if (horizontal) {
                         add(CustomAccessibilityAction("幅を1セル広げる") { resizeByCell(ResizeHandle.Right, 1, 0) })
                         add(CustomAccessibilityAction("幅を1セル狭める") { resizeByCell(ResizeHandle.Right, -1, 0) })
@@ -219,6 +226,9 @@ fun WidgetTile(
                             if (!change.pressed) {
                                 if (started || held) {
                                     change.consume()
+                                } else if (small && handle != null) {
+                                    change.consume()
+                                    resizeRequest(handle)
                                 }
                                 finished = true
                                 break
