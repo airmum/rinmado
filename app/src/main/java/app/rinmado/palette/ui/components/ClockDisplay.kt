@@ -13,7 +13,6 @@ import androidx.compose.ui.graphics.Shadow
 import android.content.res.Configuration
 import app.rinmado.palette.ui.theme.LocalHomeStyle
 import app.rinmado.palette.ui.theme.ClockFace
-import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.draw.drawBehind
@@ -23,15 +22,8 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.luminance
 import app.rinmado.palette.ui.theme.Size
 import app.rinmado.palette.ui.theme.Space
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -59,7 +51,6 @@ fun ClockDisplay(state: ClockDisplayState, modifier: Modifier = Modifier, tile: 
             letterSpacing = TypeMetric.clockLetterSpacing,
             textAlign = if (tile) androidx.compose.ui.text.style.TextAlign.Center else typography.displayLarge.textAlign,
         ).overWallpaper()
-        val celadon = !tile && LocalHomeStyle.current.clock == ClockFace.Lake
         val signal = !tile && LocalHomeStyle.current.clock == ClockFace.Dots &&
             state.timeText.length in 4..5 && state.timeText[state.timeText.length - 3] == ':' &&
             state.timeText.count { it.isDigit() } == state.timeText.length - 1
@@ -70,16 +61,6 @@ fun ClockDisplay(state: ClockDisplayState, modifier: Modifier = Modifier, tile: 
             ))
         } else if (signal) {
             SignalClock(state.timeText, state.style == ClockStyle.Bold)
-        } else if (celadon) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-                LakeMark()
-                BasicText(state.timeText, Modifier.weight(1f), style = style.copy(
-                    fontFeatureSettings = "tnum"),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    autoSize = TextAutoSize.StepBased(minFontSize = typography.headlineSmall.fontSize,
-                        maxFontSize = style.fontSize))
-            }
         } else BasicText(
             text = state.timeText,
             modifier = Modifier.fillMaxWidth(),
@@ -97,7 +78,7 @@ fun ClockDisplay(state: ClockDisplayState, modifier: Modifier = Modifier, tile: 
                 modifier = if (signal) Modifier.padding(top = Space.s) else Modifier,
                 style = (if (signal) typography.titleMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
                     else typography.titleMedium.copy(fontSize = TypeMetric.date))
-                    .copy(color = if (celadon) colors.primary else colors.onSurface).overWallpaper())
+                    .copy(color = colors.onSurface).overWallpaper())
         }
     }
 }
@@ -139,23 +120,6 @@ private fun PrintClock(time: String, style: TextStyle) {
         autoSize = TextAutoSize.StepBased(minFontSize = MaterialTheme.typography.headlineSmall.fontSize,
             maxFontSize = style.fontSize),
     )
-}
-
-// The decorative landscape has no input or semantics of its own. It changes only with the theme.
-@Composable
-private fun LakeMark() {
-    val colors = MaterialTheme.colorScheme
-    val night = colors.surface.luminance() < 0.5f
-    Canvas(Modifier.size(Size.lakeMark).clip(CircleShape)) {
-        val u = size.minDimension
-        drawRect(colors.primaryContainer)
-        val sun = Offset(u * .63f, u * .35f)
-        drawCircle(if (night) colors.tertiary else colors.tertiaryContainer, u * .18f, sun)
-        if (night) drawCircle(colors.primaryContainer, u * .16f, Offset(u * .70f, u * .29f))
-        drawCircle(colors.secondary, u * .62f, Offset(u * .05f, u * 1.01f))
-        drawCircle(colors.primary, u * .67f, Offset(u * .94f, u * 1.18f))
-        drawCircle(colors.onSurface, u * .88f, Offset(u * .28f, u * 1.62f))
-    }
 }
 
 @Preview(name = "Clock Light 1", widthDp = 412, fontScale = 1f, uiMode = Configuration.UI_MODE_NIGHT_NO)

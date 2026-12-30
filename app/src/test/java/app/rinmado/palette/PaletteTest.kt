@@ -7,8 +7,10 @@ import org.junit.Test
 
 class PaletteTest {
     @Test fun savedIdsStayCompatible() {
-        check(listOf(0, 1, 2, 3, 4).map { Palette.from(it) } ==
-            listOf(Palette.Dynamic, Palette.Brand, Palette.Paper, Palette.Celadon, Palette.Signal))
+        check(listOf(0, 1, 2, 4, 5).map { Palette.from(it) } ==
+            listOf(Palette.Dynamic, Palette.Brand, Palette.Paper, Palette.Signal, Palette.Riso))
+        check(Palette.from(3) == Palette.Paper)
+        check(Palette.entries.none { it.pref == 3 })
         check(Palette.from(5) == Palette.Riso)
         check(Palette.entries.distinctBy { it.pref }.size == Palette.entries.size)
         check(Palette.from(-1) == Palette.Dynamic)
@@ -26,7 +28,7 @@ class PaletteTest {
             readable(primary, secondaryContainer)
         }
         readable(SignalOnRed, SignalRed)
-        for (scheme in listOf(CeladonLight, CeladonDark, SignalLight, SignalDark, Paper, Ink, RisoLight, RisoDark, BrandLight, BrandDark)) with(scheme) {
+        for (scheme in listOf(SignalLight, SignalDark, Paper, Ink, RisoLight, RisoDark, BrandLight, BrandDark)) with(scheme) {
             for (surfaceColor in listOf(surface, surfaceContainerLow, surfaceContainerHighest)) {
                 readable(onSurface, surfaceColor)
                 readable(primary, surfaceColor)

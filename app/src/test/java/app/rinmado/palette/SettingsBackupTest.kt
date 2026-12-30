@@ -70,6 +70,14 @@ class SettingsBackupTest {
         reject(file("recommendedWidgetMode" to "3"))
     }
 
+    @Test fun homeInstrumentsArePortableAndStrictlyValidated() {
+        val values = mapOf("face" to ANALOG_HOME_FACE, HOME_CALENDAR to true)
+        assertEquals(values, SettingsBackup.decode(SettingsBackup.encode(values).inputStream()))
+        reject(file("face" to 5))
+        assertEquals(0, SettingsBackup.decode(file("face" to 2).byteInputStream())["face"])
+        reject(file(HOME_CALENDAR to 1))
+    }
+
     @Test fun sceneReferencesAndRowsMustBeConsistentBeforeWriting() {
         for (key in listOf("activeScene", "scene.bt:missing", "scene.wifi:missing"))
             reject(file(key to "missing"))

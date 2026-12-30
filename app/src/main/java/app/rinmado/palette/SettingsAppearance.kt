@@ -63,6 +63,30 @@ internal fun SettingsState.AppearanceSettings() {
             }) { index -> update { putInt("palette", palettes[index].pref) } }
         }
     }
+    Preview(setOf("face", "one.clockLow", HOME_CALENDAR), "時計 カレンダー 時計を下に置く 位置", {
+        Box(Modifier.fillMaxWidth().heightIn(min = Size.clockDial).padding(Space.s),
+            contentAlignment = if (flag("one.clockLow", false)) Alignment.BottomCenter else Alignment.TopCenter) {
+            val face = int("face", 0)
+            val calendar = flag(HOME_CALENDAR, false)
+            if (face == ANALOG_HOME_FACE || calendar) HomeInstruments(
+                java.time.ZonedDateTime.parse("2026-12-22T07:42:00+09:00"), face, calendar,
+                Modifier.height(Size.widgetPreviewTall).clearAndSetSemantics { contentDescription = "時計とカレンダーの見本" })
+            else if (face == 3) Text("時計は非表示です")
+            else ClockDisplay(ClockDisplayState(style = if (face == 1) ClockStyle.Bold else ClockStyle.Light))
+        }
+    }) {
+        Choice("face", "ホームの時計", "時計の種類を選びます", 0,
+            listOf("デジタル（細字）", "デジタル（太字）", "アナログ", "非表示"), listOf(0, 1, ANALOG_HOME_FACE, 3))
+        Toggle(HOME_CALENDAR, "ホームのカレンダー", "画面の空きに合わせて月・週・日付を表示します", false)
+        Toggle("one.clockLow", "時計を下に置く", "時計の位置が入力帯に近づきます", false)
+    }
+
+    var pickClock by remember { mutableStateOf(false) }
+    val clock = saved["clockApp"]
+    Action("clockApp", "時計の起動先", "時計を押すと選んだアプリを開きます",
+        apps.find { it.id() == clock }?.title() ?: "未設定") { pickClock = true }
+    if (pickClock) SettingsAppPicker(apps, { pickClock = false }) { update { putString("clockApp", it) } }
+
     Preview(setOf("wall", "home.clearKeys"), "壁紙 ホームの背景 キーボード 透過", {
         val wallpaper = int("wall", 3) == 4
         val color = remember(wallpaper, a.revision) {
@@ -93,7 +117,10 @@ internal fun SettingsState.AppearanceSettings() {
                 val clear = flag("home.clearKeys", false)
                 CompositionLocalProvider(LocalClearWallpaper provides (wallpaper && clear)) {
                     Spacer(Modifier.height(Space.l))
-                    if (int("face", 0) != 3) Surface(shape = MaterialTheme.shapes.medium,
+                    if (int("face", 0) == ANALOG_HOME_FACE || flag(HOME_CALENDAR, false))
+                        HomeInstruments(java.time.ZonedDateTime.parse("2026-12-22T07:42:00+09:00"),
+                            int("face", 0), flag(HOME_CALENDAR, false), Modifier.height(Size.widgetPreviewTall))
+                    else if (int("face", 0) != 3) Surface(shape = MaterialTheme.shapes.medium,
                         color = MaterialTheme.colorScheme.surface.copy(alpha = if (wallpaper && clear) 0f else 1f)) {
                         ClockDisplay(ClockDisplayState(style = if (int("face", 0) == 1) ClockStyle.Bold else ClockStyle.Light))
                     }
@@ -123,23 +150,6 @@ internal fun SettingsState.AppearanceSettings() {
         }
     }
 
-    Preview(setOf("face", "one.clockLow"), "時計の書体 時計を下に置く 位置", {
-        Box(Modifier.fillMaxWidth().heightIn(min = Size.clockDial).padding(Space.s),
-            contentAlignment = if (flag("one.clockLow", false)) Alignment.BottomCenter else Alignment.TopCenter) {
-            val face = int("face", 0)
-            if (face == 3) Text("時計は非表示です")
-            else ClockDisplay(ClockDisplayState(style = if (face == 1) ClockStyle.Bold else ClockStyle.Light))
-        }
-    }) {
-        Choice("face", "時計の書体", "時刻の太さと表示を選びます", 0, listOf("細字", "太字", "非表示"), listOf(0, 1, 3))
-        Toggle("one.clockLow", "時計を下に置く", "時計の位置が入力帯に近づきます", false)
-    }
-
-    var pickClock by remember { mutableStateOf(false) }
-    val clock = saved["clockApp"]
-    Action("clockApp", "時計の起動先", "時計を押すと選んだアプリを開きます",
-        apps.find { it.id() == clock }?.title() ?: "未設定") { pickClock = true }
-    if (pickClock) SettingsAppPicker(apps, { pickClock = false }) { update { putString("clockApp", it) } }
     Action("home", "ホームアプリ", "Androidの既定のホームを選びます") {
         a.launch(android.content.Intent(android.provider.Settings.ACTION_HOME_SETTINGS))
     }

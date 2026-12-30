@@ -19,6 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.viewinterop.AndroidView
 import app.rinmado.palette.NoticeListener.Item
@@ -157,8 +159,25 @@ internal fun NoticeSheet(
         Row(Modifier.fillMaxWidth().padding(horizontal = Space.m), verticalAlignment = Alignment.CenterVertically) {
             Text("通知　${shown.size}件", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
             TextButton(onClick = onSettings) { Text("設定") }
+            IconButton(onClick = onDismiss, modifier = Modifier.size(Size.touch)) {
+                Text("×", Modifier.semantics { contentDescription = "通知一覧を閉じる" })
+            }
         }
         InlineMessage(message, { message = null })
+        if (packages.size > 1 || chosen != null) {
+            LazyRow(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = Space.s),
+                horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                item { FilterChip(selected = chosen == null, onClick = { filter = null }, label = { Text("すべて") }) }
+                if (chosen != null && shown.isEmpty()) item {
+                    FilterChip(selected = true, onClick = { filter = null },
+                        label = { Text("${filter?.second}　0件") })
+                }
+                items(packages) { item ->
+                    FilterChip(selected = item.pkg() == chosen, onClick = { filter = item.pkg() to item.name() },
+                        label = { Text(item.name()) })
+                }
+            }
+        }
         LazyColumn(Modifier.fillMaxWidth().imePadding(), verticalArrangement = Arrangement.spacedBy(Space.xs),
             contentPadding = PaddingValues(horizontal = Space.s, vertical = Space.xs)) {
             if (shown.isEmpty()) item {
@@ -167,19 +186,6 @@ internal fun NoticeSheet(
                     !state.permitted -> "Androidの通知アクセスが必要です"
                     else -> "現在、届いている通知はありません"
                 }, Modifier.padding(Space.m), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (packages.size > 1 || chosen != null) item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    item { FilterChip(selected = chosen == null, onClick = { filter = null }, label = { Text("すべて") }) }
-                    if (chosen != null && shown.isEmpty()) item {
-                        FilterChip(selected = true, onClick = { filter = null },
-                            label = { Text("${filter?.second}　0件") })
-                    }
-                    items(packages) { item ->
-                        FilterChip(selected = item.pkg() == chosen, onClick = { filter = item.pkg() to item.name() },
-                            label = { Text(item.name()) })
-                    }
-                }
             }
             items(shown, key = { it.identity }) { item ->
                 var card by remember(item) { mutableStateOf(NoticeCardState()) }

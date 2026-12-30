@@ -52,18 +52,17 @@ fun ResultRow(
 ) {
     val colors = MaterialTheme.colorScheme
     val signal = LocalHomeStyle.current.selection == SelectionStyle.Pill
-    val rounded = signal || LocalHomeStyle.current.selection == SelectionStyle.Rounded
     val foreground = if (state.selected) colors.onSecondaryContainer else colors.onSurface
     Row(
         modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = Size.resultRow)
-            .then(if (rounded) Modifier.padding(horizontal = Space.xs, vertical = Space.xxs)
-                .clip(if (signal) androidx.compose.foundation.shape.CircleShape else MaterialTheme.shapes.large) else Modifier)
+            .then(if (signal) Modifier.padding(horizontal = Space.xs, vertical = Space.xxs)
+                .clip(androidx.compose.foundation.shape.CircleShape) else Modifier)
             .background(if (state.selected) colors.secondaryContainer else colors.surface)
             .semantics(mergeDescendants = true) { selected = state.selected }
             .clickable(enabled = state.enabled, role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (!rounded) Box(Modifier.width(Size.indicator).fillMaxHeight().background(if (state.selected) colors.primary else colors.surface))
+        if (!signal) Box(Modifier.width(Size.indicator).fillMaxHeight().background(if (state.selected) colors.primary else colors.surface))
         Box(Modifier.padding(start = Space.s, end = Space.m).size(Size.cardIcon), contentAlignment = Alignment.Center) { icon() }
         Column(Modifier.weight(1f).padding(vertical = Space.xs)) {
             Text(state.label, style = MaterialTheme.typography.titleMedium, color = foreground, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -83,10 +82,10 @@ fun ResultRow(
             }
         }
         if (state.selected) {
-            val action = if (rounded) Modifier.padding(end = Space.xs)
-                .background(if (signal) SignalRed else colors.primary, androidx.compose.foundation.shape.CircleShape)
+            val action = if (signal) Modifier.padding(end = Space.xs)
+                .background(SignalRed, androidx.compose.foundation.shape.CircleShape)
                 .padding(horizontal = Space.s, vertical = Space.xs) else Modifier.padding(horizontal = Space.s)
-            val ink = if (signal) SignalOnRed else if (rounded) colors.onPrimary else colors.primary
+            val ink = if (signal) SignalOnRed else colors.primary
             Row(action, verticalAlignment = Alignment.CenterVertically) {
                 Text(if (state.retry) "再決定" else state.actionLabel, maxLines = 1, color = ink,
                     style = MaterialTheme.typography.labelLarge)

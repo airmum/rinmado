@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import app.rinmado.palette.ui.theme.*
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
-import java.io.File
 import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 import org.junit.Test
@@ -88,7 +87,7 @@ class KeyAnchorTest {
                 advance(if (index == 0) 170 else 32)
                 checkAnchor()
                 if (index == 0 && scale == 1f) {
-                    captureScreenRoboImage(File("src/test/screenshots/screens/$width-notnight-1.0/KeyHold.png"))
+                    captureScreenRoboImage(previewFile("screens/$width-notnight-1.0/KeyHold.png"))
                 }
                 send(MotionEvent.ACTION_UP)
                 advance(16)

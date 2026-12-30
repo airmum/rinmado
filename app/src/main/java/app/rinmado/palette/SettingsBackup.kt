@@ -33,13 +33,13 @@ internal object SettingsBackup {
         if (value.length > limit) throw InvalidSettings("設定に${limit}文字を超える項目があります。")
         return value
     }
-    private val switches = setOf("one.clockLow", "statusBarVisible", "pair", "boardLeft", "keyHaptics",
+    private val switches = setOf("one.clockLow", HOME_CALENDAR, "statusBarVisible", "pair", "boardLeft", "keyHaptics",
         "home.clearKeys", "shortcut.clear", "shortcutABC", "notice.enabled", "notice.showDuringMute", "notice.auto", "notice.showBody", "home.showScene", "notice.autoAdvance",
         "suggestionNames", "suggestionBadges", "rememberLaunches", "events", "contacts",
         "one.homeExternalWidgets", "recommendedWidgetLabels", "recommendedWidgetCompact",
         "recommendedWidgetBackground")
     private val ranges: Map<String, Iterable<Int>> = mapOf(
-        "theme" to 0..2, "palette" to Palette.entries.map { it.pref }, "keyFeel" to 0..2, "wall" to 3..4, "face" to listOf(0, 1, 3),
+        "theme" to 0..2, "palette" to Palette.entries.map { it.pref }, "keyFeel" to 0..2, "wall" to 3..4, "face" to listOf(0, 1, ANALOG_HOME_FACE, 3),
         "innerLibrary" to 0..2, "outerLibrary" to 0..2, "innerDensity" to 0..2, "outerDensity" to 0..2,
         "innerColumns" to 0..10, "outerColumns" to 0..10, "home.abcSize.v2" to listOf(48, 56),
         "suggestionCount" to 0..24, "suggestionColumns" to 3..6,
@@ -93,16 +93,22 @@ internal object SettingsBackup {
         return ids
     }
 
+    private fun migratedPortableValue(key: String, value: Any?): Any? = when (key) {
+        "recommendedWidgetMode", "palette", "face" ->
+            SettingsMigration.replacements(mapOf(key to value))[key] ?: value
+        else -> value
+    }
+
     private fun validated(key: String, value: Any): Any {
         require(key.length <= MAX_ID && portable(key))
         when {
             key in switches || selfAuto.matches(key) || key.endsWith(".system") && gestures.matches(key.removeSuffix(".system")) ->
                 require(value is Boolean)
             key in ranges -> {
-                // Older v1 backups could include the retired widget mode.
-                if (key == "recommendedWidgetMode" && value == 3)
-                    return SettingsMigration.replacements(mapOf(key to value)).getValue(key)
-                require(value is Int && value in ranges.getValue(key))
+                require(value is Int)
+                val current = migratedPortableValue(key, value) as Int
+                require(current in ranges.getValue(key))
+                return current
             }
             levels.matches(key) -> require(value is Int && value in 0..2)
             gestures.matches(key) -> require(value is Int && value in 0..12)
@@ -140,8 +146,7 @@ internal object SettingsBackup {
             val portableValue = when {
                 value is Set<*> -> JSONArray(value.toList())
                 key == "scenes" -> scenes
-                key == "recommendedWidgetMode" && value == 3 -> SettingsMigration.replacements(values).getValue(key)
-                else -> value
+                else -> migratedPortableValue(key, value)
             }
             data.put(key, portableValue)
         }

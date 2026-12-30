@@ -58,7 +58,7 @@ class SettingsMigrationTest {
 
     @Test fun migrateLegacyDisplayAndOrderingOnlyOnce() {
         for (hints in listOf(false, true)) for (icons in listOf(false, true)) {
-            for (face in 0..3) for (wall in 0..5) for (mode in 0..4) {
+            for (face in 0..4) for (wall in 0..5) for (mode in 0..4) {
                 val values = mapOf("fnHints" to hints, "fnIcons" to icons, "face" to face,
                     "wall" to wall, "habitMode" to mode)
                 val after = values + SettingsMigration.replacements(values)
@@ -80,7 +80,7 @@ class SettingsMigrationTest {
     @Test fun backupRoundTripDoesNotTransferHistoryOrHostState() {
         val keep = mapOf(
             "home.clearKeys" to true, "shortcut.clear" to false,
-            "theme" to 1, "palette" to 3, "notice.level:com.example" to 2, "fn.C" to "camera", "sites" to "",
+            "theme" to 1, "palette" to 4, "notice.level:com.example" to 2, "fn.C" to "camera", "sites" to "",
             "gesture.1.system" to true, "alias:app:a/b" to "時計", "pin:default" to setOf("app:a/b"),
             "scenes" to """[["s","朝",1,420,540]]""", "activeScene" to "auto",
             "scene.bt:s" to "Device", "scene.wifi:s" to "TestSSID"
@@ -99,11 +99,27 @@ class SettingsMigrationTest {
     }
 
     @Test fun paletteRoundTripsWithoutReassigningSavedIds() {
-        for (id in 0..5) {
+        for (id in listOf(0, 1, 2, 4, 5)) {
             val bytes = SettingsBackup.encode(mapOf("palette" to id))
             assertEquals(id, SettingsBackup.decode(bytes.inputStream())["palette"])
         }
         assertTrue(runCatching { SettingsBackup.encode(mapOf("palette" to 6)) }.isFailure)
+    }
+
+    @Test fun removedPaletteMigratesAndNewClockSurvivesRestartAndBackup() {
+        prefs.edit().clear().putInt("palette", 3).putInt("face", ANALOG_HOME_FACE)
+            .putBoolean(HOME_CALENDAR, true).putInt("notice.level:com.example", 0).commit()
+        SettingsMigration.upgrade(prefs)
+        SettingsMigration.upgrade(prefs)
+        assertEquals(2, prefs.getInt("palette", -1))
+        assertEquals(ANALOG_HOME_FACE, prefs.getInt("face", -1))
+        assertTrue(prefs.getBoolean(HOME_CALENDAR, false))
+        assertEquals(0, prefs.getInt("notice.level:com.example", -1))
+        val legacy = """{"rinmado":1,"settings":{"palette":3,"face":2,"notice.level:com.example":0}}"""
+        val decoded = SettingsBackup.decode(legacy.byteInputStream())
+        assertEquals(mapOf("palette" to 2, "face" to 0, "notice.level:com.example" to 0), decoded)
+        assertEquals(2, SettingsBackup.decode(SettingsBackup.encode(mapOf("palette" to 3)).inputStream())["palette"])
+        assertEquals(ANALOG_HOME_FACE, SettingsBackup.decode(SettingsBackup.encode(prefs.all).inputStream())["face"])
     }
 
     @Test fun malformedImportsDoNotChangePreferences() {
