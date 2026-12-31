@@ -305,12 +305,14 @@ class ScreenMatrixTest {
                     capture("SettingsSearch") { SettingsScreen(a, entries, "", {}, {}) }
                     a.settingsPosition = null
                 }
-                capture("Detail") { NoticePage(a, {}, {}) }
+                capture("Detail") {
+                    NoticePage(a, {}, {}) { HomeScreen(a, idle, layout, data, Modifier, 0, preview = true) }
+                }
                 capture("Fn") { home(idle.copy(mode = app.rinmado.palette.ui.components.AbcKeyboardMode.Fn)) }
                 capture("Empty") { home(HomeState(TextFieldValue("zzz"))) }
                 capture("DeviceIme") { home(result.copy(ime = true)) }
                 capture("Notices") { home(idle); NoticeSheet(a, true, {}, {}) }
-                capture("Edit") { home(idle); EditHome(a, layout, {}) }
+                capture("Edit") { home(idle); EditHome(a, layout, preview = {}) }
                 capture("Scenes") { SettingsScreen(a, entries, "scenes", {}, {}) }
                 capture("NoticeSettings") { SettingsScreen(a, entries, "notifications", {}, {}) }
                 a.prefs.edit().putBoolean("shortcut.clear", false).apply()

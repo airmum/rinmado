@@ -53,7 +53,8 @@ class NavigationRegressionTest {
         }
     }
 
-    private fun action(a: PaletteActivity, label: String, decor: android.view.View = a.window.decorView): () -> Boolean {
+    private fun action(a: PaletteActivity, label: String, decor: android.view.View = a.window.decorView,
+                       longClick: Boolean = false): () -> Boolean {
         val root = (decor as android.view.ViewGroup).descendants
             .filterIsInstance<RootForTest>().first().semanticsOwner.rootSemanticsNode
         fun find(n: SemanticsNode): SemanticsNode? {
@@ -63,7 +64,10 @@ class NavigationRegressionTest {
             return n.children.firstNotNullOfOrNull { find(it) }
         }
         val node = checkNotNull(find(root)) { label }
-        return generateSequence(node) { it.parent }.firstNotNullOf { it.config.getOrNull(SemanticsActions.OnClick)?.action }
+        return generateSequence(node) { it.parent }.firstNotNullOf {
+            if (longClick) it.config.getOrNull(SemanticsActions.OnLongClick)?.action
+            else it.config.getOrNull(SemanticsActions.OnClick)?.action
+        }
     }
 
     private val entry = DeviceIndex.Entry("fixture", "見本", "", DeviceIndex.Kind.FILE, Intent("sample.open"), null)
@@ -71,6 +75,83 @@ class NavigationRegressionTest {
         a.page = Page.Apps
         a.setContent { RinmadoTheme(Appearance.Light, Palette.Paper) { Library(a, listOf(entry)) } }
         settle()
+    }
+
+    @Test fun homeSettingsHasDirectNavigationAndRetainsOtherActionsOnHold() = withActivity { a ->
+        a.setContent { RinmadoTheme(Appearance.Light, Palette.Paper) { HomeSettingsButton(a) } }
+        settle()
+        action(a, "設定")()
+        check(a.page == Page.Settings && a.overlay == null)
+        a.go(Page.Home)
+        settle()
+        action(a, "設定", longClick = true)()
+        check(a.page == Page.Home && a.overlay == Overlay.More)
+    }
+
+    @Test fun widgetPickerRequestIsScopedToTheBoardEntry() = withActivity { a ->
+        a.addWidgetFromHome()
+        check(a.page == Page.Board && a.boardAddOnEntry)
+        a.closeBoard()
+        check(a.page == Page.Home && !a.boardAddOnEntry)
+        a.settings("widgets")
+        a.go(Page.Board)
+        check(a.boardReturnToSettings && !a.boardAddOnEntry)
+        a.closeBoard()
+        check(a.page == Page.Settings)
+    }
+
+    @Test fun collapsedNoticeCanOpenTheOriginalWithoutExpanding() = withActivity { a ->
+        val notice = app.rinmado.palette.ui.components.NoticeData("id", "見本", "12:00",
+            "通知タイトル", "概要", "本文")
+        var open = 0
+        var expanded = false
+        a.setContent {
+            RinmadoTheme(Appearance.Light, Palette.Paper) {
+                app.rinmado.palette.ui.components.NoticeCard(notice,
+                    app.rinmado.palette.ui.components.NoticeCardState(),
+                    { expanded = it(app.rinmado.palette.ui.components.NoticeCardState()).expanded },
+                    onOpen = { open++ }, onDismiss = {}, onDismissed = {}, icon = {})
+            }
+        }
+        settle()
+        action(a, "元アプリで開く")()
+        check(open == 1 && !expanded)
+    }
+
+    @Test fun directWidgetAdjustmentCanBeCancelledAndCommittedWithoutOpeningTheBoard() = withActivity(resume = true) { a ->
+        val placement = HomePlacement(false)
+        a.setContent { RinmadoTheme(Appearance.Light, Palette.Paper) { HomeWidgets(placement, a.widgets) {} } }
+        settle()
+        val original = checkNotNull(a.widgets.data)
+        val tile = original.items[1]
+        placement.select(1)
+        settle()
+        fun openAdjustment(): android.view.View {
+            val root = (a.window.decorView as android.view.ViewGroup).descendants.filterIsInstance<RootForTest>()
+                .first().semanticsOwner.rootSemanticsNode
+            fun find(n: SemanticsNode): androidx.compose.ui.semantics.CustomAccessibilityAction? {
+                val match = n.config.getOrNull(SemanticsActions.CustomActions)?.firstOrNull {
+                    it.label == "位置とサイズを調整"
+                }
+                return match ?: n.children.firstNotNullOfOrNull(::find)
+            }
+            check(checkNotNull(find(root)).action())
+            settle()
+            return checkNotNull(org.robolectric.shadows.ShadowDialog.getLatestDialog().window).decorView
+        }
+        val first = openAdjustment()
+        action(a, "右へ", first)()
+        action(a, "取消", first)()
+        settle()
+        check(a.widgets.data === original)
+        val second = openAdjustment()
+        action(a, "右へ", second)()
+        settle()
+        action(a, "適用", second)()
+        settle()
+        check(a.page == Page.Home)
+        check(a.widgets.data?.items?.get(1) == tile.at(tile.x() + 1, tile.y(), tile.w(), tile.h()))
+        check(a.widgets.data?.widgetIds() == original.widgetIds())
     }
 
     @Test fun toolbarBackClosesFilterBeforeLeavingLibrary() = withActivity { a ->

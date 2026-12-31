@@ -27,7 +27,7 @@ internal fun SearchLayer(a: PaletteActivity, home: HomeState, apps: List<Entry>,
     val area = windowArea()
     val paired = pairedHome(area, a.prefs.getBoolean("pair", true))
     val left = a.prefs.getBoolean("boardLeft", true)
-    val insets = WindowInsets.safeDrawing
+    val insets = dockInsets()
 
     fun close() {
         scope.launch {

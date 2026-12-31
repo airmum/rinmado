@@ -124,16 +124,19 @@ fun NoticeDetail(
                     TextButton(onClick = onSettings, modifier = Modifier.align(Alignment.End)) { Text("設定") }
                 }
             }
-            Button(onClick = onOpenApp, enabled = !ended, elevation = null,
-                modifier = Modifier.fillMaxWidth().heightIn(min = Size.touch)) {
-                Text("元アプリで開く")
-            }
-            if (!ended) actions()
-            OutlinedButton(onClick = { feedback.performHapticFeedback(HapticFeedbackType.Confirm); onDismiss() }, enabled = !ended && notice.dismissible,
-                modifier = Modifier.fillMaxWidth().heightIn(min = Size.touch),
-                border = BorderStroke(Size.outline, MaterialTheme.colorScheme.outline),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                Text("この通知を消す")
+            if (!ended) {
+                Button(onClick = onOpenApp, elevation = null,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Size.touch)) {
+                    Text("元アプリで開く")
+                }
+                actions()
+                OutlinedButton(onClick = { feedback.performHapticFeedback(HapticFeedbackType.Confirm); onDismiss() },
+                    enabled = notice.dismissible,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Size.touch),
+                    border = BorderStroke(Size.outline, MaterialTheme.colorScheme.outline),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                    Text("この通知を消す")
+                }
             }
         }
     }

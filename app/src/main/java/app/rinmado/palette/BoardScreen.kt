@@ -76,7 +76,7 @@ internal fun BoardPage(board: WidgetBoard, onClose: () -> Unit) {
     val area = windowArea()
     val placement = remember(board.generation, area) { HomePlacement(false, Page.Board) }
     val scroll = rememberScrollState()
-    var dragOffset by remember { mutableStateOf(Offset.Zero) }
+    var dragOffset by remember(area) { mutableStateOf(Offset.Zero) }
     val info by a.info.state.collectAsState()
     val notices by a.notices.state.collectAsState()
     BackHandler(a.page == Page.Board && a.overlay == null && placement.selected >= 0) { placement.select(-1) }
@@ -121,13 +121,13 @@ internal fun BoardPage(board: WidgetBoard, onClose: () -> Unit) {
                 }
             }
         }) {
-        Box(Modifier.fillMaxWidth().followBoardDrag(dragOffset)) {
+        Box(Modifier.fillMaxWidth().followBoardDrag(dragOffset, area)) {
             val state by board.model.state.collectAsState()
             if (state.grid?.items?.isEmpty() == true && state.message == null) {
                 Column(Modifier.fillMaxWidth().heightIn(min = area.height / 2), verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("長押ししてウィジェットを追加", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton(onClick = ::startEditing) { Text("ウィジェットを追加") }
+                    TextButton(onClick = { a.boardAddOnEntry = true; startEditing() }) { Text("ウィジェットを追加") }
                 }
             }
             HomeWidgets(placement, board, info.agenda, notices.items.size, scroll = scroll, onAction = a::perform)
@@ -143,6 +143,12 @@ internal fun BoardScreen(board: WidgetBoard, onClose: () -> Unit) {
     var options by rememberSaveable(board.a.session) { mutableStateOf(false) }
     var onOuter by rememberSaveable(board.a.session) { mutableStateOf(board.prefs.getBoolean("one.homeExternalWidgets", false)) }
     LaunchedEffect(board, board.a.page) { if (board.a.page == Page.Board) board.begin() }
+    LaunchedEffect(board.a.page, board.a.boardAddOnEntry, state.editing) {
+        if (board.a.page == Page.Board && board.a.boardAddOnEntry && state.editing) {
+            board.a.boardAddOnEntry = false
+            dialog = BoardDialog.Add
+        }
+    }
     val grid = state.grid
     val cancel = { board.discard(); onClose() }
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -152,10 +158,10 @@ internal fun BoardScreen(board: WidgetBoard, onClose: () -> Unit) {
         val controls: @Composable () -> Unit = {
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = Space.s, vertical = Space.xxs)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("配置を編集", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+                    Text("ウィジェットを編集", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                     TextButton(onClick = cancel) { Text("取消") }
-                    if (state.editing) Button(onClick = {
+                    if (state.editing) Button(enabled = state.preview == null && !board.host.waiting(), onClick = {
                         if (board.save()) {
                             if (onOuter != board.prefs.getBoolean("one.homeExternalWidgets", false))
                                 board.prefs.edit { putBoolean("one.homeExternalWidgets", onOuter) }
@@ -177,13 +183,13 @@ internal fun BoardScreen(board: WidgetBoard, onClose: () -> Unit) {
                         state.editing -> {
                             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                 if (state.canUndo) TextButton(onClick = board.model::undo, enabled = state.preview == null) { Text("元に戻す") }
-                                FilledTonalButton(onClick = { dialog = BoardDialog.Add }) {
+                                FilledTonalButton(enabled = state.preview == null, onClick = { dialog = BoardDialog.Add }) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(Space.xxs), verticalAlignment = Alignment.CenterVertically) {
                                         Text("＋")
                                         Text("追加")
                                     }
                                 }
-                                TextButton(onClick = { options = !options }) { Text(if (options) "設定を閉じる" else "配置設定") }
+                                TextButton(enabled = state.preview == null, onClick = { options = !options }) { Text(if (options) "設定を閉じる" else "配置設定") }
                             }
                             if (options) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                 TextButton(onClick = { dialog = BoardDialog.Columns }) { Text("${grid.columns}列") }
@@ -191,11 +197,13 @@ internal fun BoardScreen(board: WidgetBoard, onClose: () -> Unit) {
                             }
                             if (options && grid.items.any { it.key().startsWith("widget:") }) {
                                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                    Text("外画面にも他社のウィジェットを表示", Modifier.weight(1f),
+                                    Text("外画面にも他社製を表示", Modifier.weight(1f),
                                         style = MaterialTheme.typography.bodyMedium)
                                     Switch(checked = onOuter, onCheckedChange = { onOuter = it },
                                         modifier = Modifier.semantics { contentDescription = "外画面のウィジェット" })
                                 }
+                                Text("収まるものをホームに表示します。残りはウィジェット画面で使えます。",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             val tile = state.preview ?: grid.items.getOrNull(state.selected)
                             if (tile != null) Surface(
@@ -210,18 +218,18 @@ internal fun BoardScreen(board: WidgetBoard, onClose: () -> Unit) {
                                             color = MaterialTheme.colorScheme.primary)
                                     }
                                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                        TextButton(onClick = { dialog = BoardDialog.Adjust }) { Text("調整") }
+                                        TextButton(enabled = state.preview == null, onClick = { dialog = BoardDialog.Adjust }) { Text("調整") }
                                         if (tile.kind() in clockTypes)
-                                            TextButton(onClick = { dialog = BoardDialog.Clock }) { Text("種類") }
-                                        TextButton(onClick = board.model::remove) { Text("外す", color = MaterialTheme.colorScheme.error) }
+                                            TextButton(enabled = state.preview == null, onClick = { dialog = BoardDialog.Clock }) { Text("種類") }
+                                        TextButton(enabled = state.preview == null, onClick = board.model::remove) { Text("外す", color = MaterialTheme.colorScheme.error) }
                                     }
                                 }
                             }
                             Text(
-                                if (tile == null) "長押しして移動、タップしてサイズ変更"
+                                if (tile == null) "長押しで移動、タップで選択"
                                 else if (state.preview != null && grid.swapTarget(state.selected, tile) >= 0) "離すと位置を入れ替えます"
                                 else if (state.preview != null) "${tile.x()+1}列目　${tile.y()+1}行目"
-                                else "中央で移動、丸いハンドルでサイズ変更",
+                                else "中央をドラッグで移動、辺でサイズ変更",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(vertical = Space.xxs),
                             )
@@ -277,11 +285,51 @@ internal fun BoardScreen(board: WidgetBoard, onClose: () -> Unit) {
 }
 
 @Composable
+internal fun WidgetAdjustmentDialog(
+    tile: Tile, problem: (Tile) -> String?, commit: (Tile) -> Unit, dismiss: () -> Unit,
+) {
+    val x = tile.x()
+    val y = tile.y()
+    val w = tile.w()
+    val h = tile.h()
+    val actions = linkedMapOf(
+        "左へ" to tile.at(x - 1, y, w, h),
+        "右へ" to tile.at(x + 1, y, w, h),
+        "上へ" to tile.at(x, y - 1, w, h),
+        "下へ" to tile.at(x, y + 1, w, h),
+        "幅を広げる" to tile.at(x, y, w + 1, h),
+        "幅を狭める" to tile.at(x, y, w - 1, h),
+        "高くする" to tile.at(x, y, w, h + 1),
+        "低くする" to tile.at(x, y, w, h - 1),
+    )
+    val options = actions.map { (label, candidate) ->
+        val reason = problem(candidate)
+        ChoiceOption(label, label, reason.orEmpty(), enabled = reason == null)
+    }
+    var chosen by remember(tile) { mutableStateOf("") }
+    ChoiceDialog(
+        title = "位置とサイズ", options = options, selectedIds = setOf(chosen), mode = ChoiceMode.Single,
+        onSelectionChange = { chosen = it.single() }, onDismissRequest = dismiss,
+        confirmEnabled = options.any { it.id == chosen && it.enabled },
+        onConfirm = {
+            val target = actions[chosen]
+            dismiss()
+            if (target != null && problem(target) == null) commit(target)
+        },
+    )
+}
+
+@Composable
 private fun BoardChoices(board: WidgetBoard, grid: BoardGrid, index: Int, open: BoardDialog, dismiss: () -> Unit) {
     val tile = grid.items.getOrNull(index)
-    val actions = linkedMapOf<String, Tile>()
-    var initial = ""
+    if (open == BoardDialog.Adjust) {
+        if (tile != null) WidgetAdjustmentDialog(
+            tile, { board.problem(index, it) }, { board.model.drop(it, board.problem(index, it)) }, dismiss,
+        )
+        return
+    }
     val title: String
+    val initial: String
     val options: List<ChoiceOption>
     when (open) {
         BoardDialog.Columns -> {
@@ -300,26 +348,7 @@ private fun BoardChoices(board: WidgetBoard, grid: BoardGrid, index: Int, open: 
             initial = tile.kind()
             options = clockTypes.map { (key, name) -> ChoiceOption(key, name) }
         }
-        else -> {
-            title = "位置とサイズ"
-            if (tile == null) return
-            val x = tile.x()
-            val y = tile.y()
-            val w = tile.w()
-            val h = tile.h()
-            actions["左へ"] = tile.at(x - 1, y, w, h)
-            actions["右へ"] = tile.at(x + 1, y, w, h)
-            actions["上へ"] = tile.at(x, y - 1, w, h)
-            actions["下へ"] = tile.at(x, y + 1, w, h)
-            actions["幅を広げる"] = tile.at(x, y, w + 1, h)
-            actions["幅を狭める"] = tile.at(x, y, w - 1, h)
-            actions["高くする"] = tile.at(x, y, w, h + 1)
-            actions["低くする"] = tile.at(x, y, w, h - 1)
-            options = actions.map { (label, candidate) ->
-                val problem = board.problem(index, candidate)
-                ChoiceOption(label, label, problem.orEmpty(), enabled = problem == null)
-            }
-        }
+        else -> return
     }
     var chosen by rememberSaveable(open) { mutableStateOf(initial) }
     ChoiceDialog(
@@ -332,7 +361,7 @@ private fun BoardChoices(board: WidgetBoard, grid: BoardGrid, index: Int, open: 
                 BoardDialog.Columns -> board.model.reflow(chosen.toInt(), grid.heightDp, board.host::reflow)
                 BoardDialog.Height -> board.model.reflow(grid.columns, chosen.toInt(), board.host::reflow)
                 BoardDialog.Clock -> if (tile != null) board.model.drop(Tile(chosen, tile.x(), tile.y(), tile.w(), tile.h()), null)
-                else -> actions[chosen]?.let { board.model.drop(it, board.problem(index, it)) }
+                else -> Unit
             }
         },
     )
@@ -518,7 +547,7 @@ internal fun EditorTile(
         onResizeRequest = { adjust() }, onResizeStart = { begin(it.edges()) }, onResizeBy = { _, delta -> move(delta) },
         onResizeEnd = { finish() }, onResizeCancel = { cancel() }, gridMode = true,
         modifier = if (home != null && selected) frame.onGloballyPositioned { home.bounds = it.boundsInRoot() } else frame,
-        compact = compact || home != null, horizontal = axes and 1 != 0, vertical = axes and 2 != 0,
+        compact = compact, horizontal = axes and 1 != 0, vertical = axes and 2 != 0,
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (liveContent != null) liveContent()

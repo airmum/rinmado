@@ -132,6 +132,7 @@ internal fun HomeWidgets(
     if (state.editing) return
     if (state.message != null) InlineMessage(state.message, board.model::clear)
     val grid = state.grid ?: return
+    var adjustment by remember(placement, grid) { mutableStateOf<Int?>(null) }
     // The initial clock occupies the same slot as the home clock. As in the old
     // projection, only suppress that exact default. Moving or resizing it opts in.
     val skip = if (placement.page == Page.Home && grid.items.firstOrNull() == Tile("clock", 0, 0, grid.columns, 2)) 2 else 0
@@ -192,7 +193,7 @@ internal fun HomeWidgets(
                 }
                 val base = if (viewportTop == null) -first * row.toFloat() else scrollBase
                 EditorTile(board, grid, homeState, index, t, cell, row, gap,
-                    scroll.takeIf { base.isFinite() && !backPreview }, scroll?.viewportSize ?: 0, {},
+                    scroll.takeIf { base.isFinite() && !backPreview }, scroll?.viewportSize ?: 0, { if (!backPreview) adjustment = index },
                     home = placement, tap = tap, scrollBase = base) {
                     if (kind.startsWith("widget:")) {
                         val w = (t.w() * cell - gap).coerceAtLeast(1)
@@ -225,6 +226,12 @@ internal fun HomeWidgets(
                     }
                 }
             }
+        }
+        val index = adjustment
+        val tile = index?.let { grid.items.getOrNull(it) }
+        if (index != null && tile != null && placement.selected == index && !backPreview) {
+            WidgetAdjustmentDialog(tile, { placement.problem(board, grid, index, it) },
+                { placement.commit(board, grid, index, it) }, { adjustment = null })
         }
     }
 }
