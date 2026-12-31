@@ -41,23 +41,33 @@ internal fun PaletteActivity.options(entry: Entry) {
     overlay = Overlay.Options
 }
 
+internal class LibrarySearch(entries: List<Entry>) {
+    private data class Indexed(val entry: Entry, val name: String, val alias: String, val reading: String)
+    private val indexed = entries.map {
+        Indexed(it, Match.normalized(it.title()), Match.normalized(it.alias()), AppCatalog.key(it).drop(1))
+    }
+
+    fun filter(key: String, counts: Map<String, Int>): List<Entry> =
+        indexed.filter { it.name.contains(key) || it.alias.contains(key) || it.reading.contains(key, true) }
+            .sortedWith(compareBy<Indexed> { it.name != key }.thenByDescending { counts[it.entry.id()] ?: 0 })
+            .map { it.entry }
+}
+
 @Composable
 internal fun Library(a: PaletteActivity, apps: List<Entry>) {
     var query by rememberSaveable { mutableStateOf("") }
     var filtering by rememberSaveable { mutableStateOf(false) }
     var indexOpen by remember { mutableStateOf(false) }
-    val counts = remember(apps, a.revision) {
-        if (a.prefs.getBoolean("rememberLaunches", true))
-            apps.associate { it.id() to a.prefs.getInt("usage:" + it.id(), 0) }
-        else emptyMap()
-    }
-    val rows = remember(apps, query, counts) {
-        val key = Match.normalized(query)
-        if (key.isBlank()) return@remember apps
-        apps.filter { Match.normalized(it.title()).contains(key) ||
-            Match.normalized(it.alias()).contains(key) || AppCatalog.key(it).drop(1).contains(key, true) }
-            .sortedWith(compareBy<DeviceIndex.Entry> { Match.normalized(it.title()) != key }
-                .thenByDescending { counts[it.id()] ?: 0 })
+    val key = remember(query) { Match.normalized(query) }
+    val rows = if (key.isBlank()) apps else {
+        // The unfiltered drawer has no use for the search keys or usage counts.
+        val search = remember(apps) { LibrarySearch(apps) }
+        val counts = remember(apps, a.revision) {
+            if (a.prefs.getBoolean("rememberLaunches", true))
+                apps.associate { it.id() to a.prefs.getInt("usage:" + it.id(), 0) }
+            else emptyMap()
+        }
+        remember(search, key, counts) { search.filter(key, counts) }
     }
     fun leave() {
         if (a.page != Page.Apps || a.overlay != null) return

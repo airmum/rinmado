@@ -49,6 +49,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +57,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -201,8 +203,10 @@ fun AbcKey(
         animationSpec = if (preview) snap() else motionTween(Duration.short2, Ease.standard),
         label = "key preview",
     )
+    // The fading layer draws on the render path; only its appearance/disappearance changes composition.
+    val previewVisible by remember { derivedStateOf(structuralEqualityPolicy()) { opacity > 0f } }
     Box(
-        modifier = modifier.zIndex(if (opacity > 0f) 1f else 0f)
+        modifier = modifier.zIndex(if (previewVisible) 1f else 0f)
             .heightIn(min = if (roomy) Size.keyRowRoomy else Size.keyRowStandard)
             .semantics {
                 contentDescription = listOfNotNull(state.contentDescription, assignment).joinToString("、")
@@ -299,7 +303,7 @@ fun AbcKey(
             }
         }
         // Overlay is excluded from intrinsic measurement, hit testing and TalkBack.
-        if (opacity > 0f) {
+        if (previewVisible) {
             // Staggered keys point between two letters. Cover both without widening the hit area.
             Box(Modifier.matchParentSize().clearAndSetSemantics {}
                 .then(if (staggered) Modifier.requiredWidthIn(min = Size.keyRowRoomy) else Modifier)

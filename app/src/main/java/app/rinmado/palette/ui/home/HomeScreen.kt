@@ -266,8 +266,16 @@ internal fun homeHeaderBudget(layout: LayoutOptions, agenda: Boolean, font: Floa
 @Composable
 internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptions,
                        data: Catalog.Data?, modifier: Modifier, version: Int, preview: Boolean = false) {
-    val notices by a.notices.state.collectAsState()
-    val info by a.info.state.collectAsState()
+    val notices = a.notices.state.collectAsState()
+    val info = a.info.state.collectAsState()
+    // The home layout depends on counts and agenda presence, not the notification
+    // strip's progress or the clock's current minute.
+    val noticeCount by remember(notices) { derivedStateOf(structuralEqualityPolicy()) { notices.value.items.size } }
+    val badgeCounts by remember(notices) {
+        derivedStateOf(structuralEqualityPolicy()) { notices.value.items.groupingBy { it.pkg() }.eachCount() }
+    }
+    val hasAgenda by remember(info) { derivedStateOf(structuralEqualityPolicy()) { info.value.agenda != null } }
+    val sceneLabel by remember(info) { derivedStateOf(structuralEqualityPolicy()) { info.value.scene } }
     val p = a.prefs
     val area = windowArea()
     val boardGestureEnabled = !preview && !home.editing && a.overlay == null && a.page == Page.Home
@@ -296,13 +304,13 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                 .semantics { isTraversalGroup = true }.gestures(a, previewDrag = previewDrag)
                 .padding(horizontal = Space.xs, vertical = Space.l).windowInsetsPadding(insets.only(WindowInsetsSides.Bottom))) {
                 val font = LocalDensity.current.fontScale.coerceAtLeast(1f)
-                val clockHeight = homeHeaderBudget(layout, info.agenda != null, font, maxHeight)
+                val clockHeight = homeHeaderBudget(layout, hasAgenda, font, maxHeight)
                 val boardHeight = (maxHeight - clockHeight - Space.xs).coerceAtLeast(Size.zero)
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                     if (!layout.low) ClockHeader(a, layout, true, previewDrag, clockHeight)
                     CompositionLocalProvider(LocalClearWallpaper provides (layout.wall == 4)) {
                         Box(Modifier.fillMaxWidth().heightIn(max = boardHeight)) {
-                            HomeWidgets(placement, a.widgets, data?.event(), notices.items.size, preview, onAction = a::perform)
+                            HomeWidgets(placement, a.widgets, data?.event(), noticeCount, preview, onAction = a::perform)
                         }
                     }
                     if (layout.low) ClockHeader(a, layout, true, previewDrag, clockHeight)
@@ -328,20 +336,20 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                     val height = (maxHeight - top - Space.xs).coerceAtLeast(Size.zero)
                     val wantsScene = p.getBoolean("home.showScene", false)
                     val sceneHeight = if (wantsScene && height >= rowHeight + Size.touch * 2) Size.touch else Size.zero
-                    val minimumInfo = if (!wide) homeHeaderBudget(layout, info.agenda != null, font,
+                    val minimumInfo = if (!wide) homeHeaderBudget(layout, hasAgenda, font,
                         (height - (if (layout.count > 0) rowHeight else Size.zero) - sceneHeight).coerceAtLeast(Size.zero)) else Size.zero
                     val rows = ((height - sceneHeight - minimumInfo) / rowHeight).toInt().coerceAtLeast(0)
                     Column(Modifier.fillMaxSize().padding(top = top, bottom = Space.xs)) {
                         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                             if (!wide) {
-                                val clockHeight = homeHeaderBudget(layout, info.agenda != null, font, maxHeight)
+                                val clockHeight = homeHeaderBudget(layout, hasAgenda, font, maxHeight)
                                 val widgetHeight = (maxHeight - clockHeight).coerceAtLeast(Size.zero)
                                 Column(Modifier.fillMaxSize(),
                                     verticalArrangement = if (layout.low) Arrangement.Bottom else Arrangement.Top) {
                                     if (!layout.low) ClockHeader(a, layout, false, previewDrag, clockHeight)
                                     if (p.getBoolean("one.homeExternalWidgets", false) && widgetHeight > Size.zero)
                                         Box(Modifier.fillMaxWidth().heightIn(max = widgetHeight)) {
-                                            HomeWidgets(placement, a.widgets, data?.event(), notices.items.size, preview, onAction = a::perform)
+                                            HomeWidgets(placement, a.widgets, data?.event(), noticeCount, preview, onAction = a::perform)
                                         }
                                     if (layout.low) ClockHeader(a, layout, false, previewDrag, clockHeight)
                                 }
@@ -352,7 +360,7 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                                 colors = if (layout.wall == 4 && !clearKeys) SuggestionChipDefaults.suggestionChipColors(
                                     containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = Alpha.wallpaperPill)
                                 ) else SuggestionChipDefaults.suggestionChipColors(),
-                                label = { Text(info.scene, style = LocalTextStyle.current.overWallpaper(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                label = { Text(sceneLabel, style = LocalTextStyle.current.overWallpaper(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 modifier = Modifier.padding(horizontal = Space.m).heightIn(max = sceneHeight))
                             if (items.isEmpty() && layout.count > 0 && rows > 0) Text("おすすめはまだありません",
                                 Modifier.padding(Space.m), style = LocalTextStyle.current.overWallpaper())
@@ -360,7 +368,7 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
                                 Row(Modifier.fillMaxWidth().padding(horizontal = Space.xxs)) {
                                     row.forEach { entry ->
                                         val count = if (p.getBoolean("suggestionBadges", true))
-                                            notices.items.count { it.pkg() == entry.icon()?.packageName } else 0
+                                            entry.icon()?.packageName?.let(badgeCounts::get) ?: 0 else 0
                                         AppTile(AppTileState(entry.title(), count), { a.open(entry) }, Modifier.weight(1f),
                                             { a.options(entry) }, layout.wall == 4, names) {
                                             EntryIcon(entry)
