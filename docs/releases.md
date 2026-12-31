@@ -4,6 +4,8 @@
 
 | versionName | versionCode | 日付 | SHA-256 | 備考 |
 |--|--|--|--|--|
+| [0.3.1-preview.6](https://github.com/airmum/rinmado/releases/tag/v0.3.1-preview.6) | 99 | 2026-12-31 | a357608d76c0466e9e639522b62ea484bbfac4778b0f0f87a76e89711b56d151 | 標準版。98を含み、ホーム復帰、ABCの押下反応、検索処理、一覧と通知の描画を改善。 |
+| 0.3.1-preview.5 | 98 | 未公開 | 別配布なし | ホーム復帰と検索の即応性、押下時の振動。PR #15を統合し、99に含めて配布。 |
 | [0.3.1-preview.4](https://github.com/airmum/rinmado/releases/tag/v0.3.1-preview.4) | 97 | 2026-12-31 | e34d9ffd9a6af69f0caa239eb805d40e6a7d06a34e03cff09adcb6609cb5bd8d | ホームから設定・追加へ直接移動、ウィジェットの調整、通知一覧・詳細、画面変更時の操作品質を改善。 |
 | [0.3.1-preview.3](https://github.com/airmum/rinmado/releases/tag/v0.3.1-preview.3) | 96 | 2026-12-30 | bfa1fd972e6101254002f0ce43c64800e5a4160cc21624fbd387fdcc583e9b36 | 検索ショートカットの位置・透過表示、短い検索語の学習。 |
 | [0.3.1-preview.2](https://github.com/airmum/rinmado/releases/tag/v0.3.1-preview.2) | 95 | 2026-12-30 | c3596393e0adb58089ec7f72d6081267620038b0e35a31d0d61237e2c6e45d3e | ホーム固定情報、アナログ時計・カレンダー、通知UX、青磁と杏の廃止と旧設定移行、候補画像の分離記録。 |
@@ -19,7 +21,9 @@
 | 0.1.1 | 85 | 2026-12-27 | bc076d712ae4f94e17c50465c7b86cde253cc10c311806a8533344af060a3051 | 標準版。点と線・青磁と杏を追加。内画面の仕切り線を廃止し、一覧と検索に Rinmado を表示。 |
 | 0.1.0 | 84 | 2026-12-26 | 0387683e9c2e66b40a9ea14a1d76571f62395d6c035c75e8bd51b89d3d4d32a3 | [試用版](https://github.com/airmum/rinmado/releases/tag/v0.1.0)（開発用署名） |
 
-正式版は `app.rinmado.palette`。現行のタグは `v0.3.1-preview.4`、配布ファイルは [Rinmado-0.3.1.4.apk](https://github.com/airmum/rinmado/releases/download/v0.3.1-preview.4/Rinmado-0.3.1.4.apk) と [SHA256SUMS.txt](https://github.com/airmum/rinmado/releases/download/v0.3.1-preview.4/SHA256SUMS.txt)。APKの版名は `0.3.1-preview.4`（97）。既存のObtainium用APKフィルターに合わせ、通常のリリースとして公開した。所有者署名済みAPKの証明書、PR #14のマージ後のタグ cc1f621 と検証済みコードの一致、公開APKのハッシュを照合。最終ローカル検査644件、463枚×4の画像比較、通常・Security・UI Lint、[GitHub CI](https://github.com/airmum/rinmado/actions/runs/52864093252) が成功した。Android 15検証用AVDのObtainium 1.7.6で96→97への上書きを確認し、初回インストール日時、更新元と導入APKのSHA-256を照合した。Fold8実機受入は継続する。
+正式版は `app.rinmado.palette`。現行のタグは `v0.3.1-preview.6`、配布ファイルは [Rinmado-0.3.1.6.apk](https://github.com/airmum/rinmado/releases/download/v0.3.1-preview.6/Rinmado-0.3.1.6.apk) と [SHA256SUMS.txt](https://github.com/airmum/rinmado/releases/download/v0.3.1-preview.6/SHA256SUMS.txt)。APKの版名は `0.3.1-preview.6`（99）。既存のObtainium用APKフィルターに合わせ、通常のリリースとして公開した。所有者署名済みAPKの証明書、PR #15・#16の順次マージ、タグ 7904945 と99の検証済みコードの一致、公開APKの再取得とハッシュを照合した。98・99のローカル検査648件・656件、463枚×4の画像比較、通常・Security・UI Lint、[98 CI](https://github.com/airmum/rinmado/actions/runs/52917511480)・[99 CI](https://github.com/airmum/rinmado/actions/runs/52918636457) が成功した。Android 15検証用AVDのObtainium 1.7.6で導入済み97→99への上書きを確認し、初回インストール日時、更新元と導入APKのSHA-256を照合した。Fold8実機受入は継続する。
+
+97の公開とObtainium上書きはタグcc1f621、644試験、463枚×4画像比較、[CI](https://github.com/airmum/rinmado/actions/runs/52864093252) の合格、Android 15仮想端末の96→97更新により確認済み。
 
 96の公開とObtainium上書きはタグa54128c、628試験、463枚×4画像比較、[CI](https://github.com/airmum/rinmado/actions/runs/52701955916) の合格、Android 15仮想端末の95→96更新により確認済み。
 
@@ -51,7 +55,7 @@
 配布用の署名は鍵の所有者がローカルで行う。ローカルの検証スクリプトでは未署名の標準版とデバッグ用の検証版を扱う。
 
 1. リポジトリのルートで `git status --short` と `git rev-parse HEAD` を確認し、対象コミットを記録する。JDK 17、Android SDK Platform 36 と Build Tools 35.0.0、36.0.0 を用意して `JAVA_HOME` と `ANDROID_HOME` を設定する。
-2. `bash tools/ci.sh` を実行する。出力された未署名 APK の ID は `app.rinmado.palette`、versionName と versionCode は対象コミットの `app/build.gradle.kts` および上表と照合する。現行の `v0.3.1-preview.4` は `0.3.1-preview.4`（97）。既に導入した端末のコードを確認する。既存ビルドとの衝突があれば公開前に番号を見直す。
+2. `bash tools/ci.sh` を実行する。出力された未署名 APK の ID は `app.rinmado.palette`、versionName と versionCode は対象コミットの `app/build.gradle.kts` および上表と照合する。現行の `v0.3.1-preview.6` は `0.3.1-preview.6`（99）。既に導入した端末のコードを確認する。既存ビルドとの衝突があれば公開前に番号を見直す。
 3. 旧標準版と同じ署名用ディレクトリを使う。リポジトリ外に置いた通常ファイル `key.p12`（エイリアス `rinmado`）と `password` が必要。鍵とパスワードは共有せず、パスワードの値はコマンドに書かない。次のパスだけを置き換える。
 
 ```sh
