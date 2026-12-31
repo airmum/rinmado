@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import app.rinmado.palette.ui.theme.*
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -100,6 +103,12 @@ class KeyAnchorTest {
         val a = controller.get()
         val main = shadowOf(Looper.getMainLooper())
         fun advance(ms: Long) = main.idleFor(ms, TimeUnit.MILLISECONDS)
+        val taps = mutableListOf<HapticFeedbackType>()
+        val feedback = object : HapticFeedback {
+            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                taps.add(hapticFeedbackType)
+            }
+        }
         try {
             a.prefs.edit().putInt("home.abcSize.v2", if (roomy) 56 else 48).putBoolean("home.clearKeys", true).apply()
             val clock = ZonedDateTime.of(2026, 12, 22, 7, 42, 0, 0, java.time.ZoneId.systemDefault())
@@ -108,7 +117,9 @@ class KeyAnchorTest {
                 RinmadoTheme(Appearance.Light, Palette.Paper) {
                     Surface(Modifier.fillMaxSize()) {
                         val state by a.home.state.collectAsState()
-                        HomeScreen(a, state, LayoutOptions(a), null, Modifier, 0)
+                        CompositionLocalProvider(LocalHapticFeedback provides feedback) {
+                            HomeScreen(a, state, LayoutOptions(a), null, Modifier, 0)
+                        }
                     }
                 }
             }
@@ -137,6 +148,7 @@ class KeyAnchorTest {
                 }
                 send(MotionEvent.ACTION_DOWN)
                 advance(if (index == 0) 170 else 32)
+                check(taps.size == index + 1) { "Feedback must occur before release: $taps" }
                 checkAnchor()
                 if (index == 0 && scale == 1f) {
                     captureScreenRoboImage(previewFile("screens/$width-notnight-1.0/KeyHold.png"))
@@ -146,6 +158,7 @@ class KeyAnchorTest {
                 checkAnchor()
                 advance(40)
                 checkAnchor()
+                check(taps.size == index + 1) { "Duplicate feedback: $taps" }
                 check(a.home.state.value.value.text == sequence.take(index + 1))
             }
             advance(180)

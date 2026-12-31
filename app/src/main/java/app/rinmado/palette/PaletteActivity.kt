@@ -146,7 +146,9 @@ open class PaletteActivity : ComponentActivity() {
         if (!layer) { NoticeListener.observers.add(guard); notices.resume(this) }
         controls.start()
         info.tick()
-        changed()
+        // resume() already pulled the allowed notification snapshot.
+        revision++
+        home.reload()
     }
     override fun onPause() {
         active = false
