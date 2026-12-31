@@ -59,6 +59,24 @@ class NoticeViewModelTest {
         assertEquals(0, model.state.value.strip.index)
     }
 
+    @Test fun noticeBeingReadSurvivesNewArrivalAndPayloadChanges() {
+        val model = NoticeViewModel()
+        val first = item("a")
+        val second = item("b")
+        model.accept(listOf(first, second))
+        model.updateStrip { it.copy(index = 1, interactionActive = true) }
+        model.accept(listOf(item("new"), first, second))
+        assertEquals(second, model.state.value.items[model.state.value.strip.index])
+        val changed = Item("b", "sample", 1, "配送", "新しいタイトル", "更新", "更新", "", true, true, false)
+        model.accept(listOf(item("new"), first, changed))
+        assertEquals(changed, model.state.value.items[model.state.value.strip.index])
+        model.accept(listOf(first))
+        assertEquals(0, model.state.value.strip.index)
+        model.accept(listOf(first), permitted = false)
+        assertTrue(model.state.value.items.isEmpty())
+        assertEquals(0, model.state.value.strip.index)
+    }
+
     @Test fun dismissalReconcilesReplacementAndSkipsStaleRequest() {
         val model = NoticeViewModel()
         val shown = item("a")

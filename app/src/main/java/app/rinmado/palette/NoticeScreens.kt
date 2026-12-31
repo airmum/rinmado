@@ -103,8 +103,10 @@ internal fun NoticeBand(
     NoticeStrip(data, state.strip.generation, state.strip, vm::updateStrip,
         onOpen = { shown ->
             vm.refresh(activity)
-            vm.select(shown.id)
-            onDetail()
+            if (vm.state.value.items.any { it.identity == shown.id }) {
+                vm.select(shown.id)
+                onDetail()
+            } else activity.say("通知が更新されました")
         },
         onShowAll = onShowAll,
         icon = { shown -> state.items.firstOrNull { it.identity == shown.id }?.let { NoticeIcon(it.pkg()) } },
@@ -140,6 +142,7 @@ internal fun NoticeSheet(
     }
     var message by remember { mutableStateOf<InlineMessageData?>(null) }
     val packages = state.items.distinctBy { it.pkg() }
+    val packageCounts = remember(state.items) { state.items.groupingBy { it.pkg() }.eachCount() }
     val chosen = filter?.first
     val shown = state.filtered(chosen)
     // A token survives reordering, but changes whenever Item.equals changes, even for
@@ -176,9 +179,9 @@ internal fun NoticeSheet(
                     FilterChip(selected = true, onClick = { filter = null },
                         label = { Text("${filter?.second}　0件") })
                 }
-                items(packages) { item ->
+                items(packages, key = { it.pkg() }) { item ->
                     FilterChip(selected = item.pkg() == chosen, onClick = { filter = item.pkg() to item.name() },
-                        label = { Text(item.name()) })
+                        label = { Text("${item.name()} ${packageCounts[item.pkg()]}件") })
                 }
             }
         }
@@ -202,10 +205,14 @@ internal fun NoticeSheet(
                         message = warning("通知を開けませんでした")
                         vm.refresh(activity)
                     }
-                }, onDismiss = { card = card.copy(dismissing = true) }, onDismissed = {
+                }, onDismiss = {
+                    // OS revalidation and cancellation happen at the confirmed gesture,
+                    // even if the sheet closes before a visual transition can finish.
                     if (vm.dismiss(listOf(item)) == 0) message = warning("消去できませんでした")
                     card = NoticeCardState(expanded = expanded)
                 }, icon = { NoticeIcon(item.pkg()) }, onSettings = onSettings,
+                    modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null,
+                        placementSpec = app.rinmado.palette.ui.theme.dragSpring()),
                     actions = { NoticeActions(activity, item) {} })
             }
             if (targets.isNotEmpty()) item {

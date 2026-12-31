@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.rinmado.palette.NoticeListener.Item
 import app.rinmado.palette.ui.components.NoticeStripState
+import app.rinmado.palette.ui.theme.Timing
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -97,9 +98,19 @@ class NoticeViewModel : ViewModel() {
             drafts.keys.toList().filterNot(live::contains).forEach(drafts::remove)
         }
         mutable.update { old ->
-            val strip = if (old.items == items) old.strip else old.strip.copy(
-                generation = old.strip.generation + 1, index = 0, cycleComplete = false,
-            )
+            val strip = if (old.items == items) old.strip else {
+                val shown = old.items.getOrNull(old.strip.index)?.identity
+                val retained = items.indexOfFirst { it.identity == shown }
+                val sameOrder = old.items.map { it.identity } == items.map { it.identity }
+                val browsing = old.strip.interactionActive || old.strip.lastTouchUptimeMillis?.let {
+                    SystemClock.uptimeMillis() - it < Timing.noticeResumeMillis
+                } == true
+                // Keep the notice being read during a gesture or manual browsing. A new
+                // arrival still takes precedence in an untouched, idle strip.
+                val next = if ((browsing || sameOrder) && retained >= 0) retained else 0
+                old.strip.copy(generation = old.strip.generation + 1, index = next,
+                    cycleComplete = if (sameOrder) old.strip.cycleComplete else false)
+            }
             old.copy(items = items, strip = strip, permitted = permitted, enabled = enabled,
                 autoAdvance = autoAdvance, active = true)
         }

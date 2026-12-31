@@ -124,7 +124,6 @@ internal fun NoticeStripState.advance(count: Int): NoticeStripState {
 data class NoticeCardState(
     val expanded: Boolean = false,
     val dragFraction: Float = 0f,
-    val dismissing: Boolean = false,
 )
 
 

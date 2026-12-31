@@ -1,14 +1,12 @@
 /**
- * 判断: 展開・ドラッグ変位・消去中は外部状態とし、永続消去・再照合・取り消しは呼び出し側が担う。
+ * 判断: 展開とドラッグ変位は外部状態。確定した消去は即時に呼び出し側へ渡し、OSの再照合・結果に従う。
  * 判断: 消去できない通知はSpace.xsまでの追従に制限し、指を離したら元へ戻す。
  * 判断: スワイプには可視の消去ボタン、折りたたみには開閉ボタンを併設する。
- * 判断: Previewでは消去中を半分の高さで静止させ、消去中の状態もカタログで確認できるようにする。
  */
 package app.rinmado.palette.ui.components
 
 import android.content.res.Configuration
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -27,7 +25,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -40,11 +37,9 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,11 +52,9 @@ import app.rinmado.palette.ui.theme.Space
 import app.rinmado.palette.ui.theme.motionTween
 import app.rinmado.palette.ui.theme.rememberMotionScale
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /**
- * [onStateChange] はホストで state = update(state) と即時反映し、消去要求の受理時に dismissing=true にする。
- * [onDismissed] 後に一覧から取り除く。処理の取り消し時は dismissing=false に戻せる。
+ * [onStateChange] はホストで state = update(state) と即時反映する。消去は [onDismiss] へ即時に通知する。
  * [onOpen] は元アプリを開く要求。NoticeDetailへの遷移には接続しない。
  * [onDismiss] と [onOpen] の実処理では既存通知との再照合が必要。
  */
@@ -72,7 +65,6 @@ fun NoticeCard(
     onStateChange: ((NoticeCardState) -> NoticeCardState) -> Unit,
     onOpen: () -> Unit,
     onDismiss: () -> Unit,
-    onDismissed: () -> Unit,
     icon: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
@@ -81,32 +73,18 @@ fun NoticeCard(
 ) {
     val feedback = LocalHapticFeedback.current
     val scale = rememberMotionScale()
-    val inspecting = LocalInspectionMode.current
     val latestState by rememberUpdatedState(state)
     val changeState by rememberUpdatedState(onStateChange)
     val requestDismiss by rememberUpdatedState(onDismiss)
-    val dismissFinished by rememberUpdatedState(onDismissed)
     val dismissible by rememberUpdatedState(notice.dismissible)
     var width by remember { mutableIntStateOf(0) }
     val limitedDragPx = with(LocalDensity.current) { Space.xs.toPx() }
-    val collapse by animateFloatAsState(
-        targetValue = if (!state.dismissing) 1f else if (inspecting) 0.5f else 0f,
-        animationSpec = motionTween(Duration.medium2, Ease.standard, scale),
-        label = "notice-card-height",
-    )
-    LaunchedEffect(state.dismissing, collapse) {
-        if (state.dismissing && collapse == 0f && !inspecting) dismissFinished()
-    }
     val desiredOffset = state.dragFraction.coerceIn(-1f, 1f) * width
     val offset = if (notice.dismissible) desiredOffset else desiredOffset.coerceIn(-limitedDragPx, limitedDragPx)
     val fade = if (notice.dismissible) 1f - abs(state.dragFraction).coerceIn(0f, 1f) else 1f
     val thresholdReached = notice.dismissible && abs(state.dragFraction) >= Ratio.dismissThreshold
 
     Box(modifier.fillMaxWidth().clipToBounds()
-        .layout { measurable, constraints ->
-            val placeable = measurable.measure(constraints)
-            layout(placeable.width, (placeable.height * collapse).roundToInt()) { placeable.placeRelative(0, 0) }
-        }
         .onSizeChanged { width = it.width }
         .clip(MaterialTheme.shapes.medium)
         .background(if (thresholdReached) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerLow)
@@ -116,7 +94,7 @@ fun NoticeCard(
                 onDragStart = { drag = latestState.dragFraction },
                 onDragCancel = { changeState { it.copy(dragFraction = 0f) } },
                 onDragEnd = {
-                    val shouldDismiss = !latestState.dismissing && dismissible && abs(drag) >= Ratio.dismissThreshold
+                    val shouldDismiss = dismissible && abs(drag) >= Ratio.dismissThreshold
                     changeState { it.copy(dragFraction = 0f) }
                     if (shouldDismiss) {
                         feedback.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -124,7 +102,7 @@ fun NoticeCard(
                     }
                 },
             ) { change, amount ->
-                if (!latestState.dismissing && width > 0) {
+                if (width > 0) {
                     change.consume()
                     val wasPastThreshold = abs(drag) >= Ratio.dismissThreshold
                     drag = (drag + amount / width).coerceIn(-1f, 1f)
@@ -149,20 +127,18 @@ fun NoticeCard(
                 verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                     Box(Modifier.size(Size.cardIcon), contentAlignment = Alignment.Center) { icon() }
-                    Column(Modifier.weight(1f)) {
-                        Text(notice.appName, style = MaterialTheme.typography.labelMedium)
-                        Text(notice.timeLabel, style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    Text(notice.appName, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(notice.timeLabel, style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     IconButton(onClick = { onStateChange { it.copy(expanded = !it.expanded) } },
-                        enabled = !state.dismissing, modifier = Modifier.size(Size.touch)) {
+                        modifier = Modifier.size(Size.touch)) {
                         Text(if (state.expanded) "⌃" else "⌄",
                             Modifier.semantics { contentDescription = if (state.expanded) "折りたたみ" else "展開" })
                     }
                 }
                 Column(Modifier.fillMaxWidth().heightIn(min = Size.touch)
                     .combinedClickable(
-                        enabled = !state.dismissing,
                         onClickLabel = if (state.expanded) "折りたたみ" else "シート内で展開",
                         onClick = { onStateChange { it.copy(expanded = !it.expanded) } },
                         onLongClick = onLongClick,
@@ -179,7 +155,7 @@ fun NoticeCard(
                     TextButton(onClick = onSettings, modifier = Modifier.align(Alignment.End)) { Text("設定") }
                 }
                 if (state.expanded) {
-                    Button(onClick = onOpen, enabled = !state.dismissing, elevation = null,
+                    Button(onClick = onOpen, elevation = null,
                         modifier = Modifier.fillMaxWidth().heightIn(min = Size.touch)) {
                         Text("元アプリで開く")
                     }
@@ -187,12 +163,12 @@ fun NoticeCard(
                     if (notice.dismissible) TextButton(onClick = {
                         feedback.performHapticFeedback(HapticFeedbackType.Confirm)
                         onDismiss()
-                    }, enabled = !state.dismissing,
+                    },
                         modifier = Modifier.fillMaxWidth().heightIn(min = Size.touch)) {
                         Text("この通知を消す", color = MaterialTheme.colorScheme.error)
                     }
                 } else {
-                    TextButton(onClick = onOpen, enabled = !state.dismissing,
+                    TextButton(onClick = onOpen,
                         modifier = Modifier.align(Alignment.End).heightIn(min = Size.touch)) {
                         Text("元アプリで開く")
                     }
@@ -212,8 +188,8 @@ internal fun NoticeCardPreview() = CatalogPreview {
         "新しい端末からログインしました。心当たりがない場合は、アプリの窓口へ連絡してください。")
     Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
         listOf(NoticeCardState(), NoticeCardState(expanded = true),
-            NoticeCardState(dragFraction = Ratio.dismissThreshold), NoticeCardState(dismissing = true)).forEach { state ->
-            NoticeCard(notice, state, {}, {}, {}, {}, { CatalogIcon() })
+            NoticeCardState(dragFraction = Ratio.dismissThreshold), NoticeCardState(dragFraction = -Ratio.dismissThreshold)).forEach { state ->
+            NoticeCard(notice, state, {}, {}, {}, { CatalogIcon() })
         }
     }
 }

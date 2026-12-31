@@ -110,7 +110,7 @@ class NavigationRegressionTest {
                 app.rinmado.palette.ui.components.NoticeCard(notice,
                     app.rinmado.palette.ui.components.NoticeCardState(),
                     { expanded = it(app.rinmado.palette.ui.components.NoticeCardState()).expanded },
-                    onOpen = { open++ }, onDismiss = {}, onDismissed = {}, icon = {})
+                    onOpen = { open++ }, onDismiss = {}, icon = {})
             }
         }
         settle()
