@@ -129,10 +129,12 @@ internal fun Keys(a: PaletteActivity, home: HomeState, apps: List<Entry>, versio
             p.getBoolean("keyHaptics", true), !home.ime, if (home.mode == AbcKeyboardMode.Fn) assignments else emptyList(), p.getInt("keyFeel", 1),
             clearKeys = clearKeys,
             enterAction = when {
+                !home.committed -> EnterAction.Idle
+                home.busy -> EnterAction.Pending
                 home.ready && home.selected != null -> EnterAction.Open
                 primaryWeb != null -> EnterAction.SearchWeb
                 home.completeMiss && (sites.isNotEmpty() || WebRequest.directLink(home.value.text) != null) -> EnterAction.ChooseWeb
-                else -> EnterAction.Idle
+                else -> EnterAction.Unavailable
             }, webProvider = primaryWeb),
             a.home::type, { a.home.keyboard(it) }, { a.home.keyboard(home.mode, it) },
             { a.home.type("") }, a::enter, { a.home.input(true) },

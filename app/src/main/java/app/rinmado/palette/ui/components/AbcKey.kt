@@ -162,8 +162,9 @@ fun AbcKey(
     val round = signalLetter && LocalDensity.current.fontScale <= 1.3f
     val keyShape = if (signal && (state.enterKey || state.label == "空白" || signalLetter))
         androidx.compose.foundation.shape.CircleShape else MaterialTheme.shapes.small
-    val printing = print && state.enterKey && state.enterAction != EnterAction.Idle
-    val accent = down || state.toggled || (state.enterKey && (!print || printing))
+    val confirmed = state.enterKey && state.enterAction.confirmed
+    val printing = print && confirmed
+    val accent = down || state.toggled || confirmed
     val bare = clearKeys && !down && !state.toggled
     val onPhoto = bare && LocalClearWallpaper.current
     val shadow = if (onPhoto) Shadow(WallpaperEdge, blurRadius = with(LocalDensity.current) {
@@ -172,7 +173,7 @@ fun AbcKey(
     val background = when {
         bare -> colors.surface.copy(alpha = 0f)
         print && state.enterKey && !accent -> colors.surfaceContainerHighest
-        signal && state.enterKey && !down -> SignalRed
+        signal && confirmed && !down -> SignalRed
         signal && down -> colors.onSurface
         accent -> colors.primary
         assignment != null -> colors.secondaryContainer
@@ -186,7 +187,7 @@ fun AbcKey(
     val foreground = when {
         onPhoto -> WallpaperInk
         bare -> colors.onSurface
-        signal && state.enterKey && !down -> SignalOnRed
+        signal && confirmed && !down -> SignalOnRed
         signal && down -> colors.surface
         accent -> colors.onPrimary
         signal && state.label == "Fn" -> colors.surface
@@ -253,7 +254,9 @@ fun AbcKey(
             }
             Column(
                 Modifier.padding(vertical = Size.keyInset)
-                    .alpha(if (state.enabled && !(state.fnVisible && state.assignmentLabel == null)) 1f else Alpha.disabled),
+                    // Keep the outlined Enter glyph legible over arbitrary wallpaper even when idle.
+                    .alpha(if ((state.enabled || state.enterKey && onPhoto) &&
+                        !(state.fnVisible && state.assignmentLabel == null)) 1f else Alpha.disabled),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (assignment != null && assignmentIcon != null) {

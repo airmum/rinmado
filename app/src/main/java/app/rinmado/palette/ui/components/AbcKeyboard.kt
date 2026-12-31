@@ -117,13 +117,16 @@ fun AbcKeyboard(
                                 "あ" -> "端末キーボード"
                                 "↵" -> when (state.enterAction) {
                                     EnterAction.Idle -> "決定"
+                                    EnterAction.Pending -> "決定、検索中"
+                                    EnterAction.Unavailable -> "決定、候補を確認できません"
                                     EnterAction.Open -> "決定、選択した候補を開く"
                                     EnterAction.SearchWeb -> "決定、${state.webProvider ?: "先頭のWeb検索先"}で検索"
                                     EnterAction.ChooseWeb -> "Web検索先を選ぶ"
                                 }
                                 else -> keyLabel
                             },
-                            enabled = state.enabled && (!shiftKey || mode == AbcKeyboardMode.Letters),
+                            enabled = state.enabled && (!shiftKey || mode == AbcKeyboardMode.Letters) &&
+                                (key != "↵" || state.enterAction.acceptsPress),
                             toggled = toggled,
                             functionKey = functionKey,
                             enterKey = key == "↵",

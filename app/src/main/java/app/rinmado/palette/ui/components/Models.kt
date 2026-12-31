@@ -41,7 +41,12 @@ data class AbcKeyState(
     val fnVisible: Boolean = false,
     val assignmentLabel: String? = null,
 )
-enum class EnterAction { Idle, Open, SearchWeb, ChooseWeb }
+enum class EnterAction {
+    Idle, Pending, Unavailable, Open, SearchWeb, ChooseWeb;
+
+    val acceptsPress get() = this != Idle && this != Unavailable
+    val confirmed get() = acceptsPress && this != Pending
+}
 enum class AbcKeyboardMode { Letters, Symbols, Fn }
 /** key は現行キーボードに対応する英大文字（例: W）。 */
 data class FnAssignment(val key: String, val label: String)
