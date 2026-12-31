@@ -166,6 +166,28 @@ class KeyAnchorTest {
             advance(250)
             check(!a.home.state.value.editing)
             check(sequence.all { keyBounds(it.toString()) == anchors[it] })
+            // A cancelled touch acknowledges the press without committing a character.
+            // Turning off haptics still leaves the same key target and input.
+            val point = anchors.getValue('g').center
+            fun gesture(end: Int) {
+                val start = SystemClock.uptimeMillis()
+                for (action in listOf(MotionEvent.ACTION_DOWN, end)) {
+                    val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, point.x, point.y, 0)
+                    try { view.dispatchTouchEvent(event) } finally { event.recycle() }
+                    advance(40)
+                }
+            }
+            gesture(MotionEvent.ACTION_CANCEL)
+            check(a.home.state.value.value.text.isEmpty())
+            check(taps.size == sequence.length + 1)
+            a.prefs.edit().putBoolean("keyHaptics", false).apply()
+            a.home.keyboard(app.rinmado.palette.ui.components.AbcKeyboardMode.Symbols)
+            advance(40)
+            a.home.keyboard(app.rinmado.palette.ui.components.AbcKeyboardMode.Letters)
+            advance(40)
+            gesture(MotionEvent.ACTION_UP)
+            check(a.home.state.value.value.text == "g")
+            check(taps.size == sequence.length + 1)
         } finally {
             controller.stop().destroy()
             main.idle()
