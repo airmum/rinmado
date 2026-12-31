@@ -108,6 +108,52 @@ class CatalogRefreshTest {
     @Test fun resumeAndImmediateEnter() = exercise(false, false)
     @Test fun afterClockTickAndRapidTyping() = exercise(true, false)
     @Test fun clearingDuringSearchDiscardsEnter() = exercise(true, true)
+
+    @Test fun newerReloadInterruptsObsoleteProviderRead() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(Manifest.permission.READ_CONTACTS)
+        val started = CountDownLatch(1)
+        val interrupted = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val people = object : Provider() {
+            override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, order: String?): android.database.Cursor? {
+                if (started.count > 0) {
+                    started.countDown()
+                    try { release.await(5, TimeUnit.SECONDS) }
+                    catch (_: InterruptedException) {
+                        interrupted.countDown()
+                        Thread.currentThread().interrupt()
+                    }
+                }
+                return super.query(uri, projection, selection, args, order)
+            }
+        }
+        people.attachInfo(app, null)
+        ShadowContentResolver.registerProviderInternal("com.android.contacts", people)
+        val prefs = app.getSharedPreferences("reload-cancel", 0)
+        prefs.edit().clear().putBoolean("contacts", true).commit()
+        val store = ViewModelStore()
+        val vm = ViewModelProvider.create(store, ViewModelProvider.NewInstanceFactory())[HomeViewModel::class]
+        val looper = shadowOf(Looper.getMainLooper())
+        try {
+            vm.bind(Catalog(app, prefs))
+            vm.reload()
+            check(started.await(5, TimeUnit.SECONDS))
+            vm.reload()
+            check(interrupted.await(5, TimeUnit.SECONDS))
+            vm.type("kato")
+            for (i in 0..999) {
+                looper.idle()
+                if (!vm.state.value.busy) break
+                Thread.sleep(4)
+            }
+            check(vm.state.value.ready && vm.state.value.hits.any { it.id() == "contact:1" })
+        } finally {
+            release.countDown()
+            store.clear()
+        }
+    }
+
     private fun exercise(tick: Boolean, cancel: Boolean) {
         val app = RuntimeEnvironment.getApplication()
         shadowOf(app).grantPermissions(Manifest.permission.READ_CONTACTS)
@@ -143,6 +189,11 @@ class CatalogRefreshTest {
             vm.reload(clockTick = tick)
             vm.type("k")
             check(started.await(5, TimeUnit.SECONDS))
+            // The optional provider is still blocked, but the home catalog and input are ready.
+            looper.idle()
+            check(vm.apps.value != null)
+            check(vm.state.value.busy && vm.state.value.value.text == "k")
+            check(!vm.state.value.canSubmit)
             val opened = mutableListOf<String?>()
             vm.enter { error("stale enter") }
             vm.type("a")

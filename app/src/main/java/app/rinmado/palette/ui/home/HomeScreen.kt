@@ -77,7 +77,6 @@ internal fun RinmadoApp(a: PaletteActivity, version: Int) {
             else -> "よく開く順"
         }
         a.info.update(sceneChip(scene, reason, order), data?.event())
-        if (!a.layer) a.notices.refresh(a)
     }
     val visible = a.prefs.getBoolean("statusBarVisible", true)
     val light = colors.surface.luminance() > 0.5f

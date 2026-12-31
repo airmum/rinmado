@@ -103,6 +103,9 @@ fun AbcKey(
     val scope = rememberCoroutineScope()
     val repeatAction by rememberUpdatedState(onRepeat)
     val enabled by rememberUpdatedState(state.enabled)
+    val pressFeedback by rememberUpdatedState<(()->Unit)?>(
+        if (haptics && state.enabled && interactive) ({ feedback.performHapticFeedback(clickHaptic) }) else null
+    )
     var activePress by remember { mutableStateOf<PressInteraction.Press?>(null) }
     var repeatJob by remember { mutableStateOf<Job?>(null) }
     LaunchedEffect(interactions) {
@@ -111,6 +114,7 @@ fun AbcKey(
                 is PressInteraction.Press -> {
                     repeatJob?.cancel()
                     activePress = interaction
+                    pressFeedback?.invoke()
                 }
                 is PressInteraction.Release -> if (activePress == interaction.press) {
                     activePress = null
@@ -212,10 +216,7 @@ fun AbcKey(
                 hapticFeedbackEnabled = haptics,
                 onLongClick = repeatLongClick,
                 onLongClickLabel = if (state.fnVisible) "割り当てを変更" else null,
-                onClick = {
-                    if (haptics) feedback.performHapticFeedback(clickHaptic)
-                    onClick()
-                },
+                onClick = onClick,
             ),
         contentAlignment = Alignment.Center,
         propagateMinConstraints = true,

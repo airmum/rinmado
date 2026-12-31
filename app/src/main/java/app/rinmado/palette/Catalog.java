@@ -73,6 +73,10 @@ public final class Catalog {
     }
 
     Data load(boolean clockTick) throws InterruptedException {
+        return load(clockTick, null);
+    }
+
+    Data load(boolean clockTick, java.util.function.Consumer<Data> coreReady) throws InterruptedException {
         // The previous provider keys are never used for ranking until the rows have been read again.
         base = search = List.of();
         incomplete = false;
@@ -100,6 +104,11 @@ public final class Catalog {
         base = core;
         // Keep initial/resume preloading. Idle ticks should not walk contacts and folders every minute.
         needsSources = true;
+        if (!clockTick && coreReady != null && (prefs.getBoolean("contacts", false) || prefs.contains("folder"))) {
+            // The home catalog is complete independently of the optional search sources.
+            coreReady.accept(new Data(all.entries(), quick, events.isEmpty() || !canReadEvents() ? null : events.get(0),
+                    selection.scene().id(), incomplete, selection.reason()));
+        }
         if (!clockTick) prepareSearch();
         return new Data(all.entries(), quick, events.isEmpty() || !canReadEvents() ? null : events.get(0),
                 selection.scene().id(), incomplete, selection.reason());

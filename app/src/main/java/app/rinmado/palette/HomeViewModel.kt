@@ -43,6 +43,7 @@ internal class HomeViewModel(private val injected: Finder? = null) : ViewModel()
     private val worker = Executors.newSingleThreadExecutor()
     private val main by lazy { Handler(Looper.getMainLooper()) }
     private val requests = mutableListOf<Future<*>>()
+    private var reloadJob: Future<*>? = null
     private fun cancelRequests() {
         requests.forEach { it.cancel(true) }
         requests.clear()
@@ -75,17 +76,22 @@ internal class HomeViewModel(private val injected: Finder? = null) : ViewModel()
         val model = source ?: return
         val job = ++loadId
         cancelRequests()
-        worker.execute {
-            if (job != loadId) return@execute
+        reloadJob?.cancel(true)
+        reloadJob = worker.submit {
+            if (job != loadId) return@submit
             try {
-                val data = model.load(clockTick)
+                val data = model.load(clockTick) { core ->
+                    main.post {
+                        if (job == loadId) {
+                            catalog.value = currentCatalog(model, core)
+                        }
+                    }
+                }
                 val packages = data.all().mapNotNull { it.icon()?.packageName }.toSet()
                 main.post {
                     if (job == loadId) {
                         if (NoticeListener.includeNew(model.prefs, packages)) NoticeListener.changed()
-                        catalog.value = if (data.event() != null && !model.canReadEvents())
-                            Catalog.Data(data.all(), data.quick(), null, data.scene(), data.unavailable(), data.sceneReason())
-                        else data
+                        catalog.value = currentCatalog(model, data)
                         current = current.copy(catalogWarning =
                             if (data.unavailable()) "一部の検索先を読み込めませんでした" else null)
                     }
@@ -104,6 +110,10 @@ internal class HomeViewModel(private val injected: Finder? = null) : ViewModel()
         }
         change(current.value, true)
     }
+    private fun currentCatalog(model: Catalog, data: Catalog.Data): Catalog.Data =
+        if (data.event() != null && !model.canReadEvents())
+            Catalog.Data(data.all(), data.quick(), null, data.scene(), data.unavailable(), data.sceneReason())
+        else data
     fun record(entry: Entry, query: String, complete: () -> Unit) {
         val model = source ?: return
         val now = java.time.ZonedDateTime.now()
