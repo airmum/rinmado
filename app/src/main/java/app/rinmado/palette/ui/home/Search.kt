@@ -149,7 +149,7 @@ internal fun Keys(a: PaletteActivity, home: HomeState, apps: List<Entry>, versio
 internal fun Results(a: PaletteActivity, home: HomeState, layer: Boolean) {
     val query = home.value.text
     val scroll = rememberLazyListState()
-    LaunchedEffect(query, home.selection) {
+    LaunchedEffect(query, home.selection, home.hits.firstOrNull()?.id()) {
         val row = home.selection
         if (home.selection == 0) scroll.scrollToItem(0)
         else if (scroll.layoutInfo.visibleItemsInfo.none { it.index == row }) scroll.scrollToItem(row)
@@ -172,7 +172,7 @@ internal fun Results(a: PaletteActivity, home: HomeState, layer: Boolean) {
         liveRegion = LiveRegionMode.Polite
         if (home.ready && home.catalogWarning == null) stateDescription = "端末の候補${home.hits.size}件"
     }, state = scroll, reverseLayout = true) {
-        itemsIndexed(home.hits) { i, entry ->
+        itemsIndexed(home.hits, key = { _, entry -> entry.id() }) { i, entry ->
             val alias = entry.alias().orEmpty().takeIf { it.isNotBlank() && it.contains(query, true) }
             val reading = alias ?: if (entry.icon() == null) "" else AppCatalog.key(entry).drop(1).takeUnless { it.equals(entry.title(), true) }.orEmpty()
             val at = reading.indexOf(query, ignoreCase = true)
@@ -190,7 +190,7 @@ internal fun Results(a: PaletteActivity, home: HomeState, layer: Boolean) {
             val retry = if (home.hits.isEmpty()) "候補を確認できるまで決定は使えません。再試行" else "再試行"
             TextButton(onClick = { a.home.reload() }) { Text("$warning　$retry") }
         }
-        itemsIndexed(sites) { i, id ->
+        itemsIndexed(sites, key = { _, id -> "web:$id" }) { i, id ->
             val site = Destinations.all[id]
             ResultRow(ResultRowState(site.name() + " で検索", selected = id == directWeb,
                 retry = id == directWeb && home.retryEnter, actionLabel = "検索"), {

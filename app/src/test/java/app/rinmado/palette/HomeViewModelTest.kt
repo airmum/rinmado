@@ -2,6 +2,9 @@ package app.rinmado.palette
 
 import android.os.Looper
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import app.rinmado.palette.DeviceIndex.Entry
 import app.rinmado.palette.DeviceIndex.Kind
 import org.junit.Assert.*
@@ -73,5 +76,41 @@ class HomeViewModelTest {
         vm.reset()
         vm.publish(current, listOf(second))
         assertEquals(HomeState(), vm.state.value)
+    }
+
+    @Test fun rapidTypingAndDeletionNeverExecuteAnOlderQuery() {
+        val store = ViewModelStore()
+        val vm = ViewModelProvider.create(store, object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                HomeViewModel(Finder { query -> listOf(if (query == "ca") second else first) }) as T
+        })[HomeViewModel::class]
+        try {
+            repeat(50) {
+                vm.type("c")
+                assertEquals("c", vm.state.value.value.text)
+                vm.type("a")
+                assertEquals("ca", vm.state.value.value.text)
+                vm.type("")
+                assertEquals("c", vm.state.value.value.text)
+                vm.type("")
+                assertEquals("", vm.state.value.value.text)
+                assertTrue(vm.state.value.hits.isEmpty())
+            }
+            vm.type("c")
+            vm.type("a")
+            for (i in 0..100) {
+                shadowOf(Looper.getMainLooper()).idle()
+                if (!vm.state.value.busy) break
+                Thread.sleep(5)
+            }
+            assertEquals("ca", vm.state.value.value.text)
+            assertEquals(second, vm.state.value.selected)
+            var opened: Entry? = null
+            vm.enter { opened = it }
+            assertEquals(second, opened)
+        } finally {
+            store.clear()
+        }
     }
 }
