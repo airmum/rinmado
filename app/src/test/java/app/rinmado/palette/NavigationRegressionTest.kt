@@ -124,7 +124,7 @@ class NavigationRegressionTest {
         settle()
         val original = checkNotNull(a.widgets.data)
         val tile = original.items[1]
-        placement.select(1)
+        placement.select(1, tile)
         settle()
         fun openAdjustment(): android.view.View {
             val root = (a.window.decorView as android.view.ViewGroup).descendants.filterIsInstance<RootForTest>()
@@ -152,6 +152,7 @@ class NavigationRegressionTest {
         check(a.page == Page.Home)
         check(a.widgets.data?.items?.get(1) == tile.at(tile.x() + 1, tile.y(), tile.w(), tile.h()))
         check(a.widgets.data?.widgetIds() == original.widgetIds())
+        check(placement.isSelected(1, a.widgets.data?.items?.get(1)))
     }
 
     @Test fun toolbarBackClosesFilterBeforeLeavingLibrary() = withActivity { a ->
@@ -467,6 +468,27 @@ class NavigationRegressionTest {
         check(a.widgets.data?.items?.size == 2)
     }
 
+    @Test fun directWidgetSelectionDoesNotJumpToReplacementAtTheSameIndex() = withActivity(resume = true) { a ->
+        fun load(keys: List<String>) {
+            val saved = "grid3:3:76\n" + keys.mapIndexed { i, key -> "$key\t$i\t0\t1\t1" }.joinToString("\n")
+            check(a.prefs.edit().putString(BoardViewModel.CURRENT, saved).commit())
+            a.widgets.model.reload()
+        }
+        load(listOf("light", "sound"))
+        a.page = Page.Board
+        val placement = HomePlacement(false, Page.Board)
+        a.setContent {
+            RinmadoTheme(Appearance.Light, Palette.Paper) { HomeWidgets(placement, a.widgets) {} }
+        }
+        settle()
+        placement.select(0, a.widgets.data?.items?.get(0))
+        settle()
+        check(placement.selected == 0)
+        load(listOf("sound", "light"))
+        settle()
+        check(placement.selected == -1) { "Selection moved to a different widget after reload" }
+    }
+
     @Test fun directBoardDragScrollsAndCancelPreservesSavedGrid() = withActivity(resume = true) { a ->
         val saved = "grid3:3:76\nlight\t0\t2\t1\t1\nsound\t1\t6\t1\t1"
         a.prefs.edit().putString(BoardViewModel.CURRENT, saved).commit()
@@ -483,7 +505,7 @@ class NavigationRegressionTest {
         }
         settle()
         val touch = (a.window.decorView as android.view.ViewGroup).descendants.first { it is RootForTest }
-        placement.select(0)
+        placement.select(0, a.widgets.data?.items?.get(0))
         settle()
         val x = a.widgets.cell / 2f
         val y = 190f
