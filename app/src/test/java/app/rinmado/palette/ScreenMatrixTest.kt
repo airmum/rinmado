@@ -155,6 +155,11 @@ class ScreenMatrixTest {
 
     @Test fun signalHomes() = themedHomes(Palette.Signal)
 
+    @Test fun instrumentHomesAndWorkflows() {
+        themedHomes(Palette.Instrument)
+        for (dark in listOf(false, true)) render(780, 360, dark, Palette.Instrument)
+    }
+
     private fun themedHomes(palette: Palette) {
         for (dark in listOf(false, true)) {
             render(360, 800, dark, palette)
@@ -216,10 +221,10 @@ class ScreenMatrixTest {
                 @Composable fun home(state: HomeState) = HomeScreen(a, state, layout, data, Modifier, 0)
                 if (palette != Palette.Paper) {
                     capture(palette.name) { home(idle) }
-                    if (palette == Palette.Signal || palette == Palette.Riso) capture("${palette.name}Instruments") {
+                    if (palette in listOf(Palette.Signal, Palette.Riso, Palette.Instrument)) capture("${palette.name}Instruments") {
                         HomeScreen(a, idle, layout.copy(face = ANALOG_HOME_FACE, calendar = true), data, Modifier, 0)
                     }
-                    if (palette == Palette.Riso || width == 360 && scale == 1f)
+                    if (palette == Palette.Riso || palette == Palette.Instrument || width == 360 && scale == 1f)
                         capture("${palette.name}Search") { home(result) }
                     if (palette == Palette.Riso && width == 360) {
                         capture("RisoFn") { home(idle.copy(mode = app.rinmado.palette.ui.components.AbcKeyboardMode.Fn)) }
@@ -228,11 +233,19 @@ class ScreenMatrixTest {
                         capture("RisoSettings") { SettingsScreen(a, entries, "home", {}, {}) }
                         a.prefs.edit().remove("palette").apply()
                     }
+                    if (palette == Palette.Instrument && width == 360) {
+                        capture("InstrumentFn") { home(idle.copy(mode = app.rinmado.palette.ui.components.AbcKeyboardMode.Fn)) }
+                        capture("InstrumentApps") { Library(a, entries) }
+                        capture("InstrumentNotices") { home(idle); NoticeSheet(a, true, {}, {}) }
+                        a.prefs.edit().putInt("palette", palette.pref).apply()
+                        capture("InstrumentSettings") { SettingsScreen(a, entries, "home", {}, {}) }
+                        a.prefs.edit().remove("palette").apply()
+                    }
                     if (width == 360 && scale == 1f && palette == Palette.Signal)
                         capture("SignalFn") { home(idle.copy(mode = app.rinmado.palette.ui.components.AbcKeyboardMode.Fn)) }
-                    if (palette == Palette.Riso && scale == 1f) {
+                    if ((palette == Palette.Riso || palette == Palette.Instrument) && scale == 1f) {
                         a.prefs.edit().putBoolean("home.clearKeys", true).apply()
-                        capture("RisoClearWallpaper") {
+                        capture("${palette.name}ClearWallpaper") {
                             Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.inverseSurface) {
                                 HomeScreen(a, idle, layout.copy(wall = 4), data, Modifier, 0)
                             }

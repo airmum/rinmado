@@ -16,8 +16,8 @@ android {
         applicationId = "app.rinmado.palette"
         minSdk = 33
         targetSdk = 36
-        versionCode = 107
-        versionName = "0.3.1-preview.14"
+        versionCode = 108
+        versionName = "0.3.1-preview.15"
         resValue("string", "app_name", "Rinmado")
         resValue("string", "notice_listener_label", "Rinmado 通知プレビュー")
     }

@@ -49,6 +49,8 @@ internal fun AnalogPart(now: ZonedDateTime, modifier: Modifier = Modifier) {
     val ink = if (wallpaper) WallpaperInk else colors.onSurface
     val dots = LocalHomeStyle.current.clock == ClockFace.Dots
     val print = LocalHomeStyle.current.clock == ClockFace.Print
+    val instrument = LocalHomeStyle.current.clock == ClockFace.Instrument
+    val cap = if (instrument) StrokeCap.Butt else StrokeCap.Round
     val accent = if (wallpaper) WallpaperInk else if (dots) SignalRed else colors.primary
     val time = now.format(DateTimeFormatter.ofPattern("H:mm"))
     BoxWithConstraints(modifier.fillMaxSize().clearAndSetSemantics { contentDescription = "アナログ時計 $time" },
@@ -63,7 +65,16 @@ internal fun AnalogPart(now: ZonedDateTime, modifier: Modifier = Modifier) {
             }
             if (diameter >= Size.widgetMinimum) {
                 val contour = if (wallpaper) WallpaperEdge else colors.outlineVariant
-                drawCircle(contour, r * .98f, center, style = Stroke(outline))
+                if (instrument) {
+                    // Rectangular bezel, using the existing dial footprint and minute updates.
+                    val inset = r * .04f
+                    drawRoundRect(if (wallpaper) WallpaperEdge else colors.outline,
+                        Offset(inset, inset), CanvasSize(size.width - inset * 2, size.height - inset * 2),
+                        CornerRadius(r * .18f), style = Stroke(if (wallpaper) outline * 3 else outline))
+                    if (wallpaper) drawRoundRect(WallpaperInk,
+                        Offset(inset, inset), CanvasSize(size.width - inset * 2, size.height - inset * 2),
+                        CornerRadius(r * .18f), style = Stroke(outline))
+                } else drawCircle(contour, r * .98f, center, style = Stroke(outline))
             }
             for (i in 0 until 12) {
                 val a = i * 30.0
@@ -76,8 +87,8 @@ internal fun AnalogPart(now: ZonedDateTime, modifier: Modifier = Modifier) {
                     if (wallpaper) drawCircle(WallpaperEdge, radius + outline, position)
                     drawCircle(ink, radius, position)
                 } else {
-                    if (wallpaper) drawLine(WallpaperEdge, start, end, stroke + outline, StrokeCap.Round)
-                    drawLine(ink, start, end, stroke, StrokeCap.Round)
+                    if (wallpaper) drawLine(WallpaperEdge, start, end, stroke + outline, cap)
+                    drawLine(if (instrument && i % 3 == 0) accent else ink, start, end, stroke, cap)
                 }
             }
             val hour = (now.hour % 12 + now.minute / 60.0) * 30.0
@@ -86,15 +97,16 @@ internal fun AnalogPart(now: ZonedDateTime, modifier: Modifier = Modifier) {
             val minuteEnd = point(minute, r * .70f)
             val hand = maxOf(outline * 2, r * .055f)
             if (wallpaper) {
-                drawLine(WallpaperEdge, center, hourEnd, hand * 1.4f + outline, StrokeCap.Round)
-                drawLine(WallpaperEdge, center, minuteEnd, hand + outline, StrokeCap.Round)
+                drawLine(WallpaperEdge, center, hourEnd, hand * 1.4f + outline, cap)
+                drawLine(WallpaperEdge, center, minuteEnd, hand + outline, cap)
             }
-            drawLine(ink, center, hourEnd, hand * 1.4f, StrokeCap.Round)
-            drawLine(accent, center, minuteEnd, hand, StrokeCap.Round)
+            drawLine(if (instrument) accent else ink, center, hourEnd, hand * 1.4f, cap)
+            drawLine(accent, center, minuteEnd, hand, cap)
             if (wallpaper) drawCircle(WallpaperEdge, hand * .88f + outline, center)
             drawCircle(ink, hand * .88f, center)
             if (print && !wallpaper) drawCircle(colors.tertiaryContainer, hand * .55f, center + Offset(outline, outline))
-            drawCircle(accent, hand * .48f, center)
+            if (instrument) drawRect(accent, center - Offset(hand * .55f, hand * .55f), CanvasSize(hand * 1.1f, hand * 1.1f))
+            else drawCircle(accent, hand * .48f, center)
         }
     }
 }
@@ -110,6 +122,8 @@ internal fun monthCells(month: YearMonth): List<List<Int?>> {
 @Composable
 internal fun DatePart(now: ZonedDateTime, modifier: Modifier = Modifier, weekday: Boolean = false, calendar: Boolean = false) {
     val colors = MaterialTheme.colorScheme
+    val instrument = LocalHomeStyle.current.clock == ClockFace.Instrument
+    val photo = LocalClearWallpaper.current
     val date = now.format(DateTimeFormatter.ofPattern(if (calendar) "M月d日 E" else if (weekday) "d日 E" else "M月d日", Locale.JAPAN))
     BoxWithConstraints(modifier.fillMaxSize().clearAndSetSemantics { contentDescription = date },
         contentAlignment = Alignment.Center) {
@@ -120,6 +134,9 @@ internal fun DatePart(now: ZonedDateTime, modifier: Modifier = Modifier, weekday
                     style = MaterialTheme.typography.labelMedium.copy(color = colors.onSurfaceVariant).overWallpaper(),
                     maxLines = 1)
                 BasicText(now.dayOfMonth.toString(), maxLines = 1,
+                    modifier = if (instrument) Modifier.border(Size.outline,
+                        if (photo) WallpaperInk else colors.primary, MaterialTheme.shapes.extraSmall).padding(horizontal = Space.s)
+                        else Modifier,
                     style = MaterialTheme.typography.headlineMedium.copy(color = colors.onSurface,
                         fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
                         fontFeatureSettings = "tnum").overWallpaper(),
@@ -142,8 +159,9 @@ internal fun Modifier.calendarTodayMark(selected: Boolean): Modifier {
     if (!selected) return this
     val colors = MaterialTheme.colorScheme
     val style = LocalHomeStyle.current.clock
-    val shape = if (style == ClockFace.Print) MaterialTheme.shapes.extraSmall else CircleShape
+    val shape = if (style == ClockFace.Print || style == ClockFace.Instrument) MaterialTheme.shapes.extraSmall else CircleShape
     return if (LocalClearWallpaper.current) border(Size.outline, WallpaperInk, shape)
+    else if (style == ClockFace.Instrument) background(colors.primary, shape)
     else background(if (style == ClockFace.Dots) SignalRed else colors.primaryContainer, shape)
 }
 
@@ -151,7 +169,11 @@ internal fun Modifier.calendarTodayMark(selected: Boolean): Modifier {
 internal fun calendarDayInk(selected: Boolean): androidx.compose.ui.graphics.Color {
     val colors = MaterialTheme.colorScheme
     if (!selected || LocalClearWallpaper.current) return colors.onSurface
-    return if (LocalHomeStyle.current.clock == ClockFace.Dots) SignalOnRed else colors.onPrimaryContainer
+    return when (LocalHomeStyle.current.clock) {
+        ClockFace.Dots -> SignalOnRed
+        ClockFace.Instrument -> colors.onPrimary
+        else -> colors.onPrimaryContainer
+    }
 }
 
 /** Compact tiles retain today's full date. Larger tiles show a month without per-day hit targets. */

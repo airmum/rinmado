@@ -47,6 +47,12 @@ class BuiltinWidgetTest {
     @Test fun signalLight() = render(false, palette = Palette.Signal)
     @Test fun signalDark() = render(false, palette = Palette.Signal, dark = true)
 
+    @Test fun instrumentLight() = render(false, palette = Palette.Instrument)
+    @Test fun instrumentDark() = render(false, palette = Palette.Instrument, dark = true)
+    @Test fun instrumentLarge() = render(false, 2f, palette = Palette.Instrument)
+    @Test fun instrumentWallpaper() = render(true, palette = Palette.Instrument)
+    @Test fun instrumentLargeWallpaper() = render(true, 2f, palette = Palette.Instrument)
+
     @OptIn(ExperimentalRoborazziApi::class)
     private fun render(wallpaper: Boolean, scale: Float = 1f, palette: Palette = Palette.Riso, dark: Boolean = false) {
         RuntimeEnvironment.setQualifiers("ja-rJP-w360dp-h800dp-port-notnight-mdpi")
@@ -75,7 +81,7 @@ class BuiltinWidgetTest {
             }
             shadowOf(Looper.getMainLooper()).idleFor(800, TimeUnit.MILLISECONDS)
             val suffix = if (scale == 1f) "" else "-large"
-            val name = if (palette == Palette.Signal) "signal-${if (dark) "dark" else "light"}" else if (wallpaper) "wallpaper" else "light"
+            val name = if (palette == Palette.Instrument) "instrument-${if (dark) "dark" else "light"}${if (wallpaper) "-wallpaper" else ""}" else if (palette == Palette.Signal) "signal-${if (dark) "dark" else "light"}" else if (wallpaper) "wallpaper" else "light"
             captureScreenRoboImage(previewFile("builtin/$name$suffix.png"))
         } finally {
             controller.pause().stop().destroy()

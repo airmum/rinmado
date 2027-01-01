@@ -43,12 +43,16 @@ fun ClockDisplay(state: ClockDisplayState, modifier: Modifier = Modifier, tile: 
     val colors = MaterialTheme.colorScheme
     Column(modifier) {
         val typography = MaterialTheme.typography
+        val instrument = LocalHomeStyle.current.clock == ClockFace.Instrument
+        val dateMarker = if (LocalClearWallpaper.current) app.rinmado.palette.ui.theme.WallpaperInk else colors.primary
         val style = (if (state.informationPane) typography.displayMedium else typography.displayLarge).copy(
             fontSize = if (tile) typography.displayMedium.fontSize else TypeMetric.clock,
             lineHeight = if (tile) typography.displayMedium.lineHeight else TypeMetric.clockLine,
             color = colors.onSurface,
             fontWeight = if (state.style == ClockStyle.Bold) FontWeight.Bold else FontWeight.Light,
             letterSpacing = TypeMetric.clockLetterSpacing,
+            fontFamily = if (instrument) androidx.compose.ui.text.font.FontFamily.Monospace else typography.displayLarge.fontFamily,
+            fontFeatureSettings = if (instrument) "tnum" else null,
             textAlign = if (tile) androidx.compose.ui.text.style.TextAlign.Center else typography.displayLarge.textAlign,
         ).overWallpaper()
         val signal = !tile && LocalHomeStyle.current.clock == ClockFace.Dots &&
@@ -64,7 +68,7 @@ fun ClockDisplay(state: ClockDisplayState, modifier: Modifier = Modifier, tile: 
         } else BasicText(
             text = state.timeText,
             modifier = Modifier.fillMaxWidth(),
-            style = style,
+            style = if (instrument) style.copy(fontWeight = if (state.style == ClockStyle.Bold) FontWeight.Bold else FontWeight.Medium) else style,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             autoSize = TextAutoSize.StepBased(
@@ -75,8 +79,12 @@ fun ClockDisplay(state: ClockDisplayState, modifier: Modifier = Modifier, tile: 
         if (state.showDate || state.showWeekday) {
             Text(listOfNotNull(state.dateText.takeIf { state.showDate }, state.weekdayText.takeIf { state.showWeekday })
                 .joinToString(if (signal) "  /  " else "　"),
-                modifier = if (signal) Modifier.padding(top = Space.s) else Modifier,
-                style = (if (signal) typography.titleMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                modifier = if (instrument) Modifier.padding(top = Space.xs).drawBehind {
+                    // A square anchors the date without outlining the whole information area.
+                    val side = Size.outline.toPx() * 4
+                    drawRect(dateMarker, Offset(0f, center.y - side / 2), StampSize(side, side))
+                }.padding(start = Space.m) else if (signal) Modifier.padding(top = Space.s) else Modifier,
+                style = (if (signal || instrument) typography.titleMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
                     else typography.titleMedium.copy(fontSize = TypeMetric.date))
                     .copy(color = colors.onSurface).overWallpaper())
         }

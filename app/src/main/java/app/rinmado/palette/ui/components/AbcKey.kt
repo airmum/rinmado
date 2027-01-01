@@ -157,11 +157,12 @@ fun AbcKey(
     val assignment = state.assignmentLabel.takeIf { state.fnVisible }
     val signal = LocalHomeStyle.current.keys == KeyStyle.Round
     val print = LocalHomeStyle.current.keys == KeyStyle.Print
+    val stamped = LocalHomeStyle.current.keys == KeyStyle.Stamped
     val darkSignal = signal && colors.surface.luminance() < 0.5f
     val signalLetter = signal && !state.functionKey && !state.fnVisible
     val round = signalLetter && LocalDensity.current.fontScale <= 1.3f
     val keyShape = if (signal && (state.enterKey || state.label == "空白" || signalLetter))
-        androidx.compose.foundation.shape.CircleShape else MaterialTheme.shapes.small
+        androidx.compose.foundation.shape.CircleShape else if (stamped) androidx.compose.foundation.shape.RoundedCornerShape(Size.keyInset) else MaterialTheme.shapes.small
     val confirmed = state.enterKey && state.enterAction.confirmed
     val printing = print && confirmed
     val accent = down || state.toggled || confirmed
@@ -177,6 +178,8 @@ fun AbcKey(
         signal && down -> colors.onSurface
         accent -> colors.primary
         assignment != null -> colors.secondaryContainer
+        stamped && state.functionKey -> colors.surfaceContainerHigh
+        stamped -> colors.surfaceContainerLowest
         signal && state.label == "Fn" -> colors.onSurface
         darkSignal && state.functionKey -> SignalDarkFunction
         darkSignal -> SignalDarkKey
@@ -230,7 +233,21 @@ fun AbcKey(
             Modifier.padding(Size.keyInset)
                 .graphicsLayer { scaleX = depth; scaleY = depth }
                 .then(if (round) Modifier.drawBehind { drawCircle(background) }
-                    else Modifier.clip(keyShape).background(background)),
+                    else Modifier.clip(keyShape).background(background))
+                .then(if (stamped && !bare) Modifier.drawBehind {
+                    // The bottom edge is a keycap signifier, never a new hit boundary.
+                    // On press it moves inward with the existing depression animation.
+                    val stroke = Size.outline.toPx()
+                    val edge = if (accent) colors.onPrimary else colors.outline
+                    if (state.functionKey) drawRoundRect(edge,
+                        topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2),
+                        size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(Size.keyInset.toPx()),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+                    val y = size.height - if (down) stroke * 3 else stroke
+                    drawLine(edge, androidx.compose.ui.geometry.Offset(stroke * 2, y),
+                        androidx.compose.ui.geometry.Offset(size.width - stroke * 2, y), stroke * if (down) 1 else 2)
+                } else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             if (!bare && print && (state.label == "空白" || printing)) {
@@ -291,10 +308,13 @@ fun AbcKey(
                     else if (state.functionKey && state.label.length == 3) {
                         val style = MaterialTheme.typography.titleMedium
                         BasicText(state.label, maxLines = 1, style = style.copy(color = foreground, shadow = shadow,
-                            fontFamily = if (signal) FontFamily.Monospace else style.fontFamily),
+                            fontFamily = if (signal || stamped) FontFamily.Monospace else style.fontFamily),
                             autoSize = TextAutoSize.StepBased(minFontSize = TypeMetric.keyHint, maxFontSize = style.fontSize))
                     } else Text(state.label, style = when {
                         state.fnVisible -> MaterialTheme.typography.labelSmall
+                        stamped && !state.functionKey -> MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = FontFamily.Monospace, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                            fontSize = TypeMetric.key)
                         print && !state.functionKey -> MaterialTheme.typography.titleLarge.copy(
                             fontSize = TypeMetric.key, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                         signal && state.functionKey -> MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace)

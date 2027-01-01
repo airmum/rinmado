@@ -44,7 +44,7 @@ enum class Appearance(val pref: Int) {
 /** 保存済みの「配色」は表示順と独立した pref で識別する。 */
 enum class Palette(val pref: Int, val label: String) {
     Dynamic(0, "端末の色"), Brand(1, "Rinmado ブルー"), Paper(2, "生成り・墨黒"),
-    Signal(4, "点と線"), Riso(5, "二色刷り");
+    Signal(4, "点と線"), Riso(5, "二色刷り"), Instrument(6, "計器");
 
     companion object {
         // The retired ID 3 belongs to no new palette. Preserve other saved IDs.
@@ -54,8 +54,8 @@ enum class Palette(val pref: Int, val label: String) {
 
 // Palette IDs belong to saved settings. Components depend only on the appearance
 // of their own part. Input, hit testing and search behaviour remain theme independent.
-internal enum class KeyStyle { Ruled, Round, Print }
-internal enum class ClockFace { Type, Dots, Print }
+internal enum class KeyStyle { Ruled, Round, Print, Stamped }
+internal enum class ClockFace { Type, Dots, Print, Instrument }
 internal enum class BandStyle { Flat, Pill }
 internal enum class SelectionStyle { Edge, Pill }
 internal enum class Marker { Bar, RedDot, Register }
@@ -72,11 +72,13 @@ internal data class HomeStyle(
 private val plain = HomeStyle()
 private val printStyle = HomeStyle(keys = KeyStyle.Print, clock = ClockFace.Print, marker = Marker.Register)
 private val dots = HomeStyle(KeyStyle.Round, ClockFace.Dots, BandStyle.Pill, SelectionStyle.Pill, Marker.RedDot, noticeBadge = true)
+private val instrument = HomeStyle(keys = KeyStyle.Stamped, clock = ClockFace.Instrument)
 
 internal val Palette.homeStyle: HomeStyle get() = when (this) {
     Palette.Dynamic, Palette.Paper, Palette.Brand -> plain
     Palette.Signal -> dots
     Palette.Riso -> printStyle
+    Palette.Instrument -> instrument
 }
 
 internal val LocalHomeStyle = staticCompositionLocalOf { plain }
@@ -106,21 +108,23 @@ fun RinmadoTheme(
         Appearance.Dark -> true
     }
     val context = LocalContext.current
-    val scheme = when (palette) {
-        Palette.Signal -> if (dark) SignalDark else SignalLight
-        Palette.Paper -> if (dark) Ink else Paper
-        Palette.Riso -> if (dark) RisoDark else RisoLight
-        Palette.Dynamic -> dynamicScheme(context, dark)
-        Palette.Brand -> if (dark) BrandDark else BrandLight
-    }
     CompositionLocalProvider(LocalHomeStyle provides palette.homeStyle) {
         MaterialTheme(
-            colorScheme = scheme,
+            colorScheme = paletteScheme(context, palette, dark),
             typography = RinmadoTypography,
             shapes = RinmadoShapes,
             content = content,
         )
     }
+}
+
+internal fun paletteScheme(context: Context, palette: Palette, dark: Boolean): ColorScheme = when (palette) {
+    Palette.Signal -> if (dark) SignalDark else SignalLight
+    Palette.Paper -> if (dark) Ink else Paper
+    Palette.Riso -> if (dark) RisoDark else RisoLight
+    Palette.Instrument -> if (dark) InstrumentDark else InstrumentLight
+    Palette.Dynamic -> dynamicScheme(context, dark)
+    Palette.Brand -> if (dark) BrandDark else BrandLight
 }
 
 private fun dynamicScheme(context: Context, dark: Boolean): ColorScheme =
@@ -314,4 +318,47 @@ internal val RisoDark = darkColorScheme(
     outline = Color(0xFF9EADB8), outlineVariant = Color(0xFF566271),
     inverseSurface = Color(0xFFF6EED8), inverseOnSurface = Color(0xFF17212A),
     inversePrimary = Color(0xFF0061D5),
+)
+
+// 計器。文字は墨緑、主刻度と選択・確定の目印には同じアクセントを使う。
+internal val InstrumentLight = lightColorScheme(
+    primary = Color(0xFF365B27), onPrimary = Color(0xFFFFFFFF), surfaceTint = Color(0xFF365B27),
+    primaryContainer = Color(0xFFDCE8CA), onPrimaryContainer = Color(0xFF1D3914),
+    secondary = Color(0xFF4D6043), onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFDEE7D5), onSecondaryContainer = Color(0xFF243422),
+    tertiary = Color(0xFF365B27), onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFE3E8CC), onTertiaryContainer = Color(0xFF283519),
+    error = Color(0xFFBA1A1A), onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFFDAD6), onErrorContainer = Color(0xFF93000A),
+    background = Color(0xFFEEF1E9), onBackground = Color(0xFF182119),
+    surface = Color(0xFFEEF1E9), onSurface = Color(0xFF182119),
+    surfaceVariant = Color(0xFFDBE2D6), onSurfaceVariant = Color(0xFF465548),
+    surfaceBright = Color(0xFFF8FAF4), surfaceDim = Color(0xFFD2DACD),
+    surfaceContainerLowest = Color(0xFFF8FAF4), surfaceContainerLow = Color(0xFFE6EBE0),
+    surfaceContainer = Color(0xFFE2E8DC), surfaceContainerHigh = Color(0xFFDAE2D5),
+    surfaceContainerHighest = Color(0xFFD2DACD),
+    outline = Color(0xFF6D7A6B), outlineVariant = Color(0xFFBFCBB8),
+    inverseSurface = Color(0xFF243129), inverseOnSurface = Color(0xFFE6EDE5),
+    inversePrimary = Color(0xFFD0ED80),
+)
+
+internal val InstrumentDark = darkColorScheme(
+    primary = Color(0xFFD0ED80), onPrimary = Color(0xFF243509), surfaceTint = Color(0xFFD0ED80),
+    primaryContainer = Color(0xFF35491F), onPrimaryContainer = Color(0xFFE9F6C8),
+    secondary = Color(0xFFBAC9AE), onSecondary = Color(0xFF273728),
+    secondaryContainer = Color(0xFF2F4232), onSecondaryContainer = Color(0xFFDCE9D4),
+    tertiary = Color(0xFFD0ED80), onTertiary = Color(0xFF243509),
+    tertiaryContainer = Color(0xFF3E4E28), onTertiaryContainer = Color(0xFFE3E8CC),
+    error = Color(0xFFFFB4AB), onError = Color(0xFF690005),
+    errorContainer = Color(0xFF93000A), onErrorContainer = Color(0xFFFFDAD6),
+    background = Color(0xFF141C18), onBackground = Color(0xFFE6EDE5),
+    surface = Color(0xFF141C18), onSurface = Color(0xFFE6EDE5),
+    surfaceVariant = Color(0xFF3E5042), onSurfaceVariant = Color(0xFFBECBBF),
+    surfaceBright = Color(0xFF38463C), surfaceDim = Color(0xFF101813),
+    surfaceContainerLowest = Color(0xFF101813), surfaceContainerLow = Color(0xFF1C2720),
+    surfaceContainer = Color(0xFF243129), surfaceContainerHigh = Color(0xFF29382E),
+    surfaceContainerHighest = Color(0xFF334438),
+    outline = Color(0xFF91A18D), outlineVariant = Color(0xFF46584A),
+    inverseSurface = Color(0xFFE6EDE5), inverseOnSurface = Color(0xFF182119),
+    inversePrimary = Color(0xFF365B27),
 )
