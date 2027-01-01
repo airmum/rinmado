@@ -131,6 +131,7 @@ internal fun Keys(a: PaletteActivity, home: HomeState, apps: List<Entry>, versio
             enterAction = when {
                 !home.committed -> EnterAction.Idle
                 home.busy -> EnterAction.Pending
+                home.ready && home.selected?.kind() == DeviceIndex.Kind.DORMANT_APP -> EnterAction.AppInfo
                 home.ready && home.selected != null -> EnterAction.Open
                 primaryWeb != null -> EnterAction.SearchWeb
                 home.completeMiss && (sites.isNotEmpty() || WebRequest.directLink(home.value.text) != null) -> EnterAction.ChooseWeb
@@ -180,7 +181,12 @@ internal fun Results(a: PaletteActivity, home: HomeState, layer: Boolean) {
             val at = reading.indexOf(query, ignoreCase = true)
             ResultRow(ResultRowState(entry.title(), home.ready && home.selection == i, if (at >= 0) reading else "",
                 at, if (at >= 0) at + query.length else 0, alias, enabled = home.ready,
-                retry = home.retryEnter),
+                retry = home.retryEnter,
+                actionLabel = if (entry.kind() == DeviceIndex.Kind.DORMANT_APP) "情報" else "開く",
+                detail = when (entry.kind()) {
+                    DeviceIndex.Kind.SETTING, DeviceIndex.Kind.DORMANT_APP, DeviceIndex.Kind.SHORTCUT -> entry.detail()
+                    else -> ""
+                }),
                 { if (a.page == Page.Home && a.overlay == null && a.home.state.value === home && home.ready) a.openSearchResult(entry, query) },
                 Modifier.semantics { traversalIndex = -(i + 1f) }, icon = { EntryIcon(entry) })
         }

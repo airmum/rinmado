@@ -37,6 +37,7 @@ internal data class HomeState(
 internal fun interface Finder { fun find(query: String): List<Entry> }
 
 internal const val ENTER_WINDOW_MS = 800L
+private val expandedSearchKinds = setOf(DeviceIndex.Kind.SETTING, DeviceIndex.Kind.DORMANT_APP, DeviceIndex.Kind.SHORTCUT)
 
 // Publish on the UI thread only. A queued index refresh must finish before a new search.
 internal class HomeViewModel(private val injected: Finder? = null) : ViewModel() {
@@ -192,9 +193,13 @@ internal class HomeViewModel(private val injected: Finder? = null) : ViewModel()
                         if (agenda != null) catalog.value = Catalog.Data(agenda.all(), agenda.quick(), null,
                             agenda.scene(), agenda.unavailable(), agenda.sceneReason())
                     }
-                    if (partial || revoked)
+                    val denied = if (found.any { it.kind() in expandedSearchKinds })
+                        expandedSearchKinds.filter { kind -> found.any { it.kind() == kind } && source?.allowed(kind) == false }
+                    else emptyList()
+                    if (partial || revoked || denied.isNotEmpty())
                         current = current.copy(catalogWarning = "一部の検索先を読み込めませんでした")
-                    publish(id, if (revoked) found.filterNot { it.kind() == DeviceIndex.Kind.EVENT } else found)
+                    publish(id, if (revoked || denied.isNotEmpty())
+                        found.filterNot { it.kind() in denied || revoked && it.kind() == DeviceIndex.Kind.EVENT } else found)
                 }
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()

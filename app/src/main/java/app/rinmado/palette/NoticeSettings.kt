@@ -26,6 +26,7 @@ internal fun SettingsState.NoticeSettings() {
         if (enabled) NoticeListener.reconnect(a) else NoticeListener.disconnect()
         a.notices.refresh(a)
     }
+    Toggle("libraryBadges", "アプリ一覧に通知件数を表示", "表示を許可した通知の件数をアプリアイコンに表示します。", false)
     Action("通知アクセス", "通知へのアクセス", "Androidの設定で通知の読み取りを許可します。",
         if (state.permitted) "許可済み" else "未許可") {
         if (!requestNoticeAccess(a)) failure = InlineMessageData(System.nanoTime().toString(),

@@ -35,7 +35,8 @@ internal object SettingsBackup {
     }
     private val switches = setOf("one.clockLow", HOME_CALENDAR, "statusBarVisible", "pair", "boardLeft", "keyHaptics",
         "home.clearKeys", "shortcut.clear", "shortcutABC", "notice.enabled", "notice.showDuringMute", "notice.auto", "notice.showBody", "home.showScene", "notice.autoAdvance",
-        "suggestionNames", "suggestionBadges", "rememberLaunches", "events", "contacts",
+        "suggestionNames", "suggestionBadges", "libraryBadges", "rememberLaunches", "events", "contacts",
+        SearchExpansion.SETTINGS, SearchExpansion.DORMANT, SearchExpansion.SHORTCUTS,
         "one.homeExternalWidgets", "recommendedWidgetLabels", "recommendedWidgetCompact",
         "recommendedWidgetBackground")
     private val ranges: Map<String, Iterable<Int>> = mapOf(
@@ -216,7 +217,9 @@ internal object SettingsBackup {
             flag(NoticeListener.AUTO, "今後の新規アプリを本文ありで追加")
             flag(NoticeListener.SHOW_MUTED, "ミュート中も表示", false)
             for ((key, label) in listOf("rememberLaunches" to "起動を記録", "contacts" to "連絡先を検索",
-                    "events" to "予定を検索")) if (key in values) flag(key, label, key == "rememberLaunches")
+                    "events" to "予定を検索", SearchExpansion.SETTINGS to "端末設定を検索",
+                    SearchExpansion.DORMANT to "休止中のアプリを検索", SearchExpansion.SHORTCUTS to "アプリのショートカットを検索",
+                    "libraryBadges" to "一覧の通知件数")) if (key in values) flag(key, label, key == "rememberLaunches")
             if (values.keys.any { it == "sites" || it == "webEngine" }) appendLine("Web検索先を読み込みます。")
             if (values.keys.any { it.startsWith("fn.") || it.startsWith("gesture.") })
                 appendLine("キーやジェスチャーの割り当てを読み込みます。")

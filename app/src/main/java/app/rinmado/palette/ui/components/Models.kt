@@ -42,7 +42,7 @@ data class AbcKeyState(
     val assignmentLabel: String? = null,
 )
 enum class EnterAction {
-    Idle, Pending, Unavailable, Open, SearchWeb, ChooseWeb;
+    Idle, Pending, Unavailable, Open, AppInfo, SearchWeb, ChooseWeb;
 
     val acceptsPress get() = this != Idle && this != Unavailable
     val confirmed get() = acceptsPress && this != Pending
@@ -78,6 +78,7 @@ data class ResultRowState(
     val enabled: Boolean = true,
     val retry: Boolean = false,
     val actionLabel: String = "開く",
+    val detail: String = "",
 )
 data class AppTileState(
     val label: String,

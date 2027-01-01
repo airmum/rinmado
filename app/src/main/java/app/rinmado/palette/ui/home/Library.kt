@@ -76,6 +76,16 @@ internal fun Library(a: PaletteActivity, apps: List<Entry>) {
             query = ""
         } else a.back()
     }
+    fun options(e: Entry) {
+        if (a.page == Page.Apps && a.overlay == null) a.options(e)
+    }
+    val badgeCounts = if (a.prefs.getBoolean("libraryBadges", false)) {
+        val notices = a.notices.state.collectAsState()
+        val counts by remember(notices) { derivedStateOf(structuralEqualityPolicy()) {
+            notices.value.items.groupingBy { it.pkg() }.eachCount()
+        } }
+        counts
+    } else emptyMap()
     fun choose(e: Entry) {
         // The outgoing drawer remains composed during the transition home.
         if (a.page != Page.Apps || a.overlay != null) return
@@ -121,7 +131,10 @@ internal fun Library(a: PaletteActivity, apps: List<Entry>) {
     val grid = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
-    LaunchedEffect(query) { if (lines.isNotEmpty()) grid.scrollToItem(0) }
+    LaunchedEffect(query) {
+        if (lines.isNotEmpty() && (grid.firstVisibleItemIndex != 0 || grid.firstVisibleItemScrollOffset != 0))
+            grid.scrollToItem(0)
+    }
     LaunchedEffect(filtering) { if (filtering) focus.requestFocus() }
     BackHandler(enabled = a.page == Page.Apps && filtering && a.overlay == null) { leave() }
     var offset by remember { mutableFloatStateOf(0f) }
@@ -190,14 +203,19 @@ internal fun Library(a: PaletteActivity, apps: List<Entry>) {
             items(lines, key = { it.second.first().id() }) { (letter, chunk) ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     chunk.forEach { e ->
+                        val badge = e.icon()?.packageName?.let(badgeCounts::get) ?: 0
                         if (columns == 1) Row(
-                            Modifier.weight(1f).combinedClickable(onClick = { choose(e) }, onLongClick = { a.options(e) })
+                            Modifier.weight(1f).heightIn(min = Size.touch)
+                                .combinedClickable(onClick = { choose(e) }, onLongClick = { options(e) })
                                 .padding(horizontal = Space.m, vertical = Space.xs),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
                             Box(Modifier.size(Size.appIcon)) { EntryIcon(e) }
-                            Text(e.title())
-                        } else AppTile(AppTileState(e.title()), { choose(e) }, Modifier.weight(1f),
-                            onLongClick = { a.options(e) }) { EntryIcon(e) }
+                            Text(e.title(), Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (badge > 0) Badge(Modifier.clearAndSetSemantics { contentDescription = "通知${badge}件" }) {
+                                Text(badge.toString())
+                            }
+                        } else AppTile(AppTileState(e.title(), badgeCount = badge), { choose(e) }, Modifier.weight(1f),
+                            onLongClick = { options(e) }) { EntryIcon(e) }
                     }
                     if (chunk.size < columns) Spacer(Modifier.weight((columns - chunk.size).toFloat()))
                     if (letter.isEmpty()) Spacer(Modifier.width(Size.touch))

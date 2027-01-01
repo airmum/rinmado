@@ -120,6 +120,7 @@ fun AbcKeyboard(
                                     EnterAction.Pending -> "決定、検索中"
                                     EnterAction.Unavailable -> "決定、候補を確認できません"
                                     EnterAction.Open -> "決定、選択した候補を開く"
+                                    EnterAction.AppInfo -> "決定、アプリ情報を開く"
                                     EnterAction.SearchWeb -> "決定、${state.webProvider ?: "先頭のWeb検索先"}で検索"
                                     EnterAction.ChooseWeb -> "Web検索先を選ぶ"
                                 }

@@ -23,7 +23,8 @@ import java.util.concurrent.TimeUnit;
 
 public final class DeviceIndex {
     public enum Kind {
-        APP("アプリ"), COMMAND("操作"), CONTACT("連絡先"), EVENT("予定"), FILE("ファイル"), CALC("計算・変換");
+        APP("アプリ"), COMMAND("操作"), CONTACT("連絡先"), EVENT("予定"), FILE("ファイル"), CALC("計算・変換"),
+        SETTING("端末設定"), DORMANT_APP("休止中"), SHORTCUT("ショートカット");
         final String label;
         Kind(String label) { this.label = label; }
     }

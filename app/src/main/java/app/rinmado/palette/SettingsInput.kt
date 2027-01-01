@@ -114,6 +114,13 @@ internal fun SettingsState.InputSettings() {
     Action("sites webEngine", "Web検索先", "決定キーで先頭を検索。すべて外すとWeb検索の行が消えます",
         Destinations.order(prefs).joinToString { Destinations.all[it].name }.ifEmpty { "なし" }) { sites = true }
     if (sites) SiteEditor { sites = false }
+    Toggle(SearchExpansion.SETTINGS, "端末設定も検索する", "画面、音、通知、アプリ管理などの設定を開きます", false)
+    Toggle(SearchExpansion.DORMANT, "休止中のアプリも検索する", "Androidが公開する休止中のアプリを見つけ、アプリ情報を開きます", false)
+    Toggle(SearchExpansion.SHORTCUTS, "アプリのショートカットも検索する", "既定のホームとして許可されているときにアプリの操作を検索します", false)
+    if (flag(SearchExpansion.SHORTCUTS, false) && !SearchExpansion.shortcutAccess(a) &&
+        matches(SearchExpansion.SHORTCUTS, "アプリのショートカットも検索する")) {
+        Text("現在のホームではショートカットにアクセスできません", Modifier.padding(Space.s))
+    }
     var pick by remember { mutableStateOf<String?>(null) }
     gestures.forEachIndexed { i, title ->
         val key = "gesture.$i"

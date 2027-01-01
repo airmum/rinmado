@@ -94,7 +94,7 @@ final class SearchEngine {
                 Map<String, Integer> choices = useCounts ? Habits.searchChoices(local, query, time) : Map.of();
                 found = new ArrayList<>(MATCH.find(snapshot, query, 40,
                     e -> choices.getOrDefault(e.id(), 0),
-                    e -> !useCounts || e.icon() == null ? 0 : weights.getOrDefault(e.icon().getPackageName(), 0d),
+                    e -> !useCounts || e.kind() != Kind.APP || e.icon() == null ? 0 : weights.getOrDefault(e.icon().getPackageName(), 0d),
                     useCounts, true));
             }
             String answer = Calculation.answer(query);
