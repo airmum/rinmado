@@ -32,6 +32,17 @@ class SettingsBackupTest {
         return backupFailure(failure, writing = false)
     }
 
+    @Test fun optionalSearchSourcesAndLibraryBadgesRoundTripWithoutPermissions() {
+        val values = mapOf(SearchExpansion.SETTINGS to true, SearchExpansion.DORMANT to false,
+            SearchExpansion.SHORTCUTS to true, "libraryBadges" to true, "contacts" to false,
+            "folder" to "content://fixture/tree/private")
+        val decoded = SettingsBackup.decode(SettingsBackup.encode(values).inputStream())
+        assertFalse(decoded.containsKey("folder"))
+        assertEquals(values - "folder", decoded)
+        listOf(SearchExpansion.SETTINGS, SearchExpansion.DORMANT, SearchExpansion.SHORTCUTS, "libraryBadges")
+            .forEach { reject(file(it to "true")) }
+    }
+
     @Test fun sizeTypeAndLengthFailuresLeaveAllSettingsUntouched() {
         val raw = file("alias:x" to "短い")
         val limit = raw + " ".repeat(1_048_576 - raw.toByteArray().size)

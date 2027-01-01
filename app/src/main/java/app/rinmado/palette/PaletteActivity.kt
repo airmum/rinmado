@@ -51,7 +51,7 @@ open class PaletteActivity : ComponentActivity() {
     private var stopShortcutMonitor: Runnable? = null
     private fun syncShortcutMonitor() {
         if (!active || !prefs.getBoolean(SearchExpansion.SHORTCUTS, false) || !SearchExpansion.shortcutAccess(this)) {
-            stopShortcutMonitor?.run()
+            stopShortcutMonitor?.let { runCatching { it.run() } }
             stopShortcutMonitor = null
         } else if (stopShortcutMonitor == null) {
             stopShortcutMonitor = SearchExpansion.observeShortcuts(application) { if (active) home.reload() }
@@ -72,7 +72,10 @@ open class PaletteActivity : ComponentActivity() {
                     reset()
                     if (layer) finish()
                 }
-                Intent.ACTION_USER_PRESENT -> if (active && !layer) { secure(); notices.resume(this@PaletteActivity) }
+                Intent.ACTION_USER_PRESENT -> if (active) {
+                    syncShortcutMonitor()
+                    if (!layer) { secure(); notices.resume(this@PaletteActivity) }
+                }
                 Intent.ACTION_TIME_TICK, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
                     info.tick()
                     if (active && !home.state.value.editing) home.reload(clockTick = true)

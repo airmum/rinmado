@@ -83,16 +83,19 @@ final class SearchExpansion {
         } catch (IllegalArgumentException unavailable) { return false; }
     }
 
-    static void dormantApps(Context context, SharedPreferences prefs, List<Entry> result) {
+    static void dormantApps(Context context, SharedPreferences prefs, List<Entry> apps, List<Entry> result) {
         if (!unlocked(context)) throw new IllegalStateException("User locked");
         var pm = context.getPackageManager();
+        var normal = new java.util.HashSet<ComponentName>();
+        for (var app : apps) if (app.kind() == Kind.APP && app.icon() != null) normal.add(app.icon());
         var launch = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
         for (var row : pm.queryIntentActivities(launch, PackageManager.ResolveInfoFlags.of(
                 PackageManager.MATCH_DISABLED_UNTIL_USED_COMPONENTS))) {
             if (Thread.currentThread().isInterrupted()) return;
             var info = row.activityInfo;
-            if (info == null || !info.exported || !info.enabled || !dormant(pm, info.packageName)) continue;
+            if (info == null || !info.exported || !info.enabled) continue;
             var component = new ComponentName(info.packageName, info.name);
+            if (normal.contains(component) || !dormant(pm, info.packageName)) continue;
             String appId = "app:" + component.flattenToShortString();
             result.add(new Entry("dormant:" + component.flattenToShortString(), row.loadLabel(pm).toString(),
                     prefs.getString("alias:" + appId, ""), Kind.DORMANT_APP, null, component, "休止中・アプリ情報"));

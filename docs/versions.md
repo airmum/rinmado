@@ -46,7 +46,7 @@
 
 ## 0.2.0 と 0.2.1 の配布依存
 
-`app/gradle.lockfile` は standardRelease と trialRelease の実行時の依存グラフを固定する。プラットフォーム定義を含む105モジュールを解決し、実ファイルは73点。両構成で同一だった。各POMと、ライセンスを継承する listenablefuture の親POM guava-parent 26.0-android を照合した。設定の「ヘルプと復旧」からモジュール一覧と Apache License 2.0、別途 Mozc の表示を読める。
+`app/gradle.lockfile` は standardRelease と trialRelease の実行時の依存グラフを固定する。プラットフォーム定義を含む105モジュールを解決し、実ファイルは73点。両構成で同一だった。各POMと、ライセンスを継承する listenablefuture の親POM guava-parent 26.0-android を照合した。設定の「データ・復旧と情報」（99では「ヘルプと復旧」）からモジュール一覧と Apache License 2.0、別途 Mozc の表示を読める。
 
 `./gradlew :app:verifyReleaseArtifacts` は配布対象の AAR と JAR の座標・ファイル名・SHA-256、および台帳と同梱一覧の一致を調べる。リリースのビルド前にも実行する。基準値は今回のローカル解決結果であり、初回取得元の真正性、テスト用ライブラリ、ビルドプラグイン、SDKの検証を兼ねない。Gradle本体はラッパーの配布ハッシュで照合する。 CIでは起動前に [Gradle Wrapper Validation](https://github.com/gradle/actions/blob/main/docs/wrapper-validation.md) を固定コミットで実行し、Wrapper JAR も独立に照合する。8.13 の JAR は [公式チェックサム](https://gradle.org/release-checksums/) の `81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f` と一致した。
 

@@ -10,7 +10,8 @@ public final class DesignTest {
     public static void main(String[] args)throws Exception{
         var dir=Path.of("src/main/java/app/rinmado/palette");
         var screen=readUtf8(dir.resolve("PaletteActivity.kt")) + readUtf8(dir.resolve("HomeViewModel.kt"))
-            + readUtf8(dir.resolve("NoticeViewModel.kt")) + readUtf8(dir.resolve("SettingsSuggestions.kt"));
+            + readUtf8(dir.resolve("NoticeViewModel.kt")) + readUtf8(dir.resolve("SettingsSuggestions.kt"))
+            + readUtf8(dir.resolve("SettingsSearchSources.kt"));
         var manifest=readUtf8(Path.of("src/main/AndroidManifest.xml"));
         for(var screenName:new String[]{"HomeActivity","PaletteActivity$SearchShortcut","PaletteWidgets$Search","RecommendedWidget","NoticeListener"})
             check(manifest.contains("."+screenName+"\""),screenName);

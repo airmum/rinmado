@@ -91,8 +91,13 @@ internal class HomePlacement(val externalOnly: Boolean, val page: Page = Page.Ho
     var end = BoardGrid.ROWS
     var bounds = androidx.compose.ui.geometry.Rect.Zero
 
-    fun select(index: Int, tile: Tile? = null) {
-        selection = tile?.let { index to it }
+    fun select(index: Int, tile: Tile) {
+        selection = index to tile
+        preview = null
+    }
+
+    fun clearSelection() {
+        selection = null
         preview = null
     }
 
@@ -115,7 +120,7 @@ internal class HomePlacement(val externalOnly: Boolean, val page: Page = Page.Ho
         else board.model.placeOnHome(grid, index, next)?.let { expired ->
             // Keep the same tile selected after our own successful placement. A foreign
             // reload cannot transfer selection to a different tile at the same index.
-            select(index, board.model.state.value.grid?.items?.getOrNull(index))
+            select(index, next)
             board.host.finishEdit(expired)
         }
     }
@@ -168,13 +173,13 @@ internal fun HomeWidgets(
         if (!backPreview) SideEffect {
             placement.first = first
             placement.end = end
-            if (placement.selected >= 0 && selectedIndex < 0) placement.select(-1)
+            if (placement.selected >= 0 && selectedIndex < 0) placement.clearSelection()
             if (!board.editing && board.a.page == placement.page) board.cell = cell
         }
         if (tiles.isEmpty()) return@BoxWithConstraints
         val last = tiles.maxOf { it.value.y() + it.value.h() }
         val homeState = state.copy(selected = selectedIndex, preview = placement.preview.takeIf { selectedIndex >= 0 })
-        val previewEnd = placement.preview?.let { it.y() + it.h() + 1 }
+        val previewEnd = homeState.preview?.let { it.y() + it.h() + 1 }
         val extent = if (scroll != null && previewEnd != null)
             maxOf(last, previewEnd).coerceAtMost(BoardGrid.ROWS) else last
         BoardExtent((extent - first) * row)
@@ -185,7 +190,7 @@ internal fun HomeWidgets(
             // Reset captured drag callbacks together with the observed snapshot.
             key(grid, index, t, cell, row, generation) {
                 val tap: () -> Unit = {
-                    if (selected) placement.select(-1)
+                    if (selected) placement.clearSelection()
                     else if (!kind.startsWith("widget:")) {
                         val action = when (kind) {
                             "date", "day", "calendar" -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)

@@ -160,10 +160,12 @@ public final class Catalog {
         String folder = current.folder();
         if (folder != null) missing |= !current.treeGrant() || !readSource(extras, rows -> provider.files(rows, Uri.parse(folder)));
         if (current.settings()) missing |= !readSource(extras, rows -> SearchExpansion.settings(app, rows));
+        var indexedApps = current.dormantAvailable() || current.shortcutsAvailable()
+                ? base.stream().map(Match.Indexed::item).collect(java.util.stream.Collectors.toList()) : List.<Entry>of();
         if (current.dormant()) missing |= !current.dormantAvailable()
-                || !readSource(extras, rows -> SearchExpansion.dormantApps(app, prefs, rows));
-        if (current.shortcuts()) missing |= !current.shortcutsAvailable() || !readSource(extras, rows ->
-                SearchExpansion.shortcuts(app, base.stream().map(Match.Indexed::item).collect(java.util.stream.Collectors.toList()), rows));
+                || !readSource(extras, rows -> SearchExpansion.dormantApps(app, prefs, indexedApps, rows));
+        if (current.shortcuts()) missing |= !current.shortcutsAvailable()
+                || !readSource(extras, rows -> SearchExpansion.shortcuts(app, indexedApps, rows));
         var combined = new ArrayList<>(base);
         engine.append(combined, extras, previous);
         if (Thread.currentThread().isInterrupted()) throw new InterruptedException();

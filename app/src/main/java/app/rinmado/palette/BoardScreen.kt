@@ -79,7 +79,7 @@ internal fun BoardPage(board: WidgetBoard, onClose: () -> Unit) {
     var dragOffset by remember(area) { mutableStateOf(Offset.Zero) }
     val info by a.info.state.collectAsState()
     val notices by a.notices.state.collectAsState()
-    BackHandler(a.page == Page.Board && a.overlay == null && placement.selected >= 0) { placement.select(-1) }
+    BackHandler(a.page == Page.Board && a.overlay == null && placement.selected >= 0) { placement.clearSelection() }
     // Let children take the gesture first. Never turn a scroll that hits an edge into a page change.
     Box(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(scroll, enabled = scroll.maxValue > 0).heightIn(min = area.height).fillMaxWidth()
         .semantics { onLongClick("配置を編集") { startEditing(); true } }
@@ -105,7 +105,7 @@ internal fun BoardPage(board: WidgetBoard, onClose: () -> Unit) {
                             moved = true
                         }
                         if (!change.pressed) {
-                            if (!moved && background) placement.select(-1)
+                            if (!moved && background) placement.clearSelection()
                             if (moved && a.page == Page.Board && a.overlay == null && placement.selected < 0 &&
                                 boardReturns(requireNotNull(from), delta, Size.touch.toPx())) onClose()
                             break

@@ -288,13 +288,13 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
     val placement = remember(a.session, wide, area, a.widgets.generation) {
         HomePlacement(externalOnly = !wide)
     }
-    BackHandler(!preview && a.page == Page.Home && placement.selected >= 0) { placement.select(-1) }
-    LaunchedEffect(home.editing, a.page, a.overlay) { placement.select(-1); boardDrag = Offset.Zero }
+    BackHandler(!preview && a.page == Page.Home && placement.selected >= 0) { placement.clearSelection() }
+    LaunchedEffect(home.editing, a.page, a.overlay) { placement.clearSelection(); boardDrag = Offset.Zero }
     val insets = dockInsets()
     BoxWithConstraints(Modifier.fillMaxSize().pointerInput(placement) {
         awaitEachGesture {
             val down = awaitFirstDown(false, androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-            if (placement.selected >= 0 && !placement.bounds.contains(down.position)) placement.select(-1)
+            if (placement.selected >= 0 && !placement.bounds.contains(down.position)) placement.clearSelection()
         }
     }.windowInsetsPadding(insets.only(
         WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
