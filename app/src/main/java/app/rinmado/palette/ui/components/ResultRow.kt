@@ -66,6 +66,8 @@ fun ResultRow(
         Box(Modifier.padding(start = Space.s, end = Space.m).size(Size.cardIcon), contentAlignment = Alignment.Center) { icon() }
         Column(Modifier.weight(1f).padding(vertical = Space.xs)) {
             Text(state.label, style = MaterialTheme.typography.titleMedium, color = foreground, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (state.detail.isNotBlank()) Text(state.detail, style = MaterialTheme.typography.labelMedium,
+                color = if (state.selected) foreground else colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (state.reading.isNotEmpty()) {
                 val reading = buildAnnotatedString {
                     append(state.alias?.let { "別名 $it · " } ?: "読み ")

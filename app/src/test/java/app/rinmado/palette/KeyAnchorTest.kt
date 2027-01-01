@@ -49,6 +49,60 @@ class KeyAnchorTest {
     @Test fun shortcutLowScreenMatchesHome() = shortcut(780, 360, true, true, 2f)
     @Test fun shortcutUnpairedMatchesHome() = shortcut(820, 760, true, true, 1f, false)
 
+    @Test fun enterStateReflectsTheCurrentQueryWithoutMovingTheKey() {
+        RuntimeEnvironment.setQualifiers("ja-rJP-w360dp-h800dp-port-notnight-mdpi")
+        val controller = Robolectric.buildActivity(PaletteActivity::class.java).create().start().visible()
+        val a = controller.get()
+        val main = shadowOf(Looper.getMainLooper())
+        var state by mutableStateOf(HomeState())
+        try {
+            a.prefs.edit().putString("sites", "0").apply()
+            a.setContent {
+                RinmadoTheme(Appearance.Light, Palette.Paper) {
+                    Surface(Modifier.fillMaxSize()) {
+                        HomeScreen(a, state, LayoutOptions(a), null, Modifier, 0, preview = true)
+                    }
+                }
+            }
+            fun enter(label: String, enabled: Boolean): Rect {
+                main.idleFor(500, TimeUnit.MILLISECONDS)
+                val root = (a.window.decorView as ViewGroup).descendants.filterIsInstance<RootForTest>()
+                    .first().semanticsOwner.rootSemanticsNode
+                fun find(n: SemanticsNode): SemanticsNode? =
+                    if (n.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true) n
+                    else n.children.firstNotNullOfOrNull { find(it) }
+                val node = checkNotNull(find(root)) { "Missing Enter: $label" }
+                check((node.config.getOrNull(SemanticsProperties.Disabled) == null) == enabled) { label }
+                return node.boundsInRoot
+            }
+            val initial = enter("決定", false)
+            val notice = NoticeListener.Item("demo", "app.sample", 1L, "配送", "お届け予定",
+                "本日お届けします", "本日お届けします", "", true, true, true)
+            a.notices.accept(listOf(notice), autoAdvance = false)
+            a.info.tick()
+            check(initial == enter("決定", false))
+            val query = TextFieldValue("camera")
+            state = HomeState(query, busy = true)
+            check(initial == enter("決定、検索中", true))
+            a.notices.accept(emptyList(), autoAdvance = false)
+            a.info.tick()
+            check(initial == enter("決定、検索中", true))
+            state = HomeState(query, failure = "検索できませんでした")
+            check(initial == enter("決定、候補を確認できません", false))
+            state = HomeState(query, catalogWarning = "一部の検索先を読み込めませんでした")
+            check(initial == enter("決定、候補を確認できません", false))
+            state = HomeState(query, listOf(DeviceIndex.Entry("camera", "Camera", "", DeviceIndex.Kind.APP, null, null)))
+            check(initial == enter("決定、選択した候補を開く", true))
+            state = HomeState(query)
+            check(initial == enter("決定、Googleで検索", true))
+            state = HomeState()
+            check(initial == enter("決定", false))
+        } finally {
+            controller.stop().destroy()
+            main.idle()
+        }
+    }
+
     private fun shortcut(width: Int, height: Int, roomy: Boolean, left: Boolean, scale: Float = 1f, pair: Boolean = true) {
         val orientation = if (width > height) "land" else "port"
         RuntimeEnvironment.setQualifiers("ja-rJP-w${width}dp-h${height}dp-$orientation-notnight-mdpi")

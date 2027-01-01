@@ -84,16 +84,24 @@ internal fun BoardExtent(heightPx: Int) {
 }
 
 internal class HomePlacement(val externalOnly: Boolean, val page: Page = Page.Home) {
-    var selected by mutableIntStateOf(-1)
+    private var selection by mutableStateOf<Pair<Int, Tile>?>(null)
+    val selected get() = selection?.first ?: -1
     var preview by mutableStateOf<Tile?>(null)
     var first = 0
     var end = BoardGrid.ROWS
     var bounds = androidx.compose.ui.geometry.Rect.Zero
 
-    fun select(index: Int) {
-        selected = index
+    fun select(index: Int, tile: Tile) {
+        selection = index to tile
         preview = null
     }
+
+    fun clearSelection() {
+        selection = null
+        preview = null
+    }
+
+    fun isSelected(index: Int, tile: Tile?) = tile != null && selection == (index to tile)
 
     fun problem(board: WidgetBoard, grid: BoardGrid, index: Int, next: Tile): String? {
         val other = grid.items.getOrNull(grid.swapTarget(index, next))
@@ -105,10 +113,16 @@ internal class HomePlacement(val externalOnly: Boolean, val page: Page = Page.Ho
 
     fun commit(board: WidgetBoard, grid: BoardGrid, index: Int, next: Tile) {
         preview = null
-        if (selected != index || board.a.page != page || board.editing || board.host.waiting()) return
+        if (!isSelected(index, grid.items.getOrNull(index)) || board.a.page != page ||
+            board.editing || board.host.waiting()) return
         val problem = problem(board, grid, index, next)
         if (problem != null) board.a.say(problem)
-        else board.model.placeOnHome(grid, index, next)?.let { board.host.finishEdit(it) }
+        else board.model.placeOnHome(grid, index, next)?.let { expired ->
+            // Keep the same tile selected after our own successful placement. A foreign
+            // reload cannot transfer selection to a different tile at the same index.
+            select(index, next)
+            board.host.finishEdit(expired)
+        }
     }
 }
 
@@ -155,27 +169,28 @@ internal fun HomeWidgets(
         val end = if (placement.page == Page.Home && constraints.hasBoundedHeight)
             (first + constraints.maxHeight / row.coerceAtLeast(1)).coerceAtMost(BoardGrid.ROWS) else BoardGrid.ROWS
         val tiles = candidates.filter { (_, tile) -> tile.y() + tile.h() <= end }
+        val selectedIndex = tiles.firstOrNull { placement.isSelected(it.index, it.value) }?.index ?: -1
         if (!backPreview) SideEffect {
             placement.first = first
             placement.end = end
-            if (placement.selected >= 0 && tiles.none { it.index == placement.selected }) placement.select(-1)
+            if (placement.selected >= 0 && selectedIndex < 0) placement.clearSelection()
             if (!board.editing && board.a.page == placement.page) board.cell = cell
         }
         if (tiles.isEmpty()) return@BoxWithConstraints
         val last = tiles.maxOf { it.value.y() + it.value.h() }
-        val homeState = state.copy(selected = placement.selected, preview = placement.preview)
-        val previewEnd = placement.preview?.let { it.y() + it.h() + 1 }
+        val homeState = state.copy(selected = selectedIndex, preview = placement.preview.takeIf { selectedIndex >= 0 })
+        val previewEnd = homeState.preview?.let { it.y() + it.h() + 1 }
         val extent = if (scroll != null && previewEnd != null)
             maxOf(last, previewEnd).coerceAtMost(BoardGrid.ROWS) else last
         BoardExtent((extent - first) * row)
         tiles.forEach { (index, t) ->
             val kind = t.kind()
-            val selected = placement.selected == index
+            val selected = selectedIndex == index
             // A reload replaces the grid even if every tile compares equal.
             // Reset captured drag callbacks together with the observed snapshot.
             key(grid, index, t, cell, row, generation) {
                 val tap: () -> Unit = {
-                    if (selected) placement.select(-1)
+                    if (selected) placement.clearSelection()
                     else if (!kind.startsWith("widget:")) {
                         val action = when (kind) {
                             "date", "day", "calendar" -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)
@@ -229,7 +244,7 @@ internal fun HomeWidgets(
         }
         val index = adjustment
         val tile = index?.let { grid.items.getOrNull(it) }
-        if (index != null && tile != null && placement.selected == index && !backPreview) {
+        if (index != null && tile != null && placement.isSelected(index, tile) && !backPreview) {
             WidgetAdjustmentDialog(tile, { placement.problem(board, grid, index, it) },
                 { placement.commit(board, grid, index, it) }, { adjustment = null })
         }

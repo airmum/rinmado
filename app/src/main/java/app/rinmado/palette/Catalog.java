@@ -21,7 +21,9 @@ public final class Catalog {
     private List<Habits.Use> history = List.of();
     private int version;
     private List<Match.Indexed<Entry>> previous = List.of();
-    private record Access(boolean contacts, boolean granted, String folder, boolean treeGrant) {}
+    private record Access(boolean contacts, boolean granted, String folder, boolean treeGrant,
+                          boolean settings, boolean dormant, boolean dormantAvailable,
+                          boolean shortcuts, boolean shortcutsAvailable) {}
     private Access indexed;
     private volatile boolean needsSources;
     boolean preparingSources() { return needsSources; }
@@ -40,13 +42,27 @@ public final class Catalog {
                 }
             } catch (SecurityException denied) { grant = false; }
         }
-        return new Access(contacts, contacts && DeviceIndex.granted(app, Manifest.permission.READ_CONTACTS), folder, grant);
+        boolean dormant = prefs.getBoolean(SearchExpansion.DORMANT, false);
+        boolean shortcuts = prefs.getBoolean(SearchExpansion.SHORTCUTS, false);
+        return new Access(contacts, contacts && DeviceIndex.granted(app, Manifest.permission.READ_CONTACTS), folder, grant,
+                prefs.getBoolean(SearchExpansion.SETTINGS, false), dormant, dormant && SearchExpansion.unlocked(app),
+                shortcuts, shortcuts && SearchExpansion.shortcutAccess(app));
     }
     private boolean calendar;
     boolean canReadEvents() {
         return prefs.getBoolean("events", false) && DeviceIndex.granted(app, Manifest.permission.READ_CALENDAR);
     }
     private boolean incomplete;
+    private boolean baseIncomplete;
+
+    boolean allowed(DeviceIndex.Kind kind) {
+        return switch (kind) {
+            case SETTING -> prefs.getBoolean(SearchExpansion.SETTINGS, false);
+            case DORMANT_APP -> prefs.getBoolean(SearchExpansion.DORMANT, false) && SearchExpansion.unlocked(app);
+            case SHORTCUT -> prefs.getBoolean(SearchExpansion.SHORTCUTS, false) && SearchExpansion.shortcutAccess(app);
+            default -> true;
+        };
+    }
 
     Catalog(Context context, SharedPreferences preferences) {
         app = context.getApplicationContext();
@@ -66,6 +82,7 @@ public final class Catalog {
         indexed = null;
         needsSources = false;
         incomplete = false;
+        baseIncomplete = false;
     }
 
     Data load() throws InterruptedException {
@@ -100,11 +117,14 @@ public final class Catalog {
                 incomplete = !readSource(events, new DeviceIndex(app, prefs)::events);
             } else incomplete = true;
         }
+        baseIncomplete = incomplete;
         engine.append(core, events);
         base = core;
         // Keep initial/resume preloading. Idle ticks should not walk contacts and folders every minute.
         needsSources = true;
-        if (!clockTick && coreReady != null && (prefs.getBoolean("contacts", false) || prefs.contains("folder"))) {
+        if (!clockTick && coreReady != null && (prefs.getBoolean("contacts", false) || prefs.contains("folder")
+                || prefs.getBoolean(SearchExpansion.SETTINGS, false) || prefs.getBoolean(SearchExpansion.DORMANT, false)
+                || prefs.getBoolean(SearchExpansion.SHORTCUTS, false))) {
             // The home catalog is complete independently of the optional search sources.
             coreReady.accept(new Data(all.entries(), quick, events.isEmpty() || !canReadEvents() ? null : events.get(0),
                     selection.scene().id(), incomplete, selection.reason()));
@@ -139,6 +159,13 @@ public final class Catalog {
         }
         String folder = current.folder();
         if (folder != null) missing |= !current.treeGrant() || !readSource(extras, rows -> provider.files(rows, Uri.parse(folder)));
+        if (current.settings()) missing |= !readSource(extras, rows -> SearchExpansion.settings(app, rows));
+        var indexedApps = current.dormantAvailable() || current.shortcutsAvailable()
+                ? base.stream().map(Match.Indexed::item).collect(java.util.stream.Collectors.toList()) : List.<Entry>of();
+        if (current.dormant()) missing |= !current.dormantAvailable()
+                || !readSource(extras, rows -> SearchExpansion.dormantApps(app, prefs, indexedApps, rows));
+        if (current.shortcuts()) missing |= !current.shortcutsAvailable()
+                || !readSource(extras, rows -> SearchExpansion.shortcuts(app, indexedApps, rows));
         var combined = new ArrayList<>(base);
         engine.append(combined, extras, previous);
         if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
@@ -152,7 +179,7 @@ public final class Catalog {
         indexed = current;
         previous = new ArrayList<>(combined.subList(base.size(), combined.size()));
         search = combined;
-        incomplete |= missing;
+        incomplete = baseIncomplete || missing;
         needsSources = false;
     }
 
@@ -168,7 +195,15 @@ public final class Catalog {
         var hits = engine.find(search, text, false, prefs.getInt("habitMode", Habits.CONTEXT), history, version).entries();
         if (calendar && !canReadEvents()) {
             incomplete = true;
-            return hits.stream().filter(e -> e.kind() != DeviceIndex.Kind.EVENT).collect(java.util.stream.Collectors.toList());
+            hits = hits.stream().filter(e -> e.kind() != DeviceIndex.Kind.EVENT).collect(java.util.stream.Collectors.toList());
+        }
+        if (indexed != null && (indexed.settings() || indexed.dormant() || indexed.shortcuts())) {
+            var denied = hits.stream().map(Entry::kind).distinct().filter(kind -> !allowed(kind))
+                    .collect(java.util.stream.Collectors.toList());
+            if (!denied.isEmpty()) {
+                incomplete = true;
+                return hits.stream().filter(e -> !denied.contains(e.kind())).collect(java.util.stream.Collectors.toList());
+            }
         }
         return hits;
     }

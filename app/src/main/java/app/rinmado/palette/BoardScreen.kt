@@ -79,7 +79,7 @@ internal fun BoardPage(board: WidgetBoard, onClose: () -> Unit) {
     var dragOffset by remember(area) { mutableStateOf(Offset.Zero) }
     val info by a.info.state.collectAsState()
     val notices by a.notices.state.collectAsState()
-    BackHandler(a.page == Page.Board && a.overlay == null && placement.selected >= 0) { placement.select(-1) }
+    BackHandler(a.page == Page.Board && a.overlay == null && placement.selected >= 0) { placement.clearSelection() }
     // Let children take the gesture first. Never turn a scroll that hits an edge into a page change.
     Box(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(scroll, enabled = scroll.maxValue > 0).heightIn(min = area.height).fillMaxWidth()
         .semantics { onLongClick("配置を編集") { startEditing(); true } }
@@ -105,7 +105,7 @@ internal fun BoardPage(board: WidgetBoard, onClose: () -> Unit) {
                             moved = true
                         }
                         if (!change.pressed) {
-                            if (!moved && background) placement.select(-1)
+                            if (!moved && background) placement.clearSelection()
                             if (moved && a.page == Page.Board && a.overlay == null && placement.selected < 0 &&
                                 boardReturns(requireNotNull(from), delta, Size.touch.toPx())) onClose()
                             break
@@ -126,7 +126,7 @@ internal fun BoardPage(board: WidgetBoard, onClose: () -> Unit) {
             if (state.grid?.items?.isEmpty() == true && state.message == null) {
                 Column(Modifier.fillMaxWidth().heightIn(min = area.height / 2), verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("長押ししてウィジェットを追加", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("時計やアプリのウィジェットを置けます", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     TextButton(onClick = { a.boardAddOnEntry = true; startEditing() }) { Text("ウィジェットを追加") }
                 }
             }
@@ -218,7 +218,7 @@ internal fun BoardScreen(board: WidgetBoard, onClose: () -> Unit) {
                                             color = MaterialTheme.colorScheme.primary)
                                     }
                                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                        TextButton(enabled = state.preview == null, onClick = { dialog = BoardDialog.Adjust }) { Text("調整") }
+                                        TextButton(enabled = state.preview == null, onClick = { dialog = BoardDialog.Adjust }) { Text("位置・サイズ") }
                                         if (tile.kind() in clockTypes)
                                             TextButton(enabled = state.preview == null, onClick = { dialog = BoardDialog.Clock }) { Text("種類") }
                                         TextButton(enabled = state.preview == null, onClick = board.model::remove) { Text("外す", color = MaterialTheme.colorScheme.error) }
@@ -466,7 +466,7 @@ internal fun EditorTile(
     )
     fun begin(mode: Int, touch: Offset? = null) {
         grabbedY = touch?.y ?: (start.h() * row / 2f)
-        if (home == null) board.model.select(index) else home.select(index)
+        if (home == null) board.model.select(index) else home.select(index, start)
         edges = mode
         amount = Offset.Zero
         active = true
@@ -534,7 +534,7 @@ internal fun EditorTile(
     }
     WidgetTile(
         state = WidgetTileState("$name、${tile.x() + 1}列目、${tile.y() + 1}行目、幅${tile.w()}、高さ${tile.h()}", status),
-        onSelect = { if (home == null) board.model.select(index) else home.select(index) },
+        onSelect = { if (home == null) board.model.select(index) else home.select(index, start) },
         homeTap = tap,
         gridCellSize = dimensions, snappedCell = IntOffset(
             if (edges and BoardGrid.LEFT != 0) tile.x() else tile.x() + tile.w(),

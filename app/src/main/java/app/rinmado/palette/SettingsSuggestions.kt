@@ -1,12 +1,5 @@
 package app.rinmado.palette
 
-import android.Manifest.permission.READ_CALENDAR
-import android.Manifest.permission.READ_CONTACTS
-import android.content.Intent
-import androidx.core.net.toUri
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -46,59 +39,16 @@ internal fun SettingsState.SuggestionSettings(scenes: () -> Unit) {
         "自動切替の条件と固定・除外を設定できます", currentLabel, scenes)
     Toggle("rememberLaunches", "起動履歴を記録", "開いたアプリと検索語の先頭最大4文字を端末に保存します", true)
 
-
-    var message by remember { mutableStateOf("") }
-    listOf(Triple("events", "カレンダーの予定", READ_CALENDAR), Triple("contacts", "連絡先", READ_CONTACTS))
-        .forEach { (key, title, permission) ->
-            val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-                update { putBoolean(key, granted) }
-                message = if (granted) "" else "端末の設定で$title のアクセスを許可してください"
-            }
-            Toggle(key, title, "端末の$title が検索対象になります", false) { enable ->
-                if (enable && !a.allowed(permission)) request.launch(permission)
-                else update { putBoolean(key, enable) }
-            }
-            if (flag(key, false) && !a.allowed(permission) && matches(key, title)) {
-                TextButton({ request.launch(permission) }) { Text("$title のアクセスを許可") }
-            }
-        }
-    fun folder(uri: Uri?) {
-        val grant = Intent.FLAG_GRANT_READ_URI_PERMISSION
-        val old = prefs.getString("folder", null)
-        runCatching {
-            if (uri != null) a.contentResolver.takePersistableUriPermission(uri, grant)
-            update { putString("folder", uri?.toString()) }
-            if (old != null && old != uri?.toString()) {
-                runCatching { a.contentResolver.releasePersistableUriPermission(old.toUri(), grant) }
-            }
-        }.onSuccess { message = "" }.onFailure { message = "このフォルダは利用できません" }
-    }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) folder(uri)
-    }
-    Action("folder", "フォルダ", "選んだフォルダ内のファイルも検索します",
-        if (prefs.contains("folder")) "選択済み" else "未選択") {
-        runCatching { picker.launch(null) }.onFailure { message = "ファイル選択画面を開けません" }
-    }
-    if (message.isNotEmpty()) Text(message, Modifier.padding(Space.m))
-    var confirm by remember { mutableStateOf("") }
-    if (prefs.contains("folder") && matches("folder", "フォルダの解除", "検索対象から外します")) {
-        TextButton({ confirm = "folder" }) { Text("フォルダの解除", color = MaterialTheme.colorScheme.error) }
-    }
+    var confirmHistory by remember { mutableStateOf(false) }
     if (matches("habitHistory usage:", "履歴の消去", "起動履歴と短い検索語を消します")) {
-        TextButton({ confirm = "history" }) { Text("履歴の消去", color = MaterialTheme.colorScheme.error) }
+        TextButton({ confirmHistory = true }) { Text("履歴の消去", color = MaterialTheme.colorScheme.error) }
     }
-    when (confirm) {
-        "folder" -> SettingsConfirm("フォルダの解除", "検索対象から外し、アクセス権を手放します。", "解除", { confirm = "" }) {
-            folder(null)
-        }
-        "history" -> SettingsConfirm("履歴の消去", "起動履歴と短い検索語を消します。元に戻せません。", "消去", { confirm = "" }) {
-            a.home.forgetHistory { ok ->
-                RecommendedWidget.refresh(a.applicationContext)
-                if (!a.isDestroyed) {
-                    a.changed()
-                    a.say(if (ok) "起動履歴を消去しました" else "履歴を保存先から消去できませんでした")
-                }
+    if (confirmHistory) SettingsConfirm("履歴の消去", "起動履歴と短い検索語を消します。元に戻せません。", "消去", { confirmHistory = false }) {
+        a.home.forgetHistory { ok ->
+            RecommendedWidget.refresh(a.applicationContext)
+            if (!a.isDestroyed) {
+                a.changed()
+                a.say(if (ok) "起動履歴を消去しました" else "履歴を保存先から消去できませんでした")
             }
         }
     }

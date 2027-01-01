@@ -48,6 +48,15 @@ open class PaletteActivity : ComponentActivity() {
     internal var revision by mutableIntStateOf(0)
     internal var message by mutableStateOf<InlineMessageData?>(null)
     internal var session by mutableIntStateOf(0)
+    private var stopShortcutMonitor: Runnable? = null
+    private fun syncShortcutMonitor() {
+        if (!active || !prefs.getBoolean(SearchExpansion.SHORTCUTS, false) || !SearchExpansion.shortcutAccess(this)) {
+            stopShortcutMonitor?.let { runCatching { it.run() } }
+            stopShortcutMonitor = null
+        } else if (stopShortcutMonitor == null) {
+            stopShortcutMonitor = SearchExpansion.observeShortcuts(application) { if (active) home.reload() }
+        }
+    }
     private var active = false
     private var stopSceneMonitor: (() -> Unit)? = null
     private val guard = Runnable { secure() }
@@ -63,7 +72,10 @@ open class PaletteActivity : ComponentActivity() {
                     reset()
                     if (layer) finish()
                 }
-                Intent.ACTION_USER_PRESENT -> if (active && !layer) { secure(); notices.resume(this@PaletteActivity) }
+                Intent.ACTION_USER_PRESENT -> if (active) {
+                    syncShortcutMonitor()
+                    if (!layer) { secure(); notices.resume(this@PaletteActivity) }
+                }
                 Intent.ACTION_TIME_TICK, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
                     info.tick()
                     if (active && !home.state.value.editing) home.reload(clockTick = true)
@@ -139,6 +151,7 @@ open class PaletteActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         active = true
+        syncShortcutMonitor()
         stopSceneMonitor = SceneConnections.observe(application, ::changed)
         externalInFlight = false
         if (launched) reset()
@@ -152,6 +165,7 @@ open class PaletteActivity : ComponentActivity() {
     }
     override fun onPause() {
         active = false
+        syncShortcutMonitor()
         stopSceneMonitor?.invoke()
         stopSceneMonitor = null
         home.cancelEnter()
@@ -201,6 +215,7 @@ open class PaletteActivity : ComponentActivity() {
     fun changed() {
         revision++
         if (!active) return
+        syncShortcutMonitor()
         secure()
         if (!layer) notices.refresh(this)
         home.reload()
@@ -312,6 +327,12 @@ open class PaletteActivity : ComponentActivity() {
                 home.record(entry, query) {
                     if (active && !isDestroyed) changed()
                 }
+        } else if (entry.kind() in listOf(Kind.SETTING, Kind.DORMANT_APP, Kind.SHORTCUT)) {
+            if (!launchOnce { SearchExpansion.open(this, prefs, entry) }) {
+                say("検索先を開けませんでした。現在の状態を確認してください")
+                home.reload()
+                return
+            }
         } else if (!launch(entry.action())) return
         launched = true
         if (layer) finish()

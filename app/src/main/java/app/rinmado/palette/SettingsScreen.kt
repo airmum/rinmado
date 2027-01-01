@@ -37,12 +37,12 @@ internal val settingsSecure = DialogProperties(securePolicy = SecureFlagPolicy.S
 private data class SettingsGroup(val title: String, val description: String, val icon: Int)
 
 private val groups = linkedMapOf(
-    "home" to SettingsGroup("見た目", "配色、時計、カレンダー、壁紙", R.drawable.setting_appearance),
-    "widgets" to SettingsGroup("ウィジェット", "内蔵・他社製の配置とおすすめ", R.drawable.setting_widgets),
-    "input" to SettingsGroup("入力と検索", "専用ABC、Fn、Web検索、ジェスチャー", R.drawable.setting_keyboard),
-    "notifications" to SettingsGroup("通知", "帯の表示とアプリごとの通知", R.drawable.action_notices),
-    "suggestions" to SettingsGroup("おすすめと学習", "場面、検索対象、利用履歴", R.drawable.setting_learning),
-    "help" to SettingsGroup("ヘルプと復旧", "配置の復旧、設定の引き継ぎ、ライセンス", R.drawable.setting_help),
+    "input" to SettingsGroup("入力と検索", "専用ABC、検索対象、Web検索、Fn", R.drawable.setting_keyboard),
+    "home" to SettingsGroup("見た目とホーム", "テーマ、時計、壁紙、アプリ一覧", R.drawable.setting_appearance),
+    "suggestions" to SettingsGroup("おすすめと学習", "並び順、場面、固定・除外、利用履歴", R.drawable.setting_learning),
+    "notifications" to SettingsGroup("通知", "表示する範囲、通知件数、操作", R.drawable.action_notices),
+    "widgets" to SettingsGroup("ウィジェット", "内蔵部品、他社製、配置", R.drawable.setting_widgets),
+    "help" to SettingsGroup("データ・復旧と情報", "設定の引き継ぎ、復旧、ライセンス", R.drawable.setting_help),
 )
 
 @Composable
@@ -148,7 +148,7 @@ internal fun SettingsScreen(
             }
             @Composable fun panel(shownPage: String, shownQuery: String, shownSettings: SettingsState, showSearch: Boolean) {
                 val searching = shownQuery.isNotBlank()
-                val selected = shownPage.ifEmpty { if (wide) "home" else "" }
+                val selected = shownPage.ifEmpty { if (wide) groups.keys.first() else "" }
                 val title = if (searching || selected == "" || wide) "設定" else groups[selected]?.title ?: "場面"
                 Column(Modifier.fillMaxSize()) {
                     Row(Modifier.fillMaxWidth().heightIn(min = Size.touch).padding(horizontal = Space.xs),
@@ -203,11 +203,11 @@ internal fun SettingsScreen(
                                 var empty by remember { mutableStateOf(false) }
                                 Column(Modifier.onSizeChanged { empty = it.height == 0 }) {
                                     if (searching) {
-                                        SearchGroup(groups.getValue("home").title) { shownSettings.AppearanceSettings() }
-                                        SearchGroup(groups.getValue("widgets").title) { shownSettings.WidgetSettings(openBoard) }
                                         SearchGroup(groups.getValue("input").title) { shownSettings.InputSettings() }
-                                        SearchGroup(groups.getValue("notifications").title) { shownSettings.NoticeSettings() }
+                                        SearchGroup(groups.getValue("home").title) { shownSettings.AppearanceSettings() }
                                         SearchGroup(groups.getValue("suggestions").title) { shownSettings.SuggestionSettings(openScenes) }
+                                        SearchGroup(groups.getValue("notifications").title) { shownSettings.NoticeSettings() }
+                                        SearchGroup(groups.getValue("widgets").title) { shownSettings.WidgetSettings(openBoard) }
                                         SearchGroup(groups.getValue("help").title) { shownSettings.HelpSettings(openBoard) }
                                     } else when (selected) {
                                         "home" -> shownSettings.AppearanceSettings()

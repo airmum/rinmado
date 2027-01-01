@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
@@ -69,7 +70,8 @@ fun AppTile(
                         Modifier.align(Alignment.TopEnd)
                             .widthIn(min = Size.badge).heightIn(min = Size.badge)
                             .background(MaterialTheme.colorScheme.error, MaterialTheme.shapes.extraLarge)
-                            .padding(horizontal = Space.xxs),
+                            .padding(horizontal = Space.xxs)
+                            .clearAndSetSemantics { contentDescription = "通知${state.badgeCount}件" },
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(state.badgeCount.toString(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onError, maxLines = 1)

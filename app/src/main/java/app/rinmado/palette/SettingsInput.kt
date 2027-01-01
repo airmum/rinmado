@@ -114,6 +114,7 @@ internal fun SettingsState.InputSettings() {
     Action("sites webEngine", "Web検索先", "決定キーで先頭を検索。すべて外すとWeb検索の行が消えます",
         Destinations.order(prefs).joinToString { Destinations.all[it].name }.ifEmpty { "なし" }) { sites = true }
     if (sites) SiteEditor { sites = false }
+    SearchSourceSettings()
     var pick by remember { mutableStateOf<String?>(null) }
     gestures.forEachIndexed { i, title ->
         val key = "gesture.$i"

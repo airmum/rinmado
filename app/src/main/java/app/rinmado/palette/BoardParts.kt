@@ -167,7 +167,8 @@ internal fun CalendarPart(now: ZonedDateTime, modifier: Modifier = Modifier) {
         if (maxWidth < Size.calendarMonthWidth * font || maxHeight < Size.calendarMonthHeight * font) {
             DatePart(now, calendar = true)
         } else {
-            val weeks = monthCells(month).dropLastWhile { week -> week.all { it == null } }
+            // A fixed six-week grid retains the day positions across months.
+            val weeks = monthCells(month)
             Column(Modifier.fillMaxSize().padding(horizontal = Space.xxs),
                 verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
                 Text(label, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start,
