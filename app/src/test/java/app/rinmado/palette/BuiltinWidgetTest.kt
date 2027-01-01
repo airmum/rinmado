@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.rinmado.palette.ui.theme.Appearance
@@ -65,7 +66,8 @@ class BuiltinWidgetTest {
                     val colors = MaterialTheme.colorScheme
                     Column(Modifier.fillMaxSize().background(if (wallpaper) colors.inverseSurface else colors.surface)
                         .padding(8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        CompositionLocalProvider(LocalClearWallpaper provides wallpaper) {
+                        CompositionLocalProvider(LocalClearWallpaper provides wallpaper,
+                            app.rinmado.palette.ui.theme.LocalWallpaperContrast provides app.rinmado.palette.ui.theme.wallpaperContrast(colors.inverseSurface.luminance() > .5f)) {
                             Row(Modifier.fillMaxWidth().height(148.dp)) {
                                 AnalogPart(now, Modifier.weight(1f))
                                 BatteryPart(72, Modifier.weight(1f))

@@ -20,16 +20,19 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 
 // A light glyph and dark edge stay distinct on both light and dark parts of a photo.
-internal val WallpaperInk = Color.White
-internal val WallpaperEdge = Color.Black
+internal data class WallpaperContrast(val ink: Color, val edge: Color)
+internal fun wallpaperContrast(supportsDarkText: Boolean?): WallpaperContrast =
+    if (supportsDarkText == true) WallpaperContrast(Color.Black, Color.White)
+    else WallpaperContrast(Color.White, Color.Black)
+internal val LocalWallpaperContrast = staticCompositionLocalOf { wallpaperContrast(null) }
 
 // Scoped to content drawn directly over a photo, including borderless home widgets.
 internal val LocalClearWallpaper = androidx.compose.runtime.compositionLocalOf { false }
 
 @Composable
 internal fun TextStyle.overWallpaper(): TextStyle =
-    if (LocalClearWallpaper.current) copy(color = WallpaperInk,
-        shadow = Shadow(WallpaperEdge, blurRadius = with(LocalDensity.current) { Size.keyInset.toPx() }))
+    if (LocalClearWallpaper.current) copy(color = LocalWallpaperContrast.current.ink,
+        shadow = Shadow(LocalWallpaperContrast.current.edge, blurRadius = with(LocalDensity.current) { Size.keyInset.toPx() }))
     else this
 
 /** 設定「配色」の値。SharedPreferences キー "theme" の整数と 1:1（0 = 端末に合わせる, 1 = ライト, 2 = ダーク は旧版互換）。 */

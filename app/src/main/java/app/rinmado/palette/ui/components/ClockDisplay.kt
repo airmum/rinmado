@@ -8,7 +8,6 @@ package app.rinmado.palette.ui.components
 
 import app.rinmado.palette.ui.theme.overWallpaper
 import app.rinmado.palette.ui.theme.LocalClearWallpaper
-import app.rinmado.palette.ui.theme.WallpaperEdge
 import androidx.compose.ui.graphics.Shadow
 import android.content.res.Configuration
 import app.rinmado.palette.ui.theme.LocalHomeStyle
@@ -40,11 +39,14 @@ import app.rinmado.palette.ui.theme.TypeMetric
 
 @Composable
 fun ClockDisplay(state: ClockDisplayState, modifier: Modifier = Modifier, tile: Boolean = false) {
+    val wallpaperContrast = app.rinmado.palette.ui.theme.LocalWallpaperContrast.current
+    val wallpaperInk = wallpaperContrast.ink
+
     val colors = MaterialTheme.colorScheme
     Column(modifier) {
         val typography = MaterialTheme.typography
         val instrument = LocalHomeStyle.current.clock == ClockFace.Instrument
-        val dateMarker = if (LocalClearWallpaper.current) app.rinmado.palette.ui.theme.WallpaperInk else colors.primary
+        val dateMarker = if (LocalClearWallpaper.current) wallpaperInk else colors.primary
         val style = (if (state.informationPane) typography.displayMedium else typography.displayLarge).copy(
             fontSize = if (tile) typography.displayMedium.fontSize else TypeMetric.clock,
             lineHeight = if (tile) typography.displayMedium.lineHeight else TypeMetric.clockLine,
@@ -94,6 +96,10 @@ fun ClockDisplay(state: ClockDisplayState, modifier: Modifier = Modifier, tile: 
 // One text layout keeps the real time accessible. Only the colon gets a second ink layer.
 @Composable
 private fun PrintClock(time: String, style: TextStyle) {
+    val wallpaperContrast = app.rinmado.palette.ui.theme.LocalWallpaperContrast.current
+    val wallpaperInk = wallpaperContrast.ink
+    val wallpaperEdge = wallpaperContrast.edge
+
     val colors = MaterialTheme.colorScheme
     val colon = time.indexOf(':')
     val bare = LocalClearWallpaper.current
@@ -116,11 +122,11 @@ private fun PrintClock(time: String, style: TextStyle) {
                 val registration = Offset(side * .22f, side * .19f)
                 if (bare) {
                     val edge = Size.outline.toPx()
-                    drawRect(WallpaperEdge, at - Offset(edge, edge),
+                    drawRect(wallpaperEdge, at - Offset(edge, edge),
                         StampSize(side + registration.x + edge * 2, side + registration.y + edge * 2))
                 }
-                drawRect(colors.tertiaryContainer, at + registration, stamp)
-                drawRect(colors.primary, at, stamp)
+                drawRect(if (bare) wallpaperEdge else colors.tertiaryContainer, at + registration, stamp)
+                drawRect(if (bare) wallpaperInk else colors.primary, at, stamp)
             }
         },
         onTextLayout = { bounds.value = it.getBoundingBox(colon) },

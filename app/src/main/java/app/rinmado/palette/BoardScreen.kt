@@ -127,7 +127,7 @@ internal fun BoardPage(board: WidgetBoard, onClose: () -> Unit) {
                 Column(Modifier.fillMaxWidth().heightIn(min = area.height / 2), verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("時計やアプリのウィジェットを置けます", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton(onClick = { a.boardAddOnEntry = true; startEditing() }) { Text("ウィジェットを追加") }
+                    FilledTonalButton(onClick = { a.boardAddOnEntry = true; startEditing() }) { Text("ウィジェットを追加") }
                 }
             }
             HomeWidgets(placement, board, info.agenda, notices.items.size, scroll = scroll, onAction = a::perform)
@@ -157,17 +157,27 @@ internal fun BoardScreen(board: WidgetBoard, onClose: () -> Unit) {
         val tools = rememberScrollState()
         val controls: @Composable () -> Unit = {
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = Space.s, vertical = Space.xxs)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("ウィジェットを編集", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    TextButton(onClick = cancel) { Text("取消") }
-                    if (state.editing) Button(enabled = state.preview == null && !board.host.waiting(), onClick = {
-                        if (board.save()) {
-                            if (onOuter != board.prefs.getBoolean("one.homeExternalWidgets", false))
-                                board.prefs.edit { putBoolean("one.homeExternalWidgets", onOuter) }
-                            onClose()
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val actions: @Composable () -> Unit = {
+                        TextButton(onClick = cancel) { Text("取消") }
+                        if (state.editing) Button(enabled = state.preview == null && !board.host.waiting(), onClick = {
+                            if (board.save()) {
+                                if (onOuter != board.prefs.getBoolean("one.homeExternalWidgets", false))
+                                    board.prefs.edit { putBoolean("one.homeExternalWidgets", onOuter) }
+                                onClose()
+                            }
+                        }) { Text("完了") }
+                    }
+                    if (LocalDensity.current.fontScale >= 1.5f || maxWidth < Size.inputPaneMinimum) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Text("ウィジェットを編集", style = MaterialTheme.typography.titleMedium)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
+                                verticalAlignment = Alignment.CenterVertically) { actions() }
                         }
-                    }) { Text("完了") }
+                    } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("ウィジェットを編集", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        actions()
+                    }
                 }
                 Column(Modifier.weight(1f, fill = false).verticalScroll(tools)) {
                     when {

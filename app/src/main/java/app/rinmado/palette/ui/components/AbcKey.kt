@@ -13,8 +13,6 @@ import app.rinmado.palette.ui.theme.KeyStyle
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.graphics.luminance
-import app.rinmado.palette.ui.theme.WallpaperInk
-import app.rinmado.palette.ui.theme.WallpaperEdge
 import androidx.compose.ui.graphics.Shadow
 import app.rinmado.palette.ui.theme.SignalDarkKey
 import app.rinmado.palette.ui.theme.SignalDarkFunction
@@ -99,6 +97,10 @@ fun AbcKey(
     staggered: Boolean = false,
     assignmentIcon: (@Composable () -> Unit)? = null,
 ) {
+    val wallpaperContrast = app.rinmado.palette.ui.theme.LocalWallpaperContrast.current
+    val wallpaperInk = wallpaperContrast.ink
+    val wallpaperEdge = wallpaperContrast.edge
+
     val interactions = remember { MutableInteractionSource() }
     val touched by interactions.collectIsPressedAsState()
     val feedback = LocalHapticFeedback.current
@@ -168,7 +170,7 @@ fun AbcKey(
     val accent = down || state.toggled || confirmed
     val bare = clearKeys && !down && !state.toggled
     val onPhoto = bare && LocalClearWallpaper.current
-    val shadow = if (onPhoto) Shadow(WallpaperEdge, blurRadius = with(LocalDensity.current) {
+    val shadow = if (onPhoto) Shadow(wallpaperEdge, blurRadius = with(LocalDensity.current) {
         Size.keyInset.toPx()
     }) else null
     val background = when {
@@ -188,7 +190,7 @@ fun AbcKey(
         else -> colors.surfaceContainerLow.copy(alpha = 0f)
     }
     val foreground = when {
-        onPhoto -> WallpaperInk
+        onPhoto -> wallpaperInk
         bare -> colors.onSurface
         signal && confirmed && !down -> SignalOnRed
         signal && down -> colors.surface
@@ -279,11 +281,10 @@ fun AbcKey(
                 if (assignment != null && assignmentIcon != null) {
                     Box(Modifier.size(Size.iconSmall), contentAlignment = Alignment.Center) { assignmentIcon() }
                     val large = LocalDensity.current.fontScale > 1.15f
-                    val short = windowArea().height < Size.compactHeight
-                    if (short && large) {
+                    if (large) {
                         // Fit the label below the icon; the full assignment remains in semantics.
                         val style = MaterialTheme.typography.labelSmall
-                        BasicText(assignment, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        BasicText(assignment, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             style = style.copy(color = foreground, letterSpacing = TypeMetric.noSpacing,
                                 textAlign = TextAlign.Center, lineHeight = TypeMetric.keyHintLine),
                             autoSize = TextAutoSize.StepBased(
@@ -302,7 +303,7 @@ fun AbcKey(
                     }
                     if (symbol != null) Box {
                         if (onPhoto) Icon(painterResource(symbol), null,
-                            Modifier.offset(y = Size.outline).size(Size.icon), tint = WallpaperEdge)
+                            Modifier.offset(y = Size.outline).size(Size.icon), tint = wallpaperEdge)
                         Icon(painterResource(symbol), null, Modifier.size(Size.icon), tint = foreground)
                     }
                     else if (state.functionKey && state.label.length == 3) {

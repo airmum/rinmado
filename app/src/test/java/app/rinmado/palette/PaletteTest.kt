@@ -6,6 +6,12 @@ import app.rinmado.palette.ui.theme.*
 import org.junit.Test
 
 class PaletteTest {
+    @Test fun wallpaperContrastUsesOnlyKnownDarkTextHint() {
+        check(wallpaperContrast(true) == WallpaperContrast(Color.Black, Color.White))
+        check(wallpaperContrast(false) == WallpaperContrast(Color.White, Color.Black))
+        check(wallpaperContrast(null) == wallpaperContrast(false))
+    }
+
     @Test fun savedIdsStayCompatible() {
         check(listOf(0, 1, 2, 4, 5, 6).map { Palette.from(it) } ==
             listOf(Palette.Dynamic, Palette.Brand, Palette.Paper, Palette.Signal, Palette.Riso, Palette.Instrument))
