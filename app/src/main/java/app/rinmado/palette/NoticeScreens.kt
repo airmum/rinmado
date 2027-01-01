@@ -99,7 +99,7 @@ internal fun NoticeBand(
         }
         return
     }
-    val data = remember(state.items) { state.items.map { it.presentation() } }
+    val data = remember(state.stripItems) { state.stripItems.map { it.presentation() } }
     NoticeStrip(data, state.strip.generation, state.strip, vm::updateStrip,
         onOpen = { shown ->
             vm.refresh(activity)
@@ -115,13 +115,25 @@ internal fun NoticeBand(
 }
 
 private fun openOriginal(activity: PaletteActivity, item: Item): Boolean {
-    if (NoticeListener.current(activity, item) == null) return false
-    if (item.canOpen()) return activity.launchOnce { NoticeListener.open(activity, item) }
-    return runCatching {
-        val intent = activity.packageManager.getLaunchIntentForPackage(item.pkg()) ?: return false
-        if (intent.component?.packageName != item.pkg()) return false
-        activity.launch(intent)
-    }.getOrDefault(false)
+    return openFromNotice(activity, item) {
+        if (item.canOpen()) activity.launchOnce { NoticeListener.open(activity, item) }
+        else runCatching {
+            val intent = activity.packageManager.getLaunchIntentForPackage(item.pkg()) ?: return@runCatching false
+            intent.component?.packageName == item.pkg() && NoticeListener.current(activity, item) != null &&
+                activity.launch(intent)
+        }.getOrDefault(false)
+    }
+}
+
+internal fun openFromNotice(context: Context, item: Item, launch: () -> Boolean): Boolean {
+    if (NoticeListener.current(context, item) == null || !launch()) return false
+    // A successful auto-cancelling launch can remove the notification immediately.
+    // Recheck policy, not its availability, and never turn a launch into a retry on storage failure.
+    val prefs = context.getSharedPreferences("rinmado", 0)
+    if (prefs.getBoolean(NoticeLearning.ENABLED, false) && NoticeListener.ready(context)) {
+        runCatching { NoticeLearning.record(prefs, item) }
+    }
+    return true
 }
 
 private fun warning(message: String) = InlineMessageData(System.nanoTime().toString(), message, InlineMessageKind.Warning)

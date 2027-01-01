@@ -243,8 +243,9 @@ internal object SettingsBackup {
             if (selected != "auto" && selected !in sceneIds(values.getValue("scenes") as String))
                 throw InvalidSettings("今の場面がファイルにありません。自動に切り替えてから読み込んでください。")
         }
+        val restored = imported(values)
         prefs.edit {
-            for ((key, value) in imported(values)) {
+            for ((key, value) in restored) {
                 when (value) {
                     is Int -> putInt(key, value)
                     is Boolean -> putBoolean(key, value)
@@ -253,6 +254,7 @@ internal object SettingsBackup {
                     else -> error("Unsupported setting")
                 }
             }
+            NoticeLearning.onRestore(prefs, this, restored)
         }
     }
 }

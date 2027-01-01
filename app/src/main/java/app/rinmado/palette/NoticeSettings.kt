@@ -19,10 +19,14 @@ import app.rinmado.palette.ui.theme.Space
 @Composable
 internal fun SettingsState.NoticeSettings() {
     var showLevels by remember { mutableStateOf(false) }
+    var confirmReset by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<InlineMessageData?>(null) }
     val state by a.notices.state.collectAsState()
     Toggle(NoticeListener.ENABLED, "ホームに通知を表示", "待機中の入力帯に新しい通知を表示します。", true) { enabled ->
-        update { putBoolean(NoticeListener.ENABLED, enabled) }
+        update {
+            putBoolean(NoticeListener.ENABLED, enabled)
+            if (!enabled && flag(NoticeLearning.ENABLED, false)) NoticeLearning.reset(prefs, this)
+        }
         if (enabled) NoticeListener.reconnect(a) else NoticeListener.disconnect()
         a.notices.refresh(a)
     }
@@ -48,6 +52,26 @@ internal fun SettingsState.NoticeSettings() {
     Toggle(NoticeListener.SHOW_MUTED, "通知ミュート中も表示", "端末でミュートした通知もホームに表示します。", false) { enabled ->
         update { putBoolean(NoticeListener.SHOW_MUTED, enabled) }
         a.notices.refresh(a)
+    }
+    Toggle(NoticeLearning.ENABLED, "よく開く通知を優先",
+        "ホームに戻ると、同じ重要度の通知はよく開くアプリから帯に表示します。新着は先頭、一覧は新着順です。" +
+            "通知からアプリを開けたときだけ、端末内に回数と日付を記録します。オフにすると記録を消去します。", false) { learn ->
+        update {
+            putBoolean(NoticeLearning.ENABLED, learn)
+            if (!learn) NoticeLearning.reset(prefs, this)
+        }
+        a.notices.refresh(a)
+    }
+    if (flag(NoticeLearning.ENABLED, false)) {
+        Action("通知の優先順位", "通知の学習をリセット", "通知を開いた記録だけを消去し、学習を続けます。") {
+            confirmReset = true
+        }
+        if (confirmReset) SettingsConfirm("通知の学習をリセット", "通知とアプリ別の表示設定は残ります。",
+            "リセット", { confirmReset = false }) {
+            update { NoticeLearning.reset(prefs, this) }
+            a.notices.refresh(a)
+            a.say("通知の学習をリセットしました")
+        }
     }
     if (showLevels) {
         val labels = remember(apps) {
@@ -119,7 +143,11 @@ private fun SettingsState.NoticeLevels(labels: Map<String, String>, onDismiss: (
                     TextButton(onClick = onDismiss) { Text("取消") }
                     Button(enabled = changes.isNotEmpty(), onClick = {
                         update {
-                            changes.forEach { (pkg, level) -> putInt(NoticeListener.LEVEL + pkg, level) }
+                            changes.forEach { (pkg, level) ->
+                                putInt(NoticeListener.LEVEL + pkg, level)
+                                if (level == 0 && flag(NoticeLearning.ENABLED, false))
+                                    NoticeLearning.forget(this, pkg)
+                            }
                         }
                         a.notices.refresh(a)
                         onDismiss()

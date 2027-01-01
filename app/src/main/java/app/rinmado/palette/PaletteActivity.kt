@@ -87,6 +87,7 @@ open class PaletteActivity : ComponentActivity() {
                             prefs.edit {
                                 // Keep stricter choices across reinstall, never carry over a body opt-in.
                                 if (NoticeListener.level(prefs, pkg) == 2) remove(NoticeListener.LEVEL + pkg)
+                                NoticeLearning.forget(this, pkg)
                                 for ((key, value) in prefs.all) {
                                     if ((key.startsWith("fn.") || key.startsWith("gesture.") || key == "clockApp")
                                         && value is String && KeyInput.belongsTo(value, pkg)) remove(key)

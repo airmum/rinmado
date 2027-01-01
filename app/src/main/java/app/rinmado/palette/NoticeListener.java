@@ -94,7 +94,17 @@ public final class NoticeListener extends NotificationListenerService {
         live=this;
         if(!enabled()) disconnect(); else changed();
     }
-    @Override public void onListenerDisconnected() { if(live==this){live=null;changed();} }
+    @Override public void onListenerDisconnected() {
+        if(live==this) {
+            live=null;
+            // Access may be revoked with no foreground observer. A temporary disconnect
+            // while access remains granted must not erase preferences.
+            var prefs=getSharedPreferences("rinmado",0);
+            if(prefs.getBoolean(NoticeLearning.ENABLED,false) && !permitted(this))
+                NoticeLearning.revoked(prefs);
+            changed();
+        }
+    }
     @Override public void onDestroy(){onListenerDisconnected();super.onDestroy();}
     @Override public void onNotificationPosted(StatusBarNotification n){changed();}
     @Override public void onNotificationRemoved(StatusBarNotification n){changed();}
@@ -122,6 +132,9 @@ public final class NoticeListener extends NotificationListenerService {
         return end==android.icu.text.BreakIterator.DONE || end==text.length()?text:text.substring(0,end)+"…";
     }
     private Item read(StatusBarNotification n,RankingMap ranks) {
+        return read(n,ranks,null);
+    }
+    private Item read(StatusBarNotification n,RankingMap ranks,Map<String,Integer> importance) {
         var prefs=getSharedPreferences("rinmado",0);
         var pkg=n.getPackageName();
         int level=displayLevel(prefs,pkg);
@@ -149,7 +162,9 @@ public final class NoticeListener extends NotificationListenerService {
             var action=info.contentIntent;
             boolean can=action!=null && action.isActivity() && pkg.equals(action.getCreatorPackage())
                 && action.getCreatorUid()==n.getUid();
-            return new Item(n.getKey(),pkg,n.getPostTime(),name,title,preview(text),text,reason,can,n.isClearable(),replyTarget(n)!=null);
+            var item=new Item(n.getKey(),pkg,n.getPostTime(),name,title,preview(text),text,reason,can,n.isClearable(),replyTarget(n)!=null);
+            if(importance!=null)importance.put(n.getKey(),rank.getImportance());
+            return item;
         } catch(Exception ignored){return null;}
     }
     // Re-read the action from the OS at send time. Never keep a PendingIntent in the UI.
@@ -193,12 +208,15 @@ public final class NoticeListener extends NotificationListenerService {
         }catch(RuntimeException ignored){return false;}
     }
     static List<Item> snapshot(Context c) {
+        return snapshot(c,null);
+    }
+    static List<Item> snapshot(Context c,Map<String,Integer> importance) {
         var result=new ArrayList<Item>();
         if(!ready(c)) return result;
         try {
             var ranks=live.getCurrentRanking();
             for(var n:live.getActiveNotifications()) {
-                var item=live.read(n,ranks);
+                var item=live.read(n,ranks,importance);
                 if(item!=null) result.add(item);
             }
             result.sort(Comparator.comparingLong(Item::time).reversed().thenComparing(Item::id));
