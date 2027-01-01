@@ -155,16 +155,20 @@ public final class RecommendedWidget extends AppWidgetProvider {
         int iconDp = compact ? 32 : 40;
         var cards = new ArrayList<AppCard>();
         var pm = context.getPackageManager();
-        int size = Math.round(iconDp * context.getResources().getDisplayMetrics().density);
+        int size = Math.min(512, Math.max(1, Math.round(iconDp * context.getResources().getDisplayMetrics().density)));
+        var iconStyle = IconStyle.forWidget(context, prefs);
         for (var app : apps) {
             if (cards.size() == maxCards) break;
             try {
-                var drawable = pm.getActivityIcon(app.icon());
-                var bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-                drawable.setBounds(0, 0, size, size);
-                drawable.draw(new Canvas(bitmap));
+                var spec = iconStyle.spec(app.icon());
+                var drawable = spec == null ? pm.getActivityIcon(app.icon()) : spec.source(context, app.icon(), size);
+                var bitmap = spec == null ? Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888) : spec.render(drawable, size);
+                if (spec == null) {
+                    drawable.setBounds(0, 0, size, size);
+                    drawable.draw(new Canvas(bitmap));
+                }
                 cards.add(new AppCard(app, bitmap));
-            } catch (PackageManager.NameNotFoundException removed) {
+            } catch (PackageManager.NameNotFoundException | RuntimeException removed) {
                 // This app was removed while the widget was being updated.
             }
         }

@@ -96,7 +96,7 @@ open class PaletteActivity : ComponentActivity() {
                         }
                     }
                     AppCatalog.invalidate()
-                    AppIcons.invalidate()
+                    RecommendedWidget.refresh(this@PaletteActivity)
                     changed()
                 }
             }

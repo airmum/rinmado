@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** View binding and cache access are main-thread only. Workers never own a screen. */
 final class AppIcons {
-    private record Key(ComponentName component, int density, int night, int epoch) {}
+    private record Key(ComponentName component, int density, int night, int epoch, int size, IconSpec style) {}
     private record Binding(Key key, boolean loaded) {}
     private static final AtomicInteger epoch = new AtomicInteger();
     private static final Handler main = new Handler(Looper.getMainLooper());
@@ -69,10 +69,17 @@ final class AppIcons {
 
     static void invalidate() {
         epoch.incrementAndGet();
-        main.post(cache::evictAll);
+        main.post(() -> {
+            cache.evictAll();
+            IconStyle.Companion.getGeneration().setIntValue(epoch.get());
+        });
     }
 
     static void bind(ImageView view, ComponentName component) {
+        bind(view, component, null, 0);
+    }
+
+    static void bind(ImageView view, ComponentName component, IconSpec style, int pixels) {
         view.setVisibility(component == null ? View.GONE : View.VISIBLE);
         if (component == null) {
             view.setTag(null);
@@ -80,7 +87,8 @@ final class AppIcons {
             return;
         }
         var config = view.getResources().getConfiguration();
-        var key = new Key(component, config.densityDpi, config.uiMode, epoch.get());
+        int size = style == null ? 0 : Math.min(512, Math.max(1, pixels));
+        var key = new Key(component, config.densityDpi, config.uiMode, epoch.get(), size, style);
         if (view.getTag() instanceof Binding bound && key.equals(bound.key) && view.getDrawable() != null
                 && (bound.loaded || waiting.containsKey(key))) return;
         view.setTag(new Binding(key, false));
@@ -94,11 +102,14 @@ final class AppIcons {
         var pending = waiting.computeIfAbsent(key, k -> new ArrayList<>());
         pending.add(new WeakReference<>(view));
         if (pending.size() != 1) return;
-        var pm = view.getContext().getApplicationContext().getPackageManager();
+        var app = view.getContext().getApplicationContext();
         worker.execute(() -> {
             if (key.epoch == epoch.get()) {
                 try {
-                    Drawable icon = pm.getActivityIcon(component);
+                    Drawable source = style == null ? app.getPackageManager().getActivityIcon(component)
+                            : style.source(app, component, size);
+                    Drawable icon = style == null ? source
+                            : new BitmapDrawable(app.getResources(), style.render(source, size));
                     main.post(() -> finish(key, icon));
                     return;
                 } catch (PackageManager.NameNotFoundException | RuntimeException ignored) {
@@ -118,6 +129,7 @@ final class AppIcons {
             // An unusually large image is still rendered on screen but is not kept in the cache.
             if (bytes <= CACHE_BYTES) cache.put(key, new CachedIcon(state, bytes));
         }
+        if (targets == null) return;
         for (var ref : targets) {
             var view = ref.get();
             if (view != null && view.getTag() instanceof Binding bound && key.equals(bound.key)) {

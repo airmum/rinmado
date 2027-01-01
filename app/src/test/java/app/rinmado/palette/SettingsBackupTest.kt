@@ -48,6 +48,17 @@ class SettingsBackupTest {
         reject(file(score to "1:1"))
     }
 
+    @Test fun iconCustomizationRoundTripsAndRejectsInvalidSourcesBeforeApplying() {
+        val values = mapOf("iconColor" to 2, "iconShape" to 3, "iconPack" to "example.pack",
+            "iconOverrides" to setOf("example.app/.Main=original", "another.app/.Main=example.pack:calendar"))
+        assertEquals(values, SettingsBackup.decode(SettingsBackup.encode(values).inputStream()))
+        reject(file("iconColor" to 3))
+        reject(file("iconShape" to 4))
+        reject(file("iconPack" to "example/pack"))
+        reject(file("iconOverrides" to JSONArray(listOf("example.app/.Main=example.pack:../bad"))))
+        reject(file("iconOverrides" to JSONArray(listOf("example.app/.Main=original", "example.app/.Main=example.pack:calendar"))))
+    }
+
     @Test fun optionalSearchSourcesAndLibraryBadgesRoundTripWithoutPermissions() {
         val values = mapOf(SearchExpansion.SETTINGS to true, SearchExpansion.DORMANT to false,
             SearchExpansion.SHORTCUTS to true, "libraryBadges" to true, "contacts" to false,

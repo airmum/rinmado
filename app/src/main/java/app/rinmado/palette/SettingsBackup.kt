@@ -45,7 +45,7 @@ internal object SettingsBackup {
         "innerColumns" to 0..10, "outerColumns" to 0..10, "home.abcSize.v2" to listOf(48, 56),
         "suggestionCount" to 0..24, "suggestionColumns" to 3..6,
         "habitMode" to listOf(0, 1, 2, 4), "recommendedWidgetShape" to 0..2,
-        "recommendedWidgetMode" to listOf(-1, 0, 1, 2, 4)
+        "recommendedWidgetMode" to listOf(-1, 0, 1, 2, 4), "iconColor" to 0..2, "iconShape" to 0..3
     )
     private val gestures = Regex("gesture\\.[0-4]")
     private val strings = Regex("fn\\.[A-Z]|gesture\\.[0-4]\\.app|(?:alias|scene\\.bt|scene\\.wifi):.+")
@@ -54,7 +54,7 @@ internal object SettingsBackup {
     private val levels = Regex("notice\\.level:[A-Za-z0-9_.]+")
     private fun portable(key: String): Boolean = key in switches || selfAuto.matches(key) || key in ranges ||
         gestures.matches(key) || key.endsWith(".system") && gestures.matches(key.removeSuffix(".system")) ||
-        key in listOf("clockApp", "activeScene", "scenes", "sites", "webEngine") ||
+        key in listOf("clockApp", "activeScene", "scenes", "sites", "webEngine", "iconPack", "iconOverrides") ||
         strings.matches(key) || stringSets.matches(key) || levels.matches(key)
 
     private fun sceneRows(raw: String): JSONArray {
@@ -113,6 +113,8 @@ internal object SettingsBackup {
             }
             levels.matches(key) -> require(value is Int && value in 0..2)
             gestures.matches(key) -> require(value is Int && value in 0..12)
+            key == "iconPack" -> return IconStyle.checkedPack(value)
+            key == "iconOverrides" -> return IconStyle.checkedOverrides(value)
             stringSets.matches(key) -> {
                 require(value is JSONArray)
                 if (value.length() > MAX_ITEMS) throw InvalidSettings("固定または除外が1場面で${MAX_ITEMS}件を超えています。")

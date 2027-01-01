@@ -63,6 +63,7 @@ internal fun SettingsState.AppearanceSettings() {
             }) { index -> update { putInt("palette", palettes[index].pref) } }
         }
     }
+    AppIconSettings()
     Preview(setOf("face", "one.clockLow", HOME_CALENDAR), "時計 カレンダー 時計を下に置く 位置", {
         Box(Modifier.fillMaxWidth().heightIn(min = Size.clockDial).padding(Space.s),
             contentAlignment = if (flag("one.clockLow", false)) Alignment.BottomCenter else Alignment.TopCenter) {

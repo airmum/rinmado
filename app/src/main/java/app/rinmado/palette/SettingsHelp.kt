@@ -89,6 +89,7 @@ internal fun SettingsState.HelpSettings(board: () -> Unit) {
                 return@SettingsConfirm
             }
             AppCatalog.invalidate()
+            RecommendedWidget.refresh(a)
             if (prefs.getBoolean("notice.enabled", true)) NoticeListener.reconnect(a) else NoticeListener.disconnect()
             a.notices.refresh(a)
             a.changed()

@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,8 +34,18 @@ internal fun EntryIcon(entry: Entry) {
         Text(entry.kind().label, style = MaterialTheme.typography.labelSmall,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    else AndroidView(factory = { ImageView(it) }, modifier = Modifier.fillMaxSize(),
-        update = { AppIcons.bind(it, entry.icon()) })
+    else {
+        val style = LocalIconStyle.current
+        val spec = style.spec(entry.icon())
+        var pixels by remember { mutableIntStateOf(0) }
+        val sizing = if (spec == null) Modifier else Modifier.onSizeChanged { pixels = minOf(it.width, it.height) }
+        AndroidView(factory = { ImageView(it) }, modifier = Modifier.fillMaxSize().then(sizing),
+            update = {
+                // Rebind after catalog invalidation even if the entry itself is unchanged.
+                if (style.epoch == IconStyle.generation.intValue && (spec == null || pixels > 0))
+                    AppIcons.bind(it, entry.icon(), spec, pixels)
+            })
+    }
 }
 
 @Composable

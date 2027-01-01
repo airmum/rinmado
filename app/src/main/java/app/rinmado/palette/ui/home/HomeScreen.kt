@@ -102,7 +102,8 @@ internal fun RinmadoApp(a: PaletteActivity, version: Int) {
             0f to colors.scrim.copy(alpha = Alpha.scrim), 0.4f to colors.scrim.copy(alpha = 0f)))
         else -> Modifier.background(colors.surface)
     })) {
-        CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
+        CompositionLocalProvider(LocalContentColor provides colors.onSurface,
+            LocalIconStyle provides currentIconStyle(a.prefs, version)) {
             PredictivePage(returnHome && !fnActive && a.overlay == null, a::back, destination = {
                 if (a.page == Page.Board && a.boardReturnToSettings)
                     SettingsScreen(a, apps, a.group, {}, {}, preview = true)
