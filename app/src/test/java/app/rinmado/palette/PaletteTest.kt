@@ -22,12 +22,23 @@ class PaletteTest {
         check(Palette.from(-1) == Palette.Dynamic)
     }
 
-    @Test fun instrumentHasIndependentPartsWithoutChangingOtherStyles() {
+    @Test fun themesRetainIndependentFacesAndAdoptTheSharedTactileKey() {
         check(Palette.Instrument.homeStyle.keys == KeyStyle.Stamped)
         check(Palette.Instrument.homeStyle.clock == ClockFace.Instrument)
-        check(Palette.Paper.homeStyle.keys == KeyStyle.Ruled)
+        check(Palette.Paper.homeStyle.keys == KeyStyle.Tactile)
+        check(Palette.Brand.homeStyle.keys == KeyStyle.Tactile)
+        check(Palette.Dynamic.homeStyle.keys == KeyStyle.Tactile)
         check(Palette.Signal.homeStyle.keys == KeyStyle.Round)
         check(Palette.Riso.homeStyle.keys == KeyStyle.Print)
+    }
+
+    @Test fun decisionColorIsIndependentOfTheKeyAndRowShape() {
+        val paper = Palette.Paper.homeStyle
+        val signal = Palette.Signal.homeStyle
+        check(Paper.decisionColors(paper.copy(keys = KeyStyle.Round, selection = SelectionStyle.Pill)) ==
+            DecisionColors(Paper.primary, Paper.onPrimary))
+        check(SignalLight.decisionColors(signal.copy(keys = KeyStyle.Tactile, selection = SelectionStyle.Edge)) ==
+            DecisionColors(SignalRed, SignalOnRed))
     }
 
     @Test fun instrumentMeaningfulBoundaries() {

@@ -60,6 +60,9 @@ open class PaletteActivity : ComponentActivity() {
     private var active = false
     private var stopSceneMonitor: (() -> Unit)? = null
     private val guard = Runnable { secure() }
+    // Camera enumeration is unrelated to the first key or the notification guard.
+    // QuickControls.light() can still start monitoring immediately if invoked first.
+    private val prepareControls = Runnable { if (active) controls.start() }
     private var launched = false
     private var externalInFlight = false
     private var serial = 0
@@ -158,11 +161,11 @@ open class PaletteActivity : ComponentActivity() {
         if (launched) reset()
         secure()
         if (!layer) { NoticeListener.observers.add(guard); notices.resume(this) }
-        controls.start()
         info.tick()
         // resume() already pulled the allowed notification snapshot.
         revision++
         home.reload()
+        window.decorView.post(prepareControls)
     }
     override fun onPause() {
         active = false
@@ -171,6 +174,7 @@ open class PaletteActivity : ComponentActivity() {
         stopSceneMonitor = null
         home.cancelEnter()
         NoticeListener.observers.remove(guard)
+        window.decorView.removeCallbacks(prepareControls)
         controls.stop()
         notices.pause()
         super.onPause()

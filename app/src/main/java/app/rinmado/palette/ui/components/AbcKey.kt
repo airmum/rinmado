@@ -16,8 +16,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Shadow
 import app.rinmado.palette.ui.theme.SignalDarkKey
 import app.rinmado.palette.ui.theme.SignalDarkFunction
-import app.rinmado.palette.ui.theme.SignalRed
-import app.rinmado.palette.ui.theme.SignalOnRed
+import app.rinmado.palette.ui.theme.decisionColors
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.ui.platform.LocalDensity
@@ -160,6 +159,8 @@ fun AbcKey(
     val signal = LocalHomeStyle.current.keys == KeyStyle.Round
     val print = LocalHomeStyle.current.keys == KeyStyle.Print
     val stamped = LocalHomeStyle.current.keys == KeyStyle.Stamped
+    val tactile = LocalHomeStyle.current.keys == KeyStyle.Tactile
+    val decision = decisionColors()
     val darkSignal = signal && colors.surface.luminance() < 0.5f
     val signalLetter = signal && !state.functionKey && !state.fnVisible
     val round = signalLetter && LocalDensity.current.fontScale <= 1.3f
@@ -176,12 +177,12 @@ fun AbcKey(
     val background = when {
         bare -> colors.surface.copy(alpha = 0f)
         print && state.enterKey && !accent -> colors.surfaceContainerHighest
-        signal && confirmed && !down -> SignalRed
         signal && down -> colors.onSurface
+        confirmed && !down -> decision.container
         accent -> colors.primary
         assignment != null -> colors.secondaryContainer
-        stamped && state.functionKey -> colors.surfaceContainerHigh
-        stamped -> colors.surfaceContainerLowest
+        (stamped || tactile) && state.functionKey -> colors.surfaceContainerHigh
+        stamped || tactile -> colors.surfaceContainerLowest
         signal && state.label == "Fn" -> colors.onSurface
         darkSignal && state.functionKey -> SignalDarkFunction
         darkSignal -> SignalDarkKey
@@ -192,8 +193,8 @@ fun AbcKey(
     val foreground = when {
         onPhoto -> wallpaperInk
         bare -> colors.onSurface
-        signal && confirmed && !down -> SignalOnRed
         signal && down -> colors.surface
+        confirmed && !down -> decision.content
         accent -> colors.onPrimary
         signal && state.label == "Fn" -> colors.surface
         assignment != null -> colors.onSecondaryContainer
@@ -236,19 +237,19 @@ fun AbcKey(
                 .graphicsLayer { scaleX = depth; scaleY = depth }
                 .then(if (round) Modifier.drawBehind { drawCircle(background) }
                     else Modifier.clip(keyShape).background(background))
-                .then(if (stamped && !bare) Modifier.drawBehind {
+                .then(if ((stamped || tactile) && !bare) Modifier.drawBehind {
                     // The bottom edge is a keycap signifier, never a new hit boundary.
                     // On press it moves inward with the existing depression animation.
                     val stroke = Size.outline.toPx()
-                    val edge = if (accent) colors.onPrimary else colors.outline
-                    if (state.functionKey) drawRoundRect(edge,
+                    val edge = if (accent) foreground else if (stamped) colors.outline else colors.outlineVariant
+                    if (stamped && state.functionKey) drawRoundRect(edge,
                         topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2),
                         size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
                         cornerRadius = androidx.compose.ui.geometry.CornerRadius(Size.keyInset.toPx()),
                         style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
                     val y = size.height - if (down) stroke * 3 else stroke
                     drawLine(edge, androidx.compose.ui.geometry.Offset(stroke * 2, y),
-                        androidx.compose.ui.geometry.Offset(size.width - stroke * 2, y), stroke * if (down) 1 else 2)
+                        androidx.compose.ui.geometry.Offset(size.width - stroke * 2, y), stroke * if (down || tactile) 1 else 2)
                 } else Modifier),
             contentAlignment = Alignment.Center,
         ) {

@@ -17,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
@@ -28,6 +27,8 @@ import app.rinmado.palette.ui.components.*
 import app.rinmado.palette.ui.theme.*
 import android.app.WallpaperManager
 import android.app.WallpaperColors
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
@@ -35,6 +36,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.core.view.WindowCompat
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal data class LayoutOptions(
     val face: Int, val low: Boolean, val wall: Int, val count: Int, val columns: Int, val calendar: Boolean = false
@@ -80,11 +83,33 @@ internal fun RinmadoApp(a: PaletteActivity, version: Int) {
     }
     val visible = a.prefs.getBoolean("statusBarVisible", true)
     val light = colors.surface.luminance() > 0.5f
-    val wallpaperDarkText = remember(a.session, version, paper) {
-        runCatching {
-            WallpaperManager.getInstance(a).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)?.colorHints
-                ?.let { it and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0 }
-        }.getOrNull()
+    // Query only for the wallpaper surface. The platform callback updates on a real
+    // wallpaper change, without performing a binder read on the first key's frame.
+    val wallpaperDarkText by produceState<Boolean?>(null, a, paper) {
+        value = null
+        if (!paper) return@produceState
+        val manager = runCatching { WallpaperManager.getInstance(a.applicationContext) }.getOrNull()
+            ?: return@produceState
+        var changed = false
+        var accepting = true
+        val listener = WallpaperManager.OnColorsChangedListener { updated, which ->
+            if (accepting && which and WallpaperManager.FLAG_SYSTEM != 0) {
+                changed = true
+                value = updated?.colorHints?.let { it and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0 }
+            }
+        }
+        val registered = runCatching { manager.addOnColorsChangedListener(listener, Handler(Looper.getMainLooper())) }.isSuccess
+        try {
+            val initial = withContext(Dispatchers.IO) {
+                runCatching { manager.getWallpaperColors(WallpaperManager.FLAG_SYSTEM)?.colorHints
+                    ?.let { it and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0 } }.getOrNull()
+            }
+            if (!changed) value = initial
+            kotlinx.coroutines.awaitCancellation()
+        } finally {
+            accepting = false
+            if (registered) runCatching { manager.removeOnColorsChangedListener(listener) }
+        }
     }
     LaunchedEffect(paper, visible, light, version, wallpaperDarkText) {
         val status = if (!paper) light else wallpaperDarkText ?: false
@@ -391,26 +416,10 @@ internal fun HomeScreen(a: PaletteActivity, home: HomeState, layout: LayoutOptio
         }
         val input: @Composable () -> Unit = {
             val colors = MaterialTheme.colorScheme
-            val signal = LocalHomeStyle.current.band == BandStyle.Pill
             Surface(color = colors.surfaceContainerLow.copy(alpha = if (clearKeys) 0f else 1f),
                 shape = androidx.compose.ui.graphics.RectangleShape) {
                 Column(Modifier.windowInsetsPadding(insets.only(WindowInsetsSides.Bottom))) {
-                    val band = if (signal) {
-                        Modifier.padding(horizontal = Space.xxs, vertical = Space.xs)
-                            .clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(colors.surface.copy(alpha = if (clearKeys) 0f else 1f)).padding(horizontal = Space.xs)
-                    } else {
-                        Modifier.background(colors.surface.copy(alpha = if (clearKeys) 0f else 1f)).drawWithContent {
-                            drawContent()
-                            if (clearKeys) return@drawWithContent
-                            val edge = Size.outline.toPx()
-                            drawRect(colors.outlineVariant, size = size.copy(height = edge))
-                            drawRect(colors.outlineVariant, androidx.compose.ui.geometry.Offset(0f, size.height - edge),
-                                size.copy(height = edge))
-                            drawRect(colors.primary, size = size.copy(width = Space.xxs.toPx()))
-                        }.padding(start = Space.xxs)
-                    }
-                    Box(Modifier.fillMaxWidth().then(band)) {
+                    CommandBand(clearKeys) {
                         if (home.editing) Field(a, home)
                         else Row(verticalAlignment = Alignment.CenterVertically) {
                             NoticeBand(a, { a.perform("notices") }, { a.go(Page.Detail) },
