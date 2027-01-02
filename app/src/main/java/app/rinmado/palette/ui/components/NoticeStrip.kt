@@ -263,9 +263,8 @@ private fun NoticeStripContent(
 
 @Composable
 private fun NoticeStripArrow(previous: Boolean, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.size(Size.touch)) {
-        Text(if (previous) "‹" else "›", style = LocalTextStyle.current.overWallpaper(),
-            modifier = Modifier.semantics { contentDescription = if (previous) "前の通知" else "次の通知" })
+    ComponentIconAction(if (previous) "前の通知" else "次の通知", onClick) {
+        Text(if (previous) "‹" else "›", style = LocalTextStyle.current.overWallpaper())
     }
 }
 

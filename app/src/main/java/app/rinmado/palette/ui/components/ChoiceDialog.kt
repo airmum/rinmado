@@ -116,14 +116,10 @@ fun ChoiceDialog(
             }
         },
         confirmButton = {
-            Button(onClick = onConfirm, enabled = confirmEnabled, modifier = Modifier.heightIn(min = Size.touch)) {
-                Text("適用")
-            }
+            ComponentAction("適用", onConfirm, role = ActionRole.Primary, enabled = confirmEnabled)
         },
         dismissButton = {
-            TextButton(onClick = onDismissRequest, modifier = Modifier.heightIn(min = Size.touch)) {
-                Text("取消")
-            }
+            ComponentAction("取消", onDismissRequest)
         },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         tonalElevation = Size.zero,
