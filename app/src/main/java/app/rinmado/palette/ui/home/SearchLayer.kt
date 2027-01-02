@@ -29,19 +29,24 @@ internal fun SearchLayer(a: PaletteActivity, home: HomeState, apps: List<Entry>,
     val left = a.prefs.getBoolean("boardLeft", true)
     val insets = dockInsets()
 
+    var closing by remember { mutableStateOf(false) }
     fun close() {
+        if (closing) return
+        closing = true
         scope.launch {
             progress.animateTo(0f, motionTween(Duration.short4, Ease.emphasizedAccelerate, motion))
             a.finish()
         }
     }
-    PredictiveBackHandler(enabled = !preview && a.page == Page.Home && a.overlay == null &&
+    PredictiveBackHandler(enabled = !preview && !closing && a.page == Page.Home && a.overlay == null &&
         home.mode != AbcKeyboardMode.Fn) { events ->
         try {
             events.collect { if (motion > 0f) progress.snapTo(1f - it.progress) }
             close()
         } catch (_: CancellationException) {
-            scope.launch { progress.animateTo(1f, motionTween(Duration.short4, Ease.standard, motion)) }
+            if (!closing) scope.launch {
+                if (!closing) progress.animateTo(1f, motionTween(Duration.short4, Ease.standard, motion))
+            }
         }
     }
     Box(Modifier.fillMaxSize()) {

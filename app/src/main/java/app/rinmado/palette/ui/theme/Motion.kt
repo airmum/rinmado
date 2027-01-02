@@ -14,6 +14,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
 
@@ -62,11 +63,14 @@ fun <T> dragSpring(): FiniteAnimationSpec<T> =
  * 自前で掛けると二重適用になる（Codex 監査 2026-12-22 の指摘）。
  * この値は「自動送りをしてよいか」のような可否判定にだけ使う。設定変更は ContentObserver で追従する。
  */
-@Composable
-fun rememberMotionScale(): Float = rememberMotionEnabled().value
+internal val LocalMotionEnabled = compositionLocalOf<State<Float>?> { null }
 
 @Composable
-private fun rememberMotionEnabled(): State<Float> {
+fun rememberMotionScale(): Float = (LocalMotionEnabled.current ?: rememberMotionEnabled()).value
+
+// One observer per theme tree. Nested previews share the parent state.
+@Composable
+internal fun rememberMotionEnabled(): State<Float> {
     val context = LocalContext.current
     return produceState(initialValue = if (ValueAnimator.getDurationScale() > 0f) 1f else 0f) {
         val resolver = context.contentResolver

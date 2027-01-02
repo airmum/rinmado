@@ -124,7 +124,8 @@ fun RinmadoTheme(
         Appearance.Dark -> true
     }
     val context = LocalContext.current
-    CompositionLocalProvider(LocalHomeStyle provides palette.homeStyle) {
+    val motion = LocalMotionEnabled.current ?: rememberMotionEnabled()
+    CompositionLocalProvider(LocalHomeStyle provides palette.homeStyle, LocalMotionEnabled provides motion) {
         MaterialTheme(
             colorScheme = paletteScheme(context, palette, dark),
             typography = RinmadoTypography,

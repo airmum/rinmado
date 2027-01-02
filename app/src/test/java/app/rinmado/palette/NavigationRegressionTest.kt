@@ -77,6 +77,21 @@ class NavigationRegressionTest {
         settle()
     }
 
+    @Test fun nestedThemesShareMotionState() = withActivity { a ->
+        var outer: androidx.compose.runtime.State<Float>? = null
+        var inner: androidx.compose.runtime.State<Float>? = null
+        a.setContent {
+            RinmadoTheme(Appearance.Light, Palette.Paper) {
+                outer = app.rinmado.palette.ui.theme.LocalMotionEnabled.current
+                RinmadoTheme(Appearance.Dark, Palette.Instrument) {
+                    inner = app.rinmado.palette.ui.theme.LocalMotionEnabled.current
+                }
+            }
+        }
+        settle()
+        check(outer != null && outer === inner)
+    }
+
     @Test fun settingsSearchNormalizesAndCombinesTerms() = withActivity { a ->
         val settings = SettingsState(a, emptyList(), "ＡＢＣ キー", emptyMap<String, Any>())
         check(settings.matches("abc", "キーボード"))
