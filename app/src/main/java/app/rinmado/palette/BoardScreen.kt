@@ -127,7 +127,7 @@ internal fun BoardPage(board: WidgetBoard, onClose: () -> Unit) {
                 Column(Modifier.fillMaxWidth().heightIn(min = area.height / 2), verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("時計やアプリのウィジェットを置けます", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FilledTonalButton(onClick = { a.boardAddOnEntry = true; startEditing() }) { Text("ウィジェットを追加") }
+                    ComponentAction("ウィジェットを追加", { a.boardAddOnEntry = true; startEditing() }, role = ActionRole.Secondary)
                 }
             }
             HomeWidgets(placement, board, info.agenda, notices.items.size, scroll = scroll, onAction = a::perform)
@@ -159,14 +159,14 @@ internal fun BoardScreen(board: WidgetBoard, onClose: () -> Unit) {
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = Space.s, vertical = Space.xxs)) {
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val actions: @Composable () -> Unit = {
-                        TextButton(onClick = cancel) { Text("取消") }
-                        if (state.editing) Button(enabled = state.preview == null && !board.host.waiting(), onClick = {
+                        ComponentAction("取消", cancel)
+                        if (state.editing) ComponentAction("完了", {
                             if (board.save()) {
                                 if (onOuter != board.prefs.getBoolean("one.homeExternalWidgets", false))
                                     board.prefs.edit { putBoolean("one.homeExternalWidgets", onOuter) }
                                 onClose()
                             }
-                        }) { Text("完了") }
+                        }, role = ActionRole.Primary, enabled = state.preview == null && !board.host.waiting())
                     }
                     if (LocalDensity.current.fontScale >= 1.5f || maxWidth < Size.inputPaneMinimum) {
                         Column(Modifier.fillMaxWidth()) {
@@ -183,23 +183,18 @@ internal fun BoardScreen(board: WidgetBoard, onClose: () -> Unit) {
                     when {
                         board.conflict -> {
                             Text("別の画面で配置が保存されました。以前の下書きが残っています。")
-                            TextButton(onClick = { dialog = BoardDialog.Conflict }) { Text("下書きを破棄して編集") }
+                            ComponentAction("下書きを破棄して編集", { dialog = BoardDialog.Conflict }, role = ActionRole.Destructive)
                         }
                         grid == null -> Text("保存済みの配置を読み込めません。データは変更していません。")
                         state.recovering -> {
                             Text("現在の配置を読み込めないため、前回の配置を表示しています。")
-                            Button(onClick = { dialog = BoardDialog.Recover }) { Text("配置を復旧") }
+                            ComponentAction("配置を復旧", { dialog = BoardDialog.Recover }, role = ActionRole.Primary)
                         }
                         state.editing -> {
                             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                if (state.canUndo) TextButton(onClick = board.model::undo, enabled = state.preview == null) { Text("元に戻す") }
-                                FilledTonalButton(enabled = state.preview == null, onClick = { dialog = BoardDialog.Add }) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(Space.xxs), verticalAlignment = Alignment.CenterVertically) {
-                                        Text("＋")
-                                        Text("追加")
-                                    }
-                                }
-                                TextButton(enabled = state.preview == null, onClick = { options = !options }) { Text(if (options) "設定を閉じる" else "配置設定") }
+                                if (state.canUndo) ComponentAction("元に戻す", board.model::undo, enabled = state.preview == null)
+                                ComponentAction("追加", { dialog = BoardDialog.Add }, role = ActionRole.Secondary, enabled = state.preview == null)
+                                ComponentAction(if (options) "設定を閉じる" else "配置設定", { options = !options }, enabled = state.preview == null)
                             }
                             if (options) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                 TextButton(onClick = { dialog = BoardDialog.Columns }) { Text("${grid.columns}列") }
@@ -216,10 +211,9 @@ internal fun BoardScreen(board: WidgetBoard, onClose: () -> Unit) {
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             val tile = state.preview ?: grid.items.getOrNull(state.selected)
-                            if (tile != null) Surface(
+                            if (tile != null) ComponentPanel(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = Space.xxs),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                shape = MaterialTheme.shapes.medium,
+                                role = SurfaceRole.Selected,
                             ) {
                                 Column(Modifier.padding(horizontal = Space.s, vertical = Space.xs)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
@@ -228,10 +222,11 @@ internal fun BoardScreen(board: WidgetBoard, onClose: () -> Unit) {
                                             color = MaterialTheme.colorScheme.primary)
                                     }
                                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                        TextButton(enabled = state.preview == null, onClick = { dialog = BoardDialog.Adjust }) { Text("位置・サイズ") }
+                                        ComponentAction("位置・サイズ", { dialog = BoardDialog.Adjust },
+                                            role = ActionRole.Secondary, enabled = state.preview == null)
                                         if (tile.kind() in clockTypes)
-                                            TextButton(enabled = state.preview == null, onClick = { dialog = BoardDialog.Clock }) { Text("種類") }
-                                        TextButton(enabled = state.preview == null, onClick = board.model::remove) { Text("外す", color = MaterialTheme.colorScheme.error) }
+                                            ComponentAction("種類", { dialog = BoardDialog.Clock }, enabled = state.preview == null)
+                                        ComponentAction("外す", board.model::remove, role = ActionRole.Destructive, enabled = state.preview == null)
                                     }
                                 }
                             }
