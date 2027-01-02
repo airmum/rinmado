@@ -107,6 +107,37 @@ class NoticeProtectionTest {
         ))
     }
 
+    @Test fun learningRequiresSuccessfulCurrentExplicitOpenAndNeverStoresContent() {
+        val prefs = app.getSharedPreferences("rinmado", 0)
+        prefs.edit().putBoolean(NoticeLearning.ENABLED, true).commit()
+        prefs.edit().also { NoticeLearning.reset(prefs, it) }.commit()
+        val activity = Robolectric.buildActivity(Activity::class.java).setup()
+        try {
+            val key = post(90, "confidential learning body")
+            val shown = NoticeListener.snapshot(app).single()
+            assertFalse(prefs.contains(NoticeLearning.SCORE + pkg))
+            assertFalse(openFromNotice(activity.get(), shown) { false })
+            assertFalse(prefs.contains(NoticeLearning.SCORE + pkg))
+            repeat(2) {
+                assertTrue(openFromNotice(activity.get(), shown) { NoticeListener.open(activity.get(), shown) })
+            }
+            assertEquals(1_000, NoticeLearning.scores(prefs, listOf(shown))[pkg])
+            service.cancelNotification(key)
+            post(90, "replacement body")
+            assertFalse(openFromNotice(activity.get(), shown) { error("stale notice must not launch") })
+            assertEquals(1_000, NoticeLearning.scores(prefs, listOf(shown))[pkg])
+            val persisted = prefs.all.filterKeys { it.startsWith(NoticeLearning.SCORE) }
+            assertEquals(setOf(NoticeLearning.SCORE + pkg), persisted.keys)
+            assertTrue(persisted.values.all { it is Long })
+            assertFalse(persisted.toString().contains("body"))
+            access(false)
+            service.onListenerDisconnected()
+            assertFalse(prefs.contains(NoticeLearning.SCORE + pkg))
+        } finally {
+            activity.pause().stop().destroy()
+        }
+    }
+
     @Test fun lockedOrNonInteractiveNeverReadsBodyEvenWhenLockOccursDuringLookup() {
         var reads = 0
         val probe = object : CharSequence by "本文" {

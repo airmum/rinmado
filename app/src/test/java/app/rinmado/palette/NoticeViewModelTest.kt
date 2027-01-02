@@ -10,6 +10,49 @@ class NoticeViewModelTest {
     private fun item(id: String, time: Long = 1, clearable: Boolean = true) =
         Item(id, "sample", time, "配送", "", "荷物のお知らせ", "荷物のお知らせ", "", true, clearable, false)
 
+    @Test fun learningAffectsOnlyStripAndRetainsReadingDetailDraftAndAllCandidates() {
+        val model = NoticeViewModel()
+        val newest = item("new")
+        val frequent = Item("chat", "chat", 1, "会話", "", "本文", "本文", "", true, true, true)
+        val important = Item("alert", "alert", 1, "警報", "", "本文", "本文", "", true, true, false)
+        val items = listOf(newest, frequent, important)
+        val ranks = mapOf("new" to 3, "chat" to 3, "alert" to 4)
+        val scores = mapOf("chat" to 10_000)
+        model.accept(items, importance = ranks, scores = scores)
+        assertEquals(items, model.state.value.items)
+        assertEquals(listOf(important, frequent, newest), model.state.value.stripItems)
+        model.select(frequent.identity)
+        model.editDraft(frequent, "下書き")
+        model.updateStrip { it.copy(index = 1, interactionActive = true) }
+        // Live ranking changes cannot move the notice currently being read.
+        model.accept(items, importance = ranks.mapValues { 3 }, scores = mapOf("sample" to 20_000))
+        assertEquals(frequent, model.state.value.stripItems[model.state.value.strip.index])
+        assertEquals(frequent.identity, model.state.value.detailId)
+        assertEquals("下書き", model.draft(frequent))
+        val arrival = item("arrival", time = 2)
+        model.accept(listOf(arrival) + items, importance = ranks + ("arrival" to 3), scores = scores)
+        assertEquals(frequent, model.state.value.stripItems[model.state.value.strip.index])
+        assertEquals((listOf(arrival) + items).toSet(), model.state.value.stripItems.toSet())
+        assertEquals(listOf(frequent), model.state.value.filtered("chat"))
+        // Turning learning off restores the chronological list and keeps the read item.
+        model.accept(listOf(arrival) + items)
+        assertEquals(listOf(arrival) + items, model.state.value.stripItems)
+        assertEquals(frequent, model.state.value.stripItems[model.state.value.strip.index])
+    }
+
+    @Test fun liveNewArrivalLeadsUntouchedStripEvenWithHistory() {
+        val model = NoticeViewModel()
+        val old = item("old")
+        val frequent = Item("chat", "chat", 1, "会話", "", "", "", "", true, true, false)
+        val ranks = mapOf("old" to 3, "chat" to 3, "new" to 3)
+        val scores = mapOf("chat" to 1_000)
+        model.accept(listOf(old, frequent), importance = ranks, scores = scores)
+        val arrival = item("new", time = 2)
+        model.accept(listOf(arrival, old, frequent), importance = ranks, scores = scores)
+        assertEquals(arrival, model.state.value.stripItems.first())
+        assertEquals(0, model.state.value.strip.index)
+    }
+
     @Test fun emptyFilterNeverWidensAndDoesNotDismissNewArrivals() {
         val model = NoticeViewModel()
         val a = item("a")

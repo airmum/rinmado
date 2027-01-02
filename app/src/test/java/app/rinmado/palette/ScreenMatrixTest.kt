@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
@@ -155,6 +156,11 @@ class ScreenMatrixTest {
 
     @Test fun signalHomes() = themedHomes(Palette.Signal)
 
+    @Test fun instrumentHomesAndWorkflows() {
+        themedHomes(Palette.Instrument)
+        for (dark in listOf(false, true)) render(780, 360, dark, Palette.Instrument)
+    }
+
     private fun themedHomes(palette: Palette) {
         for (dark in listOf(false, true)) {
             render(360, 800, dark, palette)
@@ -216,10 +222,10 @@ class ScreenMatrixTest {
                 @Composable fun home(state: HomeState) = HomeScreen(a, state, layout, data, Modifier, 0)
                 if (palette != Palette.Paper) {
                     capture(palette.name) { home(idle) }
-                    if (palette == Palette.Signal || palette == Palette.Riso) capture("${palette.name}Instruments") {
+                    if (palette in listOf(Palette.Signal, Palette.Riso, Palette.Instrument)) capture("${palette.name}Instruments") {
                         HomeScreen(a, idle, layout.copy(face = ANALOG_HOME_FACE, calendar = true), data, Modifier, 0)
                     }
-                    if (palette == Palette.Riso || width == 360 && scale == 1f)
+                    if (palette == Palette.Riso || palette == Palette.Instrument || width == 360 && scale == 1f)
                         capture("${palette.name}Search") { home(result) }
                     if (palette == Palette.Riso && width == 360) {
                         capture("RisoFn") { home(idle.copy(mode = app.rinmado.palette.ui.components.AbcKeyboardMode.Fn)) }
@@ -228,13 +234,24 @@ class ScreenMatrixTest {
                         capture("RisoSettings") { SettingsScreen(a, entries, "home", {}, {}) }
                         a.prefs.edit().remove("palette").apply()
                     }
+                    if (palette == Palette.Instrument && width == 360) {
+                        capture("InstrumentFn") { home(idle.copy(mode = app.rinmado.palette.ui.components.AbcKeyboardMode.Fn)) }
+                        capture("InstrumentApps") { Library(a, entries) }
+                        capture("InstrumentNotices") { home(idle); NoticeSheet(a, true, {}, {}) }
+                        a.prefs.edit().putInt("palette", palette.pref).apply()
+                        capture("InstrumentSettings") { SettingsScreen(a, entries, "home", {}, {}) }
+                        a.prefs.edit().remove("palette").apply()
+                    }
                     if (width == 360 && scale == 1f && palette == Palette.Signal)
                         capture("SignalFn") { home(idle.copy(mode = app.rinmado.palette.ui.components.AbcKeyboardMode.Fn)) }
-                    if (palette == Palette.Riso && scale == 1f) {
+                    if ((palette == Palette.Riso || palette == Palette.Instrument) && scale == 1f) {
                         a.prefs.edit().putBoolean("home.clearKeys", true).apply()
-                        capture("RisoClearWallpaper") {
-                            Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.inverseSurface) {
-                                HomeScreen(a, idle, layout.copy(wall = 4), data, Modifier, 0)
+                        capture("${palette.name}ClearWallpaper") {
+                            val fixture = androidx.compose.material3.MaterialTheme.colorScheme.inverseSurface
+                            CompositionLocalProvider(LocalWallpaperContrast provides wallpaperContrast(fixture.luminance() > .5f)) {
+                                Surface(color = fixture) {
+                                    HomeScreen(a, idle, layout.copy(wall = 4), data, Modifier, 0)
+                                }
                             }
                         }
                         a.prefs.edit().remove("home.clearKeys").apply()
@@ -242,8 +259,11 @@ class ScreenMatrixTest {
                     if (width == 820 && scale == 1f) {
                         a.prefs.edit().putBoolean("boardLeft", false).apply()
                         capture("${palette.name}WallpaperRight") {
-                            Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer) {
-                                HomeScreen(a, idle, layout.copy(wall = 4), data, Modifier, 0)
+                            val fixture = androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer
+                            CompositionLocalProvider(LocalWallpaperContrast provides wallpaperContrast(fixture.luminance() > .5f)) {
+                                Surface(color = fixture) {
+                                    HomeScreen(a, idle, layout.copy(wall = 4), data, Modifier, 0)
+                                }
                             }
                         }
                         a.prefs.edit().remove("boardLeft").apply()
@@ -255,16 +275,18 @@ class ScreenMatrixTest {
                     HomeScreen(a, idle, layout.copy(face = ANALOG_HOME_FACE, calendar = true), data, Modifier, 0)
                 }
                 if (height >= 480) capture("Wallpaper") {
-                    Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.tertiaryContainer) {
-                        HomeScreen(a, idle, layout.copy(wall = 4), data, Modifier, 0)
+                    val fixture = androidx.compose.material3.MaterialTheme.colorScheme.tertiaryContainer
+                    CompositionLocalProvider(LocalWallpaperContrast provides wallpaperContrast(fixture.luminance() > .5f)) {
+                        Surface(color = fixture) { HomeScreen(a, idle, layout.copy(wall = 4), data, Modifier, 0) }
                     }
                 }
                 if (scale == 1f) {
                     a.prefs.edit().putBoolean("home.clearKeys", true).apply()
                     capture("ClearSolid") { home(idle) }
                     capture("ClearKeys") {
-                        Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.tertiaryContainer) {
-                            HomeScreen(a, idle, layout.copy(wall = 4), data, Modifier, 0)
+                        val fixture = androidx.compose.material3.MaterialTheme.colorScheme.tertiaryContainer
+                        CompositionLocalProvider(LocalWallpaperContrast provides wallpaperContrast(fixture.luminance() > .5f)) {
+                            Surface(color = fixture) { HomeScreen(a, idle, layout.copy(wall = 4), data, Modifier, 0) }
                         }
                     }
                     if (width == 820) {
@@ -273,8 +295,10 @@ class ScreenMatrixTest {
                             capture(name) {
                                 // A photo changes the backdrop, not the home content color.
                                 val colors = androidx.compose.material3.MaterialTheme.colorScheme
-                                Surface(color = colors.inverseSurface, contentColor = colors.onSurface) {
-                                    HomeScreen(a, state, layout.copy(wall = 4), data, Modifier, 0)
+                                CompositionLocalProvider(LocalWallpaperContrast provides wallpaperContrast(colors.inverseSurface.luminance() > .5f)) {
+                                    Surface(color = colors.inverseSurface, contentColor = colors.onSurface) {
+                                        HomeScreen(a, state, layout.copy(wall = 4), data, Modifier, 0)
+                                    }
                                 }
                             }
                         }

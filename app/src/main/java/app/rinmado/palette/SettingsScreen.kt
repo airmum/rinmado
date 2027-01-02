@@ -38,9 +38,9 @@ private data class SettingsGroup(val title: String, val description: String, val
 
 private val groups = linkedMapOf(
     "input" to SettingsGroup("入力と検索", "専用ABC、検索対象、Web検索、Fn", R.drawable.setting_keyboard),
-    "home" to SettingsGroup("見た目とホーム", "テーマ、時計、壁紙、アプリ一覧", R.drawable.setting_appearance),
+    "home" to SettingsGroup("見た目とホーム", "テーマ、アイコン、時計、壁紙、アプリ一覧", R.drawable.setting_appearance),
     "suggestions" to SettingsGroup("おすすめと学習", "並び順、場面、固定・除外、利用履歴", R.drawable.setting_learning),
-    "notifications" to SettingsGroup("通知", "表示する範囲、通知件数、操作", R.drawable.action_notices),
+    "notifications" to SettingsGroup("通知", "表示範囲、優先順位、通知件数、操作", R.drawable.action_notices),
     "widgets" to SettingsGroup("ウィジェット", "内蔵部品、他社製、配置", R.drawable.setting_widgets),
     "help" to SettingsGroup("データ・復旧と情報", "設定の引き継ぎ、復旧、ライセンス", R.drawable.setting_help),
 )
@@ -50,8 +50,8 @@ private fun SettingsGroupRow(group: SettingsGroup, selected: Boolean, onClick: (
     val colors = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
-        color = if (selected) colors.secondaryContainer else colors.surface,
-        contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface,
+        color = if (selected) colors.primaryContainer else colors.surface,
+        contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth().semantics { this.selected = selected },
     ) {
@@ -60,15 +60,14 @@ private fun SettingsGroupRow(group: SettingsGroup, selected: Boolean, onClick: (
             horizontalArrangement = Arrangement.spacedBy(Space.s),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Surface(color = if (selected) colors.primaryContainer else colors.surfaceContainerHigh,
-                shape = MaterialTheme.shapes.medium) {
-                Icon(painterResource(group.icon), null, Modifier.padding(Space.xs).size(Size.icon),
+            Box(Modifier.size(Size.cardIcon), contentAlignment = Alignment.Center) {
+                Icon(painterResource(group.icon), null, Modifier.size(Size.icon),
                     tint = if (selected) colors.onPrimaryContainer else colors.primary)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
                 Text(group.title, style = MaterialTheme.typography.titleMedium)
                 Text(group.description, style = MaterialTheme.typography.bodySmall,
-                    color = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant)
+                    color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant)
             }
             Text("›", style = MaterialTheme.typography.headlineSmall)
         }
@@ -116,7 +115,7 @@ internal fun SettingsScreen(
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             revision++
             if (key?.startsWith("recommendedWidget") == true || key?.startsWith("pin:") == true ||
-                key?.startsWith("selfAuto:") == true || key?.startsWith("hide:") == true || key in listOf("habitMode", "activeScene", "scenes", "habitHistory")) {
+                key?.startsWith("selfAuto:") == true || key?.startsWith("hide:") == true || key in listOf("habitMode", "activeScene", "scenes", "habitHistory", "palette", "theme")) {
                 RecommendedWidget.refresh(a)
             }
         }
@@ -129,6 +128,7 @@ internal fun SettingsScreen(
 
     Surface(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+            val availableWidth = maxWidth
             val wide = maxWidth >= Size.wide && maxHeight >= Size.compactHeight &&
                 (LocalDensity.current.fontScale < 1.5f || maxWidth >= Size.wide + Size.settingsNavWidth / 2)
             val navWidth = minOf(Size.settingsNavWidth, maxWidth * .38f)
@@ -179,11 +179,15 @@ internal fun SettingsScreen(
                     Row(Modifier.weight(1f)) {
                         if (!searching && (wide || shownPage.isEmpty())) {
                             Column((if (wide) Modifier.width(navWidth) else Modifier.fillMaxWidth())
-                                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                .background(MaterialTheme.colorScheme.surface)
                                 .verticalScroll(rememberScrollState()).padding(Space.xs),
-                                verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
-                                groups.forEach { (id, group) ->
+                                verticalArrangement = Arrangement.spacedBy(Size.zero)) {
+                                groups.entries.forEachIndexed { index, (id, group) ->
                                     SettingsGroupRow(group, selected == id) { page = id; searchOpen = false }
+                                    if (index != groups.size - 1) HorizontalDivider(
+                                        Modifier.padding(start = Size.cardIcon + Space.l, end = Space.s),
+                                        color = MaterialTheme.colorScheme.outlineVariant,
+                                    )
                                 }
                             }
                         }
@@ -196,31 +200,33 @@ internal fun SettingsScreen(
                                 board()
                             }
                             val openScenes = { query = ""; searchOpen = false; page = "scenes" }
-                            Column(Modifier.weight(1f).verticalScroll(scroll).padding(vertical = Space.s)) {
-                                if (wide && !searching) Text(groups[selected]?.title ?: "場面",
-                                    Modifier.padding(horizontal = Space.m, vertical = Space.xs).semantics { heading() },
-                                    style = MaterialTheme.typography.titleMedium)
-                                var empty by remember { mutableStateOf(false) }
-                                Column(Modifier.onSizeChanged { empty = it.height == 0 }) {
-                                    if (searching) {
-                                        SearchGroup(groups.getValue("input").title) { shownSettings.InputSettings() }
-                                        SearchGroup(groups.getValue("home").title) { shownSettings.AppearanceSettings() }
-                                        SearchGroup(groups.getValue("suggestions").title) { shownSettings.SuggestionSettings(openScenes) }
-                                        SearchGroup(groups.getValue("notifications").title) { shownSettings.NoticeSettings() }
-                                        SearchGroup(groups.getValue("widgets").title) { shownSettings.WidgetSettings(openBoard) }
-                                        SearchGroup(groups.getValue("help").title) { shownSettings.HelpSettings(openBoard) }
-                                    } else when (selected) {
-                                        "home" -> shownSettings.AppearanceSettings()
-                                        "input" -> shownSettings.InputSettings()
-                                        "notifications" -> shownSettings.NoticeSettings()
-                                        "suggestions" -> shownSettings.SuggestionSettings(openScenes)
-                                        "widgets" -> shownSettings.WidgetSettings(openBoard)
-                                        "help" -> shownSettings.HelpSettings(openBoard)
-                                        "scenes" -> shownSettings.SceneEditor()
+                            CompositionLocalProvider(LocalSettingPaneWidth provides (if (wide && !searching) availableWidth - navWidth else availableWidth)) {
+                                Column(Modifier.weight(1f).verticalScroll(scroll).padding(vertical = Space.s)) {
+                                    if (wide && !searching) Text(groups[selected]?.title ?: "場面",
+                                        Modifier.padding(horizontal = Space.m, vertical = Space.xs).semantics { heading() },
+                                        style = MaterialTheme.typography.titleMedium)
+                                    var empty by remember { mutableStateOf(false) }
+                                    Column(Modifier.onSizeChanged { empty = it.height == 0 }) {
+                                        if (searching) {
+                                            SearchGroup(groups.getValue("input").title) { shownSettings.InputSettings() }
+                                            SearchGroup(groups.getValue("home").title) { shownSettings.AppearanceSettings() }
+                                            SearchGroup(groups.getValue("suggestions").title) { shownSettings.SuggestionSettings(openScenes) }
+                                            SearchGroup(groups.getValue("notifications").title) { shownSettings.NoticeSettings() }
+                                            SearchGroup(groups.getValue("widgets").title) { shownSettings.WidgetSettings(openBoard) }
+                                            SearchGroup(groups.getValue("help").title) { shownSettings.HelpSettings(openBoard) }
+                                        } else when (selected) {
+                                            "home" -> shownSettings.AppearanceSettings()
+                                            "input" -> shownSettings.InputSettings()
+                                            "notifications" -> shownSettings.NoticeSettings()
+                                            "suggestions" -> shownSettings.SuggestionSettings(openScenes)
+                                            "widgets" -> shownSettings.WidgetSettings(openBoard)
+                                            "help" -> shownSettings.HelpSettings(openBoard)
+                                            "scenes" -> shownSettings.SceneEditor()
+                                        }
                                     }
+                                    if (searching && empty) Text("一致する設定はありません", Modifier.padding(Space.m))
+                                    Spacer(Modifier.height(Space.xl))
                                 }
-                                if (searching && empty) Text("一致する設定はありません", Modifier.padding(Space.m))
-                                Spacer(Modifier.height(Space.xl))
                             }
                         }
                     }

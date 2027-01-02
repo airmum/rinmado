@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -27,10 +28,20 @@ internal fun SettingsState.AppearanceSettings() {
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
                 .clearAndSetSemantics { contentDescription = "配色とキーの見本" }
                 .padding(Space.s), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("配色とキーの見本", style = MaterialTheme.typography.labelMedium)
+                Text("テーマの見本", style = MaterialTheme.typography.labelMedium)
                 Surface(shape = MaterialTheme.shapes.medium) {
                     if (LocalHomeStyle.current.clock != ClockFace.Type)
-                        ClockDisplay(ClockDisplayState(), Modifier.padding(Space.xs))
+                        // The actual clock-size preview lives immediately below the appearance choices.
+                        ClockDisplay(ClockDisplayState(), Modifier.padding(Space.xs).layout { measurable, constraints ->
+                            val child = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                            layout(child.width / 2, child.height / 2) {
+                                child.placeWithLayer(0, 0) {
+                                    scaleX = .5f
+                                    scaleY = .5f
+                                    transformOrigin = TransformOrigin(0f, 0f)
+                                }
+                            }
+                        })
                     else Text("7:42", Modifier.padding(Space.xs), style = MaterialTheme.typography.headlineMedium)
                 }
                 Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium) {
@@ -63,6 +74,7 @@ internal fun SettingsState.AppearanceSettings() {
             }) { index -> update { putInt("palette", palettes[index].pref) } }
         }
     }
+    AppIconSettings()
     Preview(setOf("face", "one.clockLow", HOME_CALENDAR), "時計 カレンダー 時計を下に置く 位置", {
         Box(Modifier.fillMaxWidth().heightIn(min = Size.clockDial).padding(Space.s),
             contentAlignment = if (flag("one.clockLow", false)) Alignment.BottomCenter else Alignment.TopCenter) {
@@ -115,7 +127,9 @@ internal fun SettingsState.AppearanceSettings() {
                 .clearAndSetSemantics { contentDescription = "ホームの縮小見本" },
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 val clear = flag("home.clearKeys", false)
-                CompositionLocalProvider(LocalClearWallpaper provides (wallpaper && clear)) {
+                val previewBackground = color ?: MaterialTheme.colorScheme.surface
+                CompositionLocalProvider(LocalClearWallpaper provides (wallpaper && clear),
+                    LocalWallpaperContrast provides wallpaperContrast(previewBackground.luminance() > .5f)) {
                     Spacer(Modifier.height(Space.l))
                     if (int("face", 0) == ANALOG_HOME_FACE || flag(HOME_CALENDAR, false))
                         HomeInstruments(java.time.ZonedDateTime.parse("2026-12-22T07:42:00+09:00"),

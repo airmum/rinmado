@@ -18,6 +18,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -115,7 +116,7 @@ fun ChoiceDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm, enabled = confirmEnabled, modifier = Modifier.heightIn(min = Size.touch)) {
+            Button(onClick = onConfirm, enabled = confirmEnabled, modifier = Modifier.heightIn(min = Size.touch)) {
                 Text("適用")
             }
         },

@@ -99,11 +99,14 @@ class SettingsMigrationTest {
     }
 
     @Test fun paletteRoundTripsWithoutReassigningSavedIds() {
-        for (id in listOf(0, 1, 2, 4, 5)) {
+        for (id in listOf(0, 1, 2, 4, 5, 6)) {
             val bytes = SettingsBackup.encode(mapOf("palette" to id))
             assertEquals(id, SettingsBackup.decode(bytes.inputStream())["palette"])
         }
-        assertTrue(runCatching { SettingsBackup.encode(mapOf("palette" to 6)) }.isFailure)
+        // ID 6 belongs to Instrument; the next unallocated and negative IDs remain invalid.
+        for (id in listOf(7, -1)) {
+            assertTrue(runCatching { SettingsBackup.encode(mapOf("palette" to id)) }.isFailure)
+        }
     }
 
     @Test fun removedPaletteMigratesAndNewClockSurvivesRestartAndBackup() {

@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 
 internal data class NoticeState(
     val items: List<Item> = emptyList(),
+    val stripItems: List<Item> = items,
     val strip: NoticeStripState = NoticeStripState(0),
     val detailId: String? = null,
     val permitted: Boolean = false,
@@ -52,7 +53,9 @@ class NoticeViewModel : ViewModel() {
         val app = activity.applicationContext as android.app.Application
         context = app
         NoticeListener.observers.add(observer)
-        val enabled = app.getSharedPreferences("rinmado", 0).getBoolean(NoticeListener.ENABLED, true)
+        val prefs = app.getSharedPreferences("rinmado", 0)
+        val enabled = prefs.getBoolean(NoticeListener.ENABLED, true)
+        NoticeLearning.prune(prefs)
         if (enabled) NoticeListener.reconnect(app)
         refresh(app)
         retry?.cancel()
@@ -85,12 +88,19 @@ class NoticeViewModel : ViewModel() {
         val prefs = activity.getSharedPreferences("rinmado", 0)
         val permitted = NoticeListener.permitted(activity)
         val enabled = prefs.getBoolean(NoticeListener.ENABLED, true)
-        val fresh = if (permitted && enabled) NoticeListener.snapshot(activity) else emptyList()
-        accept(fresh, permitted, enabled, prefs.getBoolean(NoticeListener.ADVANCE, true))
+        val learn = prefs.getBoolean(NoticeLearning.ENABLED, false)
+        if (learn && (!permitted || !enabled)) NoticeLearning.revoked(prefs)
+        // Importance is transient display metadata, never part of Item.equals or action validation.
+        val importance = if (learn && permitted && enabled) mutableMapOf<String, Int>() else null
+        val fresh = if (permitted && enabled) NoticeListener.snapshot(activity, importance) else emptyList()
+        val scores = if (importance != null && fresh.size > 1) NoticeLearning.scores(prefs, fresh) else emptyMap()
+        accept(fresh, permitted, enabled, prefs.getBoolean(NoticeListener.ADVANCE, true),
+            importance.orEmpty(), scores)
     }
 
     internal fun accept(
         fresh: List<Item>, permitted: Boolean = true, enabled: Boolean = true, autoAdvance: Boolean = true,
+        importance: Map<String, Int> = emptyMap(), scores: Map<String, Int> = emptyMap(),
     ) {
         val items = if (enabled && permitted) fresh.toList() else emptyList()
         if (drafts.isNotEmpty()) {
@@ -98,10 +108,23 @@ class NoticeViewModel : ViewModel() {
             drafts.keys.toList().filterNot(live::contains).forEach(drafts::remove)
         }
         mutable.update { old ->
-            val strip = if (old.items == items) old.strip else {
-                val shown = old.items.getOrNull(old.strip.index)?.identity
-                val retained = items.indexOfFirst { it.identity == shown }
-                val sameOrder = old.items.map { it.identity } == items.map { it.identity }
+            val sameOrder = old.items == items || old.items.map { it.identity } == items.map { it.identity }
+            val ordered = when {
+                scores.values.none { it > 0 } -> items
+                // A rank or body update alone must not reshuffle a running cycle.
+                sameOrder && old.stripItems == old.items -> items
+                sameOrder -> {
+                    val current = items.associateBy { it.identity }
+                    old.stripItems.map { current.getValue(it.identity) }
+                }
+                // Choose the first candidate on resume. A live new arrival still leads
+                // the next cycle, even when the user often opens another app.
+                old.items.isEmpty() -> NoticePriority.order(items, importance, scores)
+                else -> items.take(1) + NoticePriority.order(items.drop(1), importance, scores)
+            }
+            val strip = if (old.stripItems == ordered) old.strip else {
+                val shown = old.stripItems.getOrNull(old.strip.index)?.identity
+                val retained = ordered.indexOfFirst { it.identity == shown }
                 val browsing = old.strip.interactionActive || old.strip.lastTouchUptimeMillis?.let {
                     SystemClock.uptimeMillis() - it < Timing.noticeResumeMillis
                 } == true
@@ -111,7 +134,7 @@ class NoticeViewModel : ViewModel() {
                 old.strip.copy(generation = old.strip.generation + 1, index = next,
                     cycleComplete = if (sameOrder) old.strip.cycleComplete else false)
             }
-            old.copy(items = items, strip = strip, permitted = permitted, enabled = enabled,
+            old.copy(items = items, stripItems = ordered, strip = strip, permitted = permitted, enabled = enabled,
                 autoAdvance = autoAdvance, active = true)
         }
     }

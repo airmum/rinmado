@@ -32,6 +32,33 @@ class SettingsBackupTest {
         return backupFailure(failure, writing = false)
     }
 
+    @Test fun noticeLearningRemainsLocalAndRestoringARestrictionForgetsThatApp() {
+        val packageName = "example"
+        val score = NoticeLearning.SCORE + packageName
+        prefs.edit().clear().putBoolean(NoticeLearning.ENABLED, true)
+            .putString(score, "1:1").putInt("notice.level:$packageName", 2).apply()
+        val portable = SettingsBackup.decode(SettingsBackup.encode(prefs.all).inputStream())
+        assertFalse(portable.containsKey(NoticeLearning.ENABLED))
+        assertFalse(portable.containsKey(score))
+        SettingsBackup.restore(prefs, SettingsBackup.decode(file("notice.level:$packageName" to 0).byteInputStream()))
+        assertFalse(prefs.contains(score))
+        assertEquals(0, prefs.getInt("notice.level:$packageName", 2))
+        assertTrue(prefs.getBoolean(NoticeLearning.ENABLED, false))
+        reject(file(NoticeLearning.ENABLED to true))
+        reject(file(score to "1:1"))
+    }
+
+    @Test fun iconCustomizationRoundTripsAndRejectsInvalidSourcesBeforeApplying() {
+        val values = mapOf("iconColor" to 2, "iconShape" to 3, "iconPack" to "example.pack",
+            "iconOverrides" to setOf("example.app/.Main=original", "another.app/.Main=example.pack:calendar"))
+        assertEquals(values, SettingsBackup.decode(SettingsBackup.encode(values).inputStream()))
+        reject(file("iconColor" to 3))
+        reject(file("iconShape" to 4))
+        reject(file("iconPack" to "example/pack"))
+        reject(file("iconOverrides" to JSONArray(listOf("example.app/.Main=example.pack:../bad"))))
+        reject(file("iconOverrides" to JSONArray(listOf("example.app/.Main=original", "example.app/.Main=example.pack:calendar"))))
+    }
+
     @Test fun optionalSearchSourcesAndLibraryBadgesRoundTripWithoutPermissions() {
         val values = mapOf(SearchExpansion.SETTINGS to true, SearchExpansion.DORMANT to false,
             SearchExpansion.SHORTCUTS to true, "libraryBadges" to true, "contacts" to false,

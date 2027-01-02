@@ -13,8 +13,6 @@ import app.rinmado.palette.ui.theme.KeyStyle
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.graphics.luminance
-import app.rinmado.palette.ui.theme.WallpaperInk
-import app.rinmado.palette.ui.theme.WallpaperEdge
 import androidx.compose.ui.graphics.Shadow
 import app.rinmado.palette.ui.theme.SignalDarkKey
 import app.rinmado.palette.ui.theme.SignalDarkFunction
@@ -99,6 +97,10 @@ fun AbcKey(
     staggered: Boolean = false,
     assignmentIcon: (@Composable () -> Unit)? = null,
 ) {
+    val wallpaperContrast = app.rinmado.palette.ui.theme.LocalWallpaperContrast.current
+    val wallpaperInk = wallpaperContrast.ink
+    val wallpaperEdge = wallpaperContrast.edge
+
     val interactions = remember { MutableInteractionSource() }
     val touched by interactions.collectIsPressedAsState()
     val feedback = LocalHapticFeedback.current
@@ -157,17 +159,18 @@ fun AbcKey(
     val assignment = state.assignmentLabel.takeIf { state.fnVisible }
     val signal = LocalHomeStyle.current.keys == KeyStyle.Round
     val print = LocalHomeStyle.current.keys == KeyStyle.Print
+    val stamped = LocalHomeStyle.current.keys == KeyStyle.Stamped
     val darkSignal = signal && colors.surface.luminance() < 0.5f
     val signalLetter = signal && !state.functionKey && !state.fnVisible
     val round = signalLetter && LocalDensity.current.fontScale <= 1.3f
     val keyShape = if (signal && (state.enterKey || state.label == "空白" || signalLetter))
-        androidx.compose.foundation.shape.CircleShape else MaterialTheme.shapes.small
+        androidx.compose.foundation.shape.CircleShape else if (stamped) androidx.compose.foundation.shape.RoundedCornerShape(Size.keyInset) else MaterialTheme.shapes.small
     val confirmed = state.enterKey && state.enterAction.confirmed
     val printing = print && confirmed
     val accent = down || state.toggled || confirmed
     val bare = clearKeys && !down && !state.toggled
     val onPhoto = bare && LocalClearWallpaper.current
-    val shadow = if (onPhoto) Shadow(WallpaperEdge, blurRadius = with(LocalDensity.current) {
+    val shadow = if (onPhoto) Shadow(wallpaperEdge, blurRadius = with(LocalDensity.current) {
         Size.keyInset.toPx()
     }) else null
     val background = when {
@@ -177,6 +180,8 @@ fun AbcKey(
         signal && down -> colors.onSurface
         accent -> colors.primary
         assignment != null -> colors.secondaryContainer
+        stamped && state.functionKey -> colors.surfaceContainerHigh
+        stamped -> colors.surfaceContainerLowest
         signal && state.label == "Fn" -> colors.onSurface
         darkSignal && state.functionKey -> SignalDarkFunction
         darkSignal -> SignalDarkKey
@@ -185,7 +190,7 @@ fun AbcKey(
         else -> colors.surfaceContainerLow.copy(alpha = 0f)
     }
     val foreground = when {
-        onPhoto -> WallpaperInk
+        onPhoto -> wallpaperInk
         bare -> colors.onSurface
         signal && confirmed && !down -> SignalOnRed
         signal && down -> colors.surface
@@ -230,7 +235,21 @@ fun AbcKey(
             Modifier.padding(Size.keyInset)
                 .graphicsLayer { scaleX = depth; scaleY = depth }
                 .then(if (round) Modifier.drawBehind { drawCircle(background) }
-                    else Modifier.clip(keyShape).background(background)),
+                    else Modifier.clip(keyShape).background(background))
+                .then(if (stamped && !bare) Modifier.drawBehind {
+                    // The bottom edge is a keycap signifier, never a new hit boundary.
+                    // On press it moves inward with the existing depression animation.
+                    val stroke = Size.outline.toPx()
+                    val edge = if (accent) colors.onPrimary else colors.outline
+                    if (state.functionKey) drawRoundRect(edge,
+                        topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2),
+                        size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(Size.keyInset.toPx()),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+                    val y = size.height - if (down) stroke * 3 else stroke
+                    drawLine(edge, androidx.compose.ui.geometry.Offset(stroke * 2, y),
+                        androidx.compose.ui.geometry.Offset(size.width - stroke * 2, y), stroke * if (down) 1 else 2)
+                } else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             if (!bare && print && (state.label == "空白" || printing)) {
@@ -262,11 +281,10 @@ fun AbcKey(
                 if (assignment != null && assignmentIcon != null) {
                     Box(Modifier.size(Size.iconSmall), contentAlignment = Alignment.Center) { assignmentIcon() }
                     val large = LocalDensity.current.fontScale > 1.15f
-                    val short = windowArea().height < Size.compactHeight
-                    if (short && large) {
+                    if (large) {
                         // Fit the label below the icon; the full assignment remains in semantics.
                         val style = MaterialTheme.typography.labelSmall
-                        BasicText(assignment, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        BasicText(assignment, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             style = style.copy(color = foreground, letterSpacing = TypeMetric.noSpacing,
                                 textAlign = TextAlign.Center, lineHeight = TypeMetric.keyHintLine),
                             autoSize = TextAutoSize.StepBased(
@@ -285,16 +303,19 @@ fun AbcKey(
                     }
                     if (symbol != null) Box {
                         if (onPhoto) Icon(painterResource(symbol), null,
-                            Modifier.offset(y = Size.outline).size(Size.icon), tint = WallpaperEdge)
+                            Modifier.offset(y = Size.outline).size(Size.icon), tint = wallpaperEdge)
                         Icon(painterResource(symbol), null, Modifier.size(Size.icon), tint = foreground)
                     }
                     else if (state.functionKey && state.label.length == 3) {
                         val style = MaterialTheme.typography.titleMedium
                         BasicText(state.label, maxLines = 1, style = style.copy(color = foreground, shadow = shadow,
-                            fontFamily = if (signal) FontFamily.Monospace else style.fontFamily),
+                            fontFamily = if (signal || stamped) FontFamily.Monospace else style.fontFamily),
                             autoSize = TextAutoSize.StepBased(minFontSize = TypeMetric.keyHint, maxFontSize = style.fontSize))
                     } else Text(state.label, style = when {
                         state.fnVisible -> MaterialTheme.typography.labelSmall
+                        stamped && !state.functionKey -> MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = FontFamily.Monospace, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                            fontSize = TypeMetric.key)
                         print && !state.functionKey -> MaterialTheme.typography.titleLarge.copy(
                             fontSize = TypeMetric.key, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                         signal && state.functionKey -> MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace)

@@ -251,6 +251,16 @@ internal fun Library(a: PaletteActivity, apps: List<Entry>) {
 internal fun Options(a: PaletteActivity) {
     val menu = a.overlay ?: return
     val app = a.selectedApp
+    val iconStyle = LocalIconStyle.current
+    var pickingIcon by remember(app, menu) { mutableStateOf(false) }
+    if (pickingIcon && app != null) {
+        IconResourcePicker(app, iconStyle, { pickingIcon = false }) { choice ->
+            iconStyle.change(app.icon(), choice).save(a)
+            pickingIcon = false
+            a.overlay = null
+        }
+        return
+    }
     val dismiss = { a.overlay = null }
     val home by a.home.state.collectAsState()
     val query = remember(menu) { home.value.text }
@@ -300,6 +310,14 @@ internal fun Options(a: PaletteActivity) {
                     RecommendedWidget.refresh(a)
                     a.changed()
                 }
+            }
+            val icons = LocalIconStyle.current
+            val custom = app.icon().flattenToShortString() in icons.overrides
+            if (custom) choices["全体に合わせる"] = { icons.change(app.icon(), null).save(a) }
+            else choices["元のアイコンを使う"] = { icons.change(app.icon(), "original").save(a) }
+            if (icons.pack.isNotEmpty()) choices["パック内のアイコンを選ぶ"] = {
+                a.overlay = Overlay.Options
+                pickingIcon = true
             }
             choices["別名を編集"] = { a.overlay = Overlay.Alias }
             choices["学習を消去"] = { a.overlay = Overlay.Forget }

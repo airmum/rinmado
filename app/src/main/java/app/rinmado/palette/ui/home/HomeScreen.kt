@@ -80,11 +80,14 @@ internal fun RinmadoApp(a: PaletteActivity, version: Int) {
     }
     val visible = a.prefs.getBoolean("statusBarVisible", true)
     val light = colors.surface.luminance() > 0.5f
-    LaunchedEffect(paper, visible, light, version) {
-        val status = if (!paper) light else runCatching {
-            val hints = WallpaperManager.getInstance(a).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)?.colorHints ?: 0
-            hints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0
-        }.getOrDefault(light)
+    val wallpaperDarkText = remember(a.session, version, paper) {
+        runCatching {
+            WallpaperManager.getInstance(a).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)?.colorHints
+                ?.let { it and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0 }
+        }.getOrNull()
+    }
+    LaunchedEffect(paper, visible, light, version, wallpaperDarkText) {
+        val status = if (!paper) light else wallpaperDarkText ?: false
         WindowCompat.getInsetsController(a.window, a.window.decorView).apply {
             isAppearanceLightStatusBars = status
             isAppearanceLightNavigationBars = light
@@ -102,7 +105,9 @@ internal fun RinmadoApp(a: PaletteActivity, version: Int) {
             0f to colors.scrim.copy(alpha = Alpha.scrim), 0.4f to colors.scrim.copy(alpha = 0f)))
         else -> Modifier.background(colors.surface)
     })) {
-        CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
+        CompositionLocalProvider(LocalWallpaperContrast provides wallpaperContrast(wallpaperDarkText),
+            LocalContentColor provides colors.onSurface,
+            LocalIconStyle provides currentIconStyle(a.prefs, version)) {
             PredictivePage(returnHome && !fnActive && a.overlay == null, a::back, destination = {
                 if (a.page == Page.Board && a.boardReturnToSettings)
                     SettingsScreen(a, apps, a.group, {}, {}, preview = true)
@@ -235,15 +240,17 @@ private fun ClockHeader(a: PaletteActivity, layout: LayoutOptions, wide: Boolean
             Row(Modifier.fillMaxWidth().heightIn(min = Size.touch).clickable { a.open(item) },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                 val colors = MaterialTheme.colorScheme
+                val photo = LocalClearWallpaper.current
+                val contrast = LocalWallpaperContrast.current
                 when (LocalHomeStyle.current.marker) {
-                    Marker.RedDot -> Box(Modifier.size(Space.s).background(SignalRed, androidx.compose.foundation.shape.CircleShape))
+                    Marker.RedDot -> Box(Modifier.size(Space.s).background(if (photo) contrast.ink else SignalRed, androidx.compose.foundation.shape.CircleShape))
                     Marker.Register -> Canvas(Modifier.size(Space.s)) {
                         val side = size.width * .75f
                         val mark = androidx.compose.ui.geometry.Size(side, side)
-                        drawRect(colors.tertiaryContainer, androidx.compose.ui.geometry.Offset(side / 3, side / 3), mark)
-                        drawRect(colors.primary, size = mark)
+                        drawRect(if (photo) contrast.edge else colors.tertiaryContainer, androidx.compose.ui.geometry.Offset(side / 3, side / 3), mark)
+                        drawRect(if (photo) contrast.ink else colors.primary, size = mark)
                     }
-                    Marker.Bar -> Box(Modifier.width(Space.xxs).height(Size.iconSmall).background(colors.tertiary))
+                    Marker.Bar -> Box(Modifier.width(Space.xxs).height(Size.iconSmall).background(if (photo) contrast.ink else colors.tertiary))
                 }
                 Text(listOf(item.detail().orEmpty(), item.title()).filter { it.isNotBlank() }.joinToString("　"),
                     style = MaterialTheme.typography.titleMedium.overWallpaper(), maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -6,14 +6,38 @@ import app.rinmado.palette.ui.theme.*
 import org.junit.Test
 
 class PaletteTest {
+    @Test fun wallpaperContrastUsesOnlyKnownDarkTextHint() {
+        check(wallpaperContrast(true) == WallpaperContrast(Color.Black, Color.White))
+        check(wallpaperContrast(false) == WallpaperContrast(Color.White, Color.Black))
+        check(wallpaperContrast(null) == wallpaperContrast(false))
+    }
+
     @Test fun savedIdsStayCompatible() {
-        check(listOf(0, 1, 2, 4, 5).map { Palette.from(it) } ==
-            listOf(Palette.Dynamic, Palette.Brand, Palette.Paper, Palette.Signal, Palette.Riso))
+        check(listOf(0, 1, 2, 4, 5, 6).map { Palette.from(it) } ==
+            listOf(Palette.Dynamic, Palette.Brand, Palette.Paper, Palette.Signal, Palette.Riso, Palette.Instrument))
         check(Palette.from(3) == Palette.Paper)
         check(Palette.entries.none { it.pref == 3 })
         check(Palette.from(5) == Palette.Riso)
         check(Palette.entries.distinctBy { it.pref }.size == Palette.entries.size)
         check(Palette.from(-1) == Palette.Dynamic)
+    }
+
+    @Test fun instrumentHasIndependentPartsWithoutChangingOtherStyles() {
+        check(Palette.Instrument.homeStyle.keys == KeyStyle.Stamped)
+        check(Palette.Instrument.homeStyle.clock == ClockFace.Instrument)
+        check(Palette.Paper.homeStyle.keys == KeyStyle.Ruled)
+        check(Palette.Signal.homeStyle.keys == KeyStyle.Round)
+        check(Palette.Riso.homeStyle.keys == KeyStyle.Print)
+    }
+
+    @Test fun instrumentMeaningfulBoundaries() {
+        for (scheme in listOf(InstrumentLight, InstrumentDark)) with(scheme) {
+            for (paper in listOf(surface, surfaceContainerLowest, surfaceContainerHigh)) {
+                val ratio = (maxOf(outline.luminance(), paper.luminance()) + .05f) /
+                    (minOf(outline.luminance(), paper.luminance()) + .05f)
+                check(ratio >= 3f) { "Instrument key border contrast $ratio" }
+            }
+        }
     }
 
     @Test fun themeTextContrast() {
@@ -24,11 +48,11 @@ class PaletteTest {
             check(ratio >= 4.5f) { "$ink on $paper = $ratio" }
         }
         // ResultRow uses primary on secondaryContainer for the selected row action.
-        for (scheme in listOf(Paper, Ink, RisoLight, RisoDark)) with(scheme) {
+        for (scheme in listOf(Paper, Ink, RisoLight, RisoDark, InstrumentLight, InstrumentDark)) with(scheme) {
             readable(primary, secondaryContainer)
         }
         readable(SignalOnRed, SignalRed)
-        for (scheme in listOf(SignalLight, SignalDark, Paper, Ink, RisoLight, RisoDark, BrandLight, BrandDark)) with(scheme) {
+        for (scheme in listOf(SignalLight, SignalDark, Paper, Ink, RisoLight, RisoDark, BrandLight, BrandDark, InstrumentLight, InstrumentDark)) with(scheme) {
             for (surfaceColor in listOf(surface, surfaceContainerLow, surfaceContainerHighest)) {
                 readable(onSurface, surfaceColor)
                 readable(primary, surfaceColor)

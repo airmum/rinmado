@@ -84,10 +84,11 @@ fun ResultRow(
             }
         }
         if (state.selected) {
-            val action = if (signal) Modifier.padding(end = Space.xs)
-                .background(SignalRed, androidx.compose.foundation.shape.CircleShape)
-                .padding(horizontal = Space.s, vertical = Space.xs) else Modifier.padding(horizontal = Space.s)
-            val ink = if (signal) SignalOnRed else colors.primary
+            val action = Modifier.padding(horizontal = Space.xs)
+                .background(if (signal) SignalRed else colors.primary,
+                    if (signal) androidx.compose.foundation.shape.CircleShape else MaterialTheme.shapes.small)
+                .padding(horizontal = Space.xs, vertical = Space.xxs)
+            val ink = if (signal) SignalOnRed else colors.onPrimary
             Row(action, verticalAlignment = Alignment.CenterVertically) {
                 Text(if (state.retry) "再決定" else state.actionLabel, maxLines = 1, color = ink,
                     style = MaterialTheme.typography.labelLarge)

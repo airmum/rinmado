@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
@@ -28,13 +29,24 @@ import java.net.URI
 @Composable
 internal fun EntryIcon(entry: Entry) {
     if (entry.icon() == null && entry.kind() == DeviceIndex.Kind.APP) {
-        ActionIcon("apps", Modifier.size(Size.icon))
+        val tint = if (LocalClearWallpaper.current) LocalWallpaperContrast.current.ink else MaterialTheme.colorScheme.primary
+        ActionIcon("apps", Modifier.size(Size.icon), tint)
     } else if (entry.icon() == null) {
         Text(entry.kind().label, style = MaterialTheme.typography.labelSmall,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    else AndroidView(factory = { ImageView(it) }, modifier = Modifier.fillMaxSize(),
-        update = { AppIcons.bind(it, entry.icon()) })
+    else {
+        val style = LocalIconStyle.current
+        val spec = style.spec(entry.icon())
+        var pixels by remember { mutableIntStateOf(0) }
+        val sizing = if (spec == null) Modifier else Modifier.onSizeChanged { pixels = minOf(it.width, it.height) }
+        AndroidView(factory = { ImageView(it) }, modifier = Modifier.fillMaxSize().then(sizing),
+            update = {
+                // Rebind after catalog invalidation even if the entry itself is unchanged.
+                if (style.epoch == IconStyle.generation.intValue && (spec == null || pixels > 0))
+                    AppIcons.bind(it, entry.icon(), spec, pixels)
+            })
+    }
 }
 
 @Composable
@@ -46,13 +58,17 @@ internal fun LibraryButton(a: PaletteActivity) {
 
 @Composable
 private fun LibraryGlyph() {
+    val wallpaperContrast = app.rinmado.palette.ui.theme.LocalWallpaperContrast.current
+    val wallpaperInk = wallpaperContrast.ink
+    val wallpaperEdge = wallpaperContrast.edge
+
     val bare = LocalClearWallpaper.current
-    val ink = if (bare) WallpaperInk else MaterialTheme.colorScheme.onSurface
+    val ink = if (bare) wallpaperInk else MaterialTheme.colorScheme.onSurface
     Canvas(Modifier.size(Size.icon)) {
         val step = size.minDimension / 4f
         for (y in 1..3) for (x in 1..3) {
             val center = androidx.compose.ui.geometry.Offset(x * step, y * step)
-            if (bare) drawCircle(WallpaperEdge, step / 3f + Size.outline.toPx(), center)
+            if (bare) drawCircle(wallpaperEdge, step / 3f + Size.outline.toPx(), center)
             drawCircle(ink, step / 3f, center)
         }
     }
@@ -60,8 +76,12 @@ private fun LibraryGlyph() {
 
 @Composable
 internal fun HomeSettingsButton(a: PaletteActivity) {
+    val wallpaperContrast = app.rinmado.palette.ui.theme.LocalWallpaperContrast.current
+    val wallpaperInk = wallpaperContrast.ink
+    val wallpaperEdge = wallpaperContrast.edge
+
     val bare = LocalClearWallpaper.current
-    val ink = if (bare) WallpaperInk else MaterialTheme.colorScheme.onSurface
+    val ink = if (bare) wallpaperInk else MaterialTheme.colorScheme.onSurface
     Box(
         Modifier.size(Size.touch).combinedClickable(
             role = androidx.compose.ui.semantics.Role.Button,
@@ -72,7 +92,7 @@ internal fun HomeSettingsButton(a: PaletteActivity) {
         ).semantics { contentDescription = "設定" },
         contentAlignment = Alignment.Center,
     ) {
-        if (bare) ActionIcon("settings", Modifier.size(Size.icon + Size.outline * 2), WallpaperEdge)
+        if (bare) ActionIcon("settings", Modifier.size(Size.icon + Size.outline * 2), wallpaperEdge)
         ActionIcon("settings", Modifier.size(Size.icon), ink)
     }
 }

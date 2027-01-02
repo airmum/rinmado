@@ -46,8 +46,6 @@ import app.rinmado.palette.ui.components.ClockStyle
 import app.rinmado.palette.ui.components.InlineMessage
 import app.rinmado.palette.ui.components.RinmadoBottomSheet
 import app.rinmado.palette.ui.theme.LocalClearWallpaper
-import app.rinmado.palette.ui.theme.WallpaperInk
-import app.rinmado.palette.ui.theme.WallpaperEdge
 import app.rinmado.palette.ui.theme.overWallpaper
 import app.rinmado.palette.ui.theme.Size
 import app.rinmado.palette.ui.theme.Space
@@ -254,6 +252,10 @@ internal fun HomeWidgets(
 @Composable
 internal fun BoardPart(kind: String, caption: String, detail: String?, count: Int,
                        now: java.time.ZonedDateTime, battery: Int? = null) {
+    val wallpaperContrast = app.rinmado.palette.ui.theme.LocalWallpaperContrast.current
+    val wallpaperInk = wallpaperContrast.ink
+    val wallpaperEdge = wallpaperContrast.edge
+
     when (kind) {
         "analog" -> { AnalogPart(now, Modifier.padding(Space.xxs)); return }
         "calendar" -> { CalendarPart(now, Modifier.padding(Space.xxs)); return }
@@ -275,8 +277,8 @@ internal fun BoardPart(kind: String, caption: String, detail: String?, count: In
                 Text(count.toString())
             }
             else -> if (LocalClearWallpaper.current) Box {
-                ActionIcon(kind, Modifier.offset(y = Size.outline).size(Size.icon), WallpaperEdge)
-                ActionIcon(kind, Modifier.size(Size.icon), WallpaperInk)
+                ActionIcon(kind, Modifier.offset(y = Size.outline).size(Size.icon), wallpaperEdge)
+                ActionIcon(kind, Modifier.size(Size.icon), wallpaperInk)
             } else ActionIcon(kind, Modifier.size(Size.icon))
         }
         Text(caption, maxLines = if (kind == "agenda") 2 else 1, textAlign = TextAlign.Center,

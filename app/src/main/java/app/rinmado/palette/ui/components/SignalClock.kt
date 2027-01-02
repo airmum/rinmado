@@ -1,8 +1,6 @@
 package app.rinmado.palette.ui.components
 
 import app.rinmado.palette.ui.theme.LocalClearWallpaper
-import app.rinmado.palette.ui.theme.WallpaperEdge
-import app.rinmado.palette.ui.theme.WallpaperInk
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -33,8 +31,12 @@ private val digits = arrayOf(
 
 @Composable
 internal fun SignalClock(time: String, bold: Boolean) {
+    val wallpaperContrast = app.rinmado.palette.ui.theme.LocalWallpaperContrast.current
+    val wallpaperInk = wallpaperContrast.ink
+    val wallpaperEdge = wallpaperContrast.edge
+
     val bare = LocalClearWallpaper.current
-    val ink = if (bare) WallpaperInk else MaterialTheme.colorScheme.onSurface
+    val ink = if (bare) wallpaperInk else MaterialTheme.colorScheme.onSurface
     val label = time.padStart(5, '0')
     val width = Size.signalClock * LocalDensity.current.fontScale.coerceIn(1f, 1.35f)
     // Limit the preferred width outside the canvas so a short preview can also
@@ -47,7 +49,9 @@ internal fun SignalClock(time: String, bold: Boolean) {
             for (character in label) {
                 if (character == ':') {
                     for (row in 2..4 step 2) {
-                        drawCircle(SignalRed, step * .49f, Offset((start + .5f) * step, (row + .5f) * step))
+                        val position = Offset((start + .5f) * step, (row + .5f) * step)
+                        if (bare) drawCircle(wallpaperEdge, step * .49f + Size.outline.toPx(), position)
+                        drawCircle(if (bare) ink else SignalRed, step * .49f, position)
                     }
                     start += 2
                 } else {
@@ -55,7 +59,7 @@ internal fun SignalClock(time: String, bold: Boolean) {
                     for (row in digit.indices) for (column in 0..4) {
                         if (digit[row] and (16 shr column) != 0) {
                             val center = Offset((start + column + .5f) * step, (row + .5f) * step)
-                            if (bare) drawCircle(WallpaperEdge, radius + Size.outline.toPx(), center)
+                            if (bare) drawCircle(wallpaperEdge, radius + Size.outline.toPx(), center)
                             drawCircle(ink, radius, center)
                         }
                     }
