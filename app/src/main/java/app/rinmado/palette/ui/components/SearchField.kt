@@ -95,7 +95,7 @@ fun SearchField(
                 .padding(horizontal = Space.xxs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (!inputOnly) IconButton(onClick = onBack, modifier = Modifier.size(Size.touch).semantics { contentDescription = "入力をやめる" }) {
+            if (!inputOnly) ComponentIconAction("入力をやめる", onBack) {
                 Text("←", style = MaterialTheme.typography.titleLarge)
             }
             Column(Modifier.weight(1f).padding(vertical = Space.xxs)) {
@@ -135,18 +135,16 @@ fun SearchField(
                 }
             }
             if (inputOnly) return@Row
-            IconButton(onClick = { feedback.performHapticFeedback(HapticFeedbackType.Confirm); onClear() }, enabled = state.value.text.isNotEmpty(), modifier = Modifier.size(Size.touch).semantics { contentDescription = "消去" }) {
+            ComponentIconAction("消去", { feedback.performHapticFeedback(HapticFeedbackType.Confirm); onClear() }, enabled = state.value.text.isNotEmpty()) {
                 Text("×", style = MaterialTheme.typography.titleLarge)
             }
-            IconButton(onClick = onWeb, modifier = Modifier.size(Size.touch).semantics { contentDescription = "Web検索先を選ぶ" }) {
+            ComponentIconAction("Web検索先を選ぶ", onWeb) {
                 Box(Modifier.size(Size.icon), contentAlignment = Alignment.Center) { webIcon() }
             }
-            if (showLibrary) IconButton(onClick = onLibrary, modifier = Modifier.size(Size.touch).semantics { contentDescription = "アプリ一覧" }) {
+            if (showLibrary) ComponentIconAction("アプリ一覧", onLibrary) {
                 Box(Modifier.size(Size.icon), contentAlignment = Alignment.Center) { libraryIcon() }
             }
-            IconButton(onClick = { onMore(!showLibrary) }, modifier = Modifier.size(Size.touch).semantics {
-                contentDescription = if (showLibrary) "その他" else "その他、アプリ一覧"
-            }) {
+            ComponentIconAction(if (showLibrary) "その他" else "その他、アプリ一覧", { onMore(!showLibrary) }) {
                 Text("⋮", style = MaterialTheme.typography.titleLarge)
             }
         }

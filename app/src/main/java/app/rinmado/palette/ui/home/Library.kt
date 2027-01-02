@@ -57,7 +57,6 @@ internal class LibrarySearch(entries: List<Entry>) {
 internal fun Library(a: PaletteActivity, apps: List<Entry>) {
     var query by rememberSaveable { mutableStateOf("") }
     var filtering by rememberSaveable { mutableStateOf(false) }
-    var indexOpen by remember { mutableStateOf(false) }
     val key = remember(query) { Match.normalized(query) }
     val rows = if (key.isBlank()) apps else {
         // The unfiltered drawer has no use for the search keys or usage counts.
@@ -102,9 +101,11 @@ internal fun Library(a: PaletteActivity, apps: List<Entry>) {
     val prefix = if (width >= Size.wide.value) "inner" else "outer"
     val mode = a.prefs.getInt(prefix + "Library", AppLayout.AUTO)
     val count = a.prefs.getInt(prefix + "Columns", 0)
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val contentWidth = width - Size.touch.value.toInt()
     val columns = if (mode == AppLayout.LIST) 1 else if (count == 0)
-        AppLayout.libraryColumns(mode, a.prefs.getInt(prefix + "Density", 1), width - Size.touch.value.toInt(), LocalDensity.current.fontScale)
-        else count.coerceIn(1, ((width - Size.touch.value) / Size.appIconLarge.value).toInt().coerceAtLeast(1))
+        AppLayout.libraryColumns(mode, a.prefs.getInt(prefix + "Density", 1), contentWidth, fontScale)
+        else count.coerceIn(1, (contentWidth / (Size.appIconLarge.value * fontScale)).toInt().coerceAtLeast(1))
     // Keep a letter and its icons inside the same lazy item, including variable-height labels.
     val initials = remember(rows, query) {
         if (query.isNotBlank()) return@remember List(rows.size) { "" }
@@ -153,20 +154,32 @@ internal fun Library(a: PaletteActivity, apps: List<Entry>) {
                 .width(Size.cardIcon).height(Space.xxs).background(MaterialTheme.colorScheme.outlineVariant,
                     MaterialTheme.shapes.extraSmall))
             Row(Modifier.padding(Space.xs), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = ::leave, modifier = Modifier.semantics { contentDescription = "戻る" }) {
+                ComponentIconAction("戻る", ::leave) {
                     Text("←", style = MaterialTheme.typography.titleLarge)
                 }
                 if (filtering) {
                     OutlinedTextField(query, { query = it }, Modifier.weight(1f).focusRequester(focus),
                         singleLine = true, label = { Text("アプリを検索") })
-                    IconButton(onClick = ::leave,
-                        modifier = Modifier.semantics { contentDescription = "検索を閉じる" }) { Text("×") }
+                    ComponentIconAction("検索を閉じる", ::leave) { Text("×") }
                 } else {
                     Text("アプリ一覧", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    TextButton(onClick = { filtering = true }) { Text("検索") }
+                    ComponentAction("検索", { filtering = true }, role = ActionRole.Secondary)
                 }
             }
             HorizontalDivider()
+        }
+        if (query.isBlank() && sections.size > 1) {
+            // Direct indexing is separate from scrolling: each letter inside the list
+            // remains a passive, co-moving section marker rather than a second list.
+            ComponentPanel(Modifier.fillMaxWidth().padding(horizontal = Space.xs, vertical = Space.xxs)) {
+                LazyRow(contentPadding = PaddingValues(horizontal = Space.xxs)) {
+                    items(sections.entries.toList(), key = { it.key }) { (letter, index) ->
+                        ComponentAction(letter, {
+                            if (a.page == Page.Apps && a.overlay == null) scope.launch { grid.scrollToItem(index) }
+                        }, Modifier.semantics { contentDescription = "$letter へ移動" })
+                    }
+                }
+            }
         }
         if (a.learning.isNotBlank()) Text("「${a.learning}」で開くアプリを選択", Modifier.padding(Space.m))
         if (rows.isEmpty()) Text("該当するアプリはありません", Modifier.padding(Space.m))
@@ -211,40 +224,20 @@ internal fun Library(a: PaletteActivity, apps: List<Entry>) {
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
                             Box(Modifier.size(Size.appIcon)) { EntryIcon(e) }
                             Text(e.title(), Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            if (badge > 0) Badge(Modifier.clearAndSetSemantics { contentDescription = "通知${badge}件" }) {
-                                Text(badge.toString())
-                            }
+                            AppBadge(badge)
                         } else AppTile(AppTileState(e.title(), badgeCount = badge), { choose(e) }, Modifier.weight(1f),
                             onLongClick = { options(e) }) { EntryIcon(e) }
                     }
                     if (chunk.size < columns) Spacer(Modifier.weight((columns - chunk.size).toFloat()))
                     if (letter.isEmpty()) Spacer(Modifier.width(Size.touch))
-                    else TextButton(onClick = { indexOpen = true }, modifier = Modifier.size(Size.touch)
-                        .semantics { contentDescription = "$letter、索引を開く" },
-                        contentPadding = PaddingValues(Size.zero)) {
+                    else Box(Modifier.width(Size.touch).heightIn(min = Size.touch), contentAlignment = Alignment.Center) {
                         Text(if (LocalDensity.current.fontScale > 1.3f) letter.take(1) else letter,
-                            style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
                     }
                 }
             }
         }
     }
-    if (indexOpen) AlertDialog(
-        onDismissRequest = { indexOpen = false }, properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
-        title = { Text("頭文字へ移動") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                sections.entries.chunked(4).forEach { group ->
-                    Row { group.forEach { (letter, index) ->
-                        TextButton(onClick = {
-                            indexOpen = false
-                            scope.launch { grid.scrollToItem(index) }
-                        }, modifier = Modifier.size(Size.touch), contentPadding = PaddingValues(Size.zero)) { Text(letter) }
-                    } }
-                }
-            }
-        }, confirmButton = { TextButton({ indexOpen = false }) { Text("閉じる") } })
-
 }
 
 @Composable

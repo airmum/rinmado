@@ -66,16 +66,7 @@ fun AppTile(
             Box(Modifier.size(Size.appIcon)) {
                 Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) { icon() }
                 if (state.badgeCount > 0) {
-                    Box(
-                        Modifier.align(Alignment.TopEnd)
-                            .widthIn(min = Size.badge).heightIn(min = Size.badge)
-                            .background(MaterialTheme.colorScheme.error, MaterialTheme.shapes.extraLarge)
-                            .padding(horizontal = Space.xxs)
-                            .clearAndSetSemantics { contentDescription = "通知${state.badgeCount}件" },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(state.badgeCount.toString(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onError, maxLines = 1)
-                    }
+                    AppBadge(state.badgeCount, Modifier.align(Alignment.TopEnd))
                 }
             }
             if (showName) Text(
@@ -91,6 +82,18 @@ fun AppTile(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
+
+/** The same count and accessible label in both icon grids and full-width rows. */
+@Composable
+internal fun AppBadge(count: Int, modifier: Modifier = Modifier) {
+    if (count <= 0) return
+    Box(modifier.widthIn(min = Size.badge).heightIn(min = Size.badge)
+        .background(MaterialTheme.colorScheme.error, MaterialTheme.shapes.extraLarge)
+        .padding(horizontal = Space.xxs)
+        .clearAndSetSemantics { contentDescription = "通知${count}件" }, contentAlignment = Alignment.Center) {
+        Text(count.toString(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onError, maxLines = 1)
     }
 }
 

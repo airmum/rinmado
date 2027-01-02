@@ -77,6 +77,18 @@ class NavigationRegressionTest {
         settle()
     }
 
+    @Test fun drawerIndexMovesWithinTheSamePage() = withActivity { a ->
+        val rows = listOf("Alpha", "Beta").map { name ->
+            DeviceIndex.Entry(name, name, "", DeviceIndex.Kind.FILE, Intent("sample.open"), null)
+        }
+        a.page = Page.Apps
+        a.setContent { RinmadoTheme(Appearance.Light, Palette.Paper) { Library(a, rows) } }
+        settle()
+        action(a, "B へ移動")()
+        settle()
+        check(a.page == Page.Apps && a.overlay == null)
+    }
+
     @Test fun homeSettingsHasDirectNavigationAndRetainsOtherActionsOnHold() = withActivity { a ->
         a.setContent { RinmadoTheme(Appearance.Light, Palette.Paper) { HomeSettingsButton(a) } }
         settle()
