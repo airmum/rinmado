@@ -54,13 +54,19 @@ internal fun ComponentPanel(
     modifier: Modifier = Modifier,
     role: SurfaceRole = SurfaceRole.Group,
     shape: Shape = MaterialTheme.shapes.medium,
+    onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val outline = surfaceOutline(role)
-    Surface(modifier = modifier, color = surfaceColor(role), shape = shape,
-        contentColor = if (role == SurfaceRole.Selected || role == SurfaceRole.Decision)
-            MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
-        border = outline?.let { BorderStroke(Size.outline, it) }, content = content)
+    val border = surfaceOutline(role)?.let { BorderStroke(Size.outline, it) }
+    val color = surfaceColor(role)
+    val ink = if (role == SurfaceRole.Selected || role == SurfaceRole.Decision)
+        MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
+    if (onClick == null) {
+        Surface(modifier = modifier, color = color, shape = shape, contentColor = ink, border = border, content = content)
+    } else {
+        Surface(onClick = onClick, modifier = modifier, color = color, shape = shape,
+            contentColor = ink, border = border, content = content)
+    }
 }
 
 /** A quiet information band while idle, and the same boundary while typing. */

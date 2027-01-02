@@ -13,12 +13,10 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import app.rinmado.palette.ui.theme.Size
 import app.rinmado.palette.ui.theme.Space
 
 @Composable
@@ -28,13 +26,7 @@ fun SettingPreview(
     settings: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            shape = MaterialTheme.shapes.medium,
-            modifier = Modifier.fillMaxWidth(),
-            shadowElevation = Size.zero,
-            tonalElevation = Size.zero,
-        ) {
+        ComponentPanel(Modifier.fillMaxWidth(), role = SurfaceRole.Group) {
             Box(Modifier.fillMaxWidth()) { preview() }
         }
         settings()

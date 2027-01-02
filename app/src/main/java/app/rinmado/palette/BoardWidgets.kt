@@ -456,8 +456,8 @@ internal fun BuiltinCatalog(columns: Int, onSelect: (String, BuiltinSize) -> Uni
                     "day" -> "22日 火"
                     else -> parts.getValue(kind)
                 }
-                ComponentPanel(Modifier.fillMaxWidth().componentFace(SurfaceRole.Group)
-                    .clickable(role = Role.Button) { onSelect(kind, size) }, role = SurfaceRole.Group) {
+                ComponentPanel(Modifier.fillMaxWidth(), role = SurfaceRole.Group,
+                    onClick = { onSelect(kind, size) }) {
                     Column(Modifier.padding(Space.xs), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                         ComponentPanel(
                             modifier = Modifier.fillMaxWidth().height(if (kind == "calendar") Size.widgetPreviewTall + Space.l else Size.widgetPreviewHeight),

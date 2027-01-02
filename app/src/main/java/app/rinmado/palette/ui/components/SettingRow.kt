@@ -68,7 +68,7 @@ fun SettingRow(
     val stacked = paneWidth < Size.settingsStackedWidth || density.fontScale >= 1.3f
     Row(
         modifier = modifier.fillMaxWidth().heightIn(min = Size.settingRow)
-            .then(action).padding(horizontal = Space.m, vertical = Space.s),
+            .componentFace(SurfaceRole.Content).then(action).padding(horizontal = Space.m, vertical = Space.s),
         horizontalArrangement = Arrangement.spacedBy(Space.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -98,16 +98,21 @@ fun SettingRow(
                         textAlign = TextAlign.End,
                     )
                 }
-                Canvas(Modifier.size(Size.icon)) {
-                    val start = Offset(size.width / 3f, size.height / 4f)
-                    val middle = Offset(size.width * 2f / 3f, size.height / 2f)
-                    val end = Offset(size.width / 3f, size.height * 3f / 4f)
-                    drawLine(secondaryText, start, middle, strokeWidth = Size.outline.toPx())
-                    drawLine(secondaryText, middle, end, strokeWidth = Size.outline.toPx())
-                }
+                RowChevron(secondaryText)
             }
-            SettingRowKind.Plain -> Unit
+            SettingRowKind.Plain -> RowChevron(secondaryText)
         }
+    }
+}
+
+@Composable
+private fun RowChevron(color: androidx.compose.ui.graphics.Color) {
+    Canvas(Modifier.size(Size.icon)) {
+        val start = Offset(size.width / 3f, size.height / 4f)
+        val middle = Offset(size.width * 2f / 3f, size.height / 2f)
+        val end = Offset(size.width / 3f, size.height * 3f / 4f)
+        drawLine(color, start, middle, strokeWidth = Size.outline.toPx())
+        drawLine(color, middle, end, strokeWidth = Size.outline.toPx())
     }
 }
 

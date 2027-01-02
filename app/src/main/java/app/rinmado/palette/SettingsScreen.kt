@@ -48,12 +48,10 @@ private val groups = linkedMapOf(
 @Composable
 private fun SettingsGroupRow(group: SettingsGroup, selected: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Surface(
+    ComponentPanel(
+        Modifier.fillMaxWidth().semantics { this.selected = selected },
+        role = if (selected) SurfaceRole.Selected else SurfaceRole.Content,
         onClick = onClick,
-        color = if (selected) colors.primaryContainer else colors.surface,
-        contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth().semantics { this.selected = selected },
     ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = Size.settingRow).padding(Space.s),
@@ -62,12 +60,12 @@ private fun SettingsGroupRow(group: SettingsGroup, selected: Boolean, onClick: (
         ) {
             Box(Modifier.size(Size.cardIcon), contentAlignment = Alignment.Center) {
                 Icon(painterResource(group.icon), null, Modifier.size(Size.icon),
-                    tint = if (selected) colors.onPrimaryContainer else colors.primary)
+                    tint = if (selected) colors.onSecondaryContainer else colors.primary)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
                 Text(group.title, style = MaterialTheme.typography.titleMedium)
                 Text(group.description, style = MaterialTheme.typography.bodySmall,
-                    color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant)
+                    color = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant)
             }
             Text("›", style = MaterialTheme.typography.headlineSmall)
         }
@@ -153,10 +151,10 @@ internal fun SettingsScreen(
                 Column(Modifier.fillMaxSize()) {
                     Row(Modifier.fillMaxWidth().heightIn(min = Size.touch).padding(horizontal = Space.xs),
                         verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = navigateUp) { Text("← 戻る") }
+                        ComponentIconAction("戻る", navigateUp) { Text("←", style = MaterialTheme.typography.titleLarge) }
                         Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                         if (!wide && shownPage.isNotEmpty() && !showSearch && !searching) {
-                            TextButton(onClick = { searchOpen = true; requestSearchFocus = true }) { Text("検索") }
+                            ComponentAction("検索", { searchOpen = true; requestSearchFocus = true }, role = ActionRole.Secondary)
                         }
                     }
                     if (shownPage.isEmpty() || wide || searching || showSearch) {
@@ -247,7 +245,12 @@ internal class SettingsState(
     val prefs = a.prefs
     fun int(key: String, default: Int) = saved[key] as? Int ?: default
     fun flag(key: String, default: Boolean) = saved[key] as? Boolean ?: default
-    fun matches(vararg terms: String) = terms.any { it.contains(query, ignoreCase = true) }
+    private val searchWords = Match.normalized(query).split(Regex("\\s+")).filter(String::isNotEmpty)
+    fun matches(vararg terms: String): Boolean {
+        if (searchWords.isEmpty()) return true
+        val normalized = terms.map(Match::normalized)
+        return searchWords.all { word -> normalized.any { word in it } }
+    }
 
     fun update(block: SharedPreferences.Editor.() -> Unit) {
         prefs.edit(action = block)
@@ -317,11 +320,12 @@ internal fun SettingsChoice(title: String, detail: String, labels: List<String>,
 
 @Composable
 internal fun SettingsConfirm(title: String, detail: String, label: String, dismiss: () -> Unit,
-                             confirm: () -> Unit) {
+                             destructive: Boolean = false, confirm: () -> Unit) {
     AlertDialog(onDismissRequest = dismiss, properties = settingsSecure,
         title = { Text(title) }, text = { Text(detail, Modifier.verticalScroll(rememberScrollState())) },
-        confirmButton = { TextButton(onClick = { dismiss(); confirm() }) { Text(label) } },
-        dismissButton = { TextButton(onClick = dismiss) { Text("取消") } })
+        confirmButton = { ComponentAction(label, { dismiss(); confirm() },
+            role = if (destructive) ActionRole.ConfirmDestructive else ActionRole.Primary) },
+        dismissButton = { ComponentAction("取消", dismiss) })
 }
 
 @Composable

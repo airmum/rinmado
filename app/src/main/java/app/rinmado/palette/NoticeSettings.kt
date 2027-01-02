@@ -67,7 +67,7 @@ internal fun SettingsState.NoticeSettings() {
             confirmReset = true
         }
         if (confirmReset) SettingsConfirm("通知の学習をリセット", "通知とアプリ別の表示設定は残ります。",
-            "リセット", { confirmReset = false }) {
+            "リセット", { confirmReset = false }, destructive = true) {
             update { NoticeLearning.reset(prefs, this) }
             a.notices.refresh(a)
             a.say("通知の学習をリセットしました")

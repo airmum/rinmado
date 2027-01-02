@@ -166,7 +166,7 @@ internal fun NoticeSheet(
     pending?.let { ids ->
         val scope = filter?.second ?: "すべてのアプリ"
         SettingsConfirm("通知を消去", "$scope の選択時の通知 ${ids.size} 件を消去します。後から届いた通知は残ります。",
-            "消去", { pending = null }) {
+            "消去", { pending = null }, destructive = true) {
             val fixed = vm.state.value.filtered(chosen).filter { tokens[it]?.let(ids::contains) == true }
             if (vm.dismiss(fixed) == 0) message = warning("対象の通知がないか、消去できませんでした")
         }

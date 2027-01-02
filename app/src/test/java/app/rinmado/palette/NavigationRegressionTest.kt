@@ -77,6 +77,13 @@ class NavigationRegressionTest {
         settle()
     }
 
+    @Test fun settingsSearchNormalizesAndCombinesTerms() = withActivity { a ->
+        val settings = SettingsState(a, emptyList(), "ＡＢＣ キー", emptyMap<String, Any>())
+        check(settings.matches("abc", "キーボード"))
+        check(!settings.matches("abc", "通知"))
+        check(SettingsState(a, emptyList(), "", emptyMap<String, Any>()).matches("通知"))
+    }
+
     @Test fun drawerIndexMovesWithinTheSamePage() = withActivity { a ->
         val rows = listOf("Alpha", "Beta").map { name ->
             DeviceIndex.Entry(name, name, "", DeviceIndex.Kind.FILE, Intent("sample.open"), null)

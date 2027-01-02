@@ -268,7 +268,7 @@ internal fun Options(a: PaletteActivity) {
     }
     if (menu == Overlay.Forget && app != null) {
         SettingsConfirm("学習を消去", "「${app.title()}」と同じパッケージの起動履歴、回数、短い検索語を消去します。別名、固定・除外、通知の設定は残ります。元に戻せません。",
-            "消去", dismiss) {
+            "消去", dismiss, destructive = true) {
             a.home.forgetPackage(app.icon().packageName) { ok ->
                 RecommendedWidget.refresh(a.applicationContext)
                 if (!a.isDestroyed) {
