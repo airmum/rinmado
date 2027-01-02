@@ -43,7 +43,7 @@ internal fun SettingsState.SuggestionSettings(scenes: () -> Unit) {
     if (matches("habitHistory usage:", "履歴の消去", "起動履歴と短い検索語を消します")) {
         TextButton({ confirmHistory = true }) { Text("履歴の消去", color = MaterialTheme.colorScheme.error) }
     }
-    if (confirmHistory) SettingsConfirm("履歴の消去", "起動履歴と短い検索語を消します。元に戻せません。", "消去", { confirmHistory = false }) {
+    if (confirmHistory) SettingsConfirm("履歴の消去", "起動履歴と短い検索語を消します。元に戻せません。", "消去", { confirmHistory = false }, destructive = true) {
         a.home.forgetHistory { ok ->
             RecommendedWidget.refresh(a.applicationContext)
             if (!a.isDestroyed) {

@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
+import app.rinmado.palette.ui.components.*
 import app.rinmado.palette.ui.theme.Size
 import app.rinmado.palette.ui.theme.Space
 import kotlinx.coroutines.Dispatchers
@@ -55,10 +56,22 @@ internal fun SettingsState.AppIconSettings() {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.s)) {
                 Text("現在：${current.summary()}", style = MaterialTheme.typography.labelMedium)
-                Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium) {
+                ComponentPanel(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
-                        Text("変更後の見本", style = MaterialTheme.typography.titleSmall)
+                        Text("ホームの見本", style = MaterialTheme.typography.labelMedium)
                         IconExamples(examples, draft)
+                        examples.firstOrNull()?.let { sample ->
+                            Text("一覧の見本", style = MaterialTheme.typography.labelMedium)
+                            ComponentPanel(Modifier.fillMaxWidth(), role = SurfaceRole.Content) {
+                                CompositionLocalProvider(LocalIconStyle provides draft) {
+                                    Row(Modifier.padding(Space.s), horizontalArrangement = Arrangement.spacedBy(Space.s),
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.size(Size.appIcon)) { EntryIcon(sample) }
+                                        Text(sample.title(), Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                        }
                         Text(draft.summary(), style = MaterialTheme.typography.labelMedium)
                     }
                 }
@@ -87,8 +100,8 @@ internal fun SettingsState.AppIconSettings() {
                 if (draft != current) Text("未適用の変更があります。取消で元に戻ります。", style = MaterialTheme.typography.labelMedium)
             }
         },
-        confirmButton = { Button({ draft.save(a); dismiss() }, enabled = draft != current) { Text("適用") } },
-        dismissButton = { TextButton(dismiss) { Text("取消") } })
+        confirmButton = { ComponentAction("適用", { draft.save(a); dismiss() }, role = ActionRole.Primary, enabled = draft != current) },
+        dismissButton = { ComponentAction("取消", dismiss) })
 }
 
 @Composable
@@ -142,6 +155,7 @@ internal fun IconResourcePicker(entry: DeviceIndex.Entry, style: IconStyle, dism
                     }
                 }
             }
-        }, confirmButton = { Button({ selected?.let { apply("${style.pack}:$it") } }, enabled = selected != null) { Text("適用") } },
-        dismissButton = { TextButton(dismiss) { Text("取消") } })
+        }, confirmButton = { ComponentAction("適用", { selected?.let { apply("${style.pack}:$it") } },
+            role = ActionRole.Primary, enabled = selected != null) },
+        dismissButton = { ComponentAction("取消", dismiss) })
 }

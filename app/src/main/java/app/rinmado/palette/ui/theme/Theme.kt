@@ -57,24 +57,27 @@ enum class Palette(val pref: Int, val label: String) {
 
 // Palette IDs belong to saved settings. Components depend only on the appearance
 // of their own part. Input, hit testing and search behaviour remain theme independent.
-internal enum class KeyStyle { Ruled, Round, Print, Stamped }
+internal enum class KeyStyle { Ruled, Round, Print, Stamped, Tactile }
 internal enum class ClockFace { Type, Dots, Print, Instrument }
 internal enum class BandStyle { Flat, Pill }
 internal enum class SelectionStyle { Edge, Pill }
 internal enum class Marker { Bar, RedDot, Register }
+internal enum class DecisionAccent { Primary, Signal }
 
 internal data class HomeStyle(
-    val keys: KeyStyle = KeyStyle.Ruled,
+    val keys: KeyStyle = KeyStyle.Tactile,
     val clock: ClockFace = ClockFace.Type,
     val band: BandStyle = BandStyle.Flat,
     val selection: SelectionStyle = SelectionStyle.Edge,
     val marker: Marker = Marker.Bar,
     val noticeBadge: Boolean = false,
+    val decisionAccent: DecisionAccent = DecisionAccent.Primary,
 )
 
 private val plain = HomeStyle()
 private val printStyle = HomeStyle(keys = KeyStyle.Print, clock = ClockFace.Print, marker = Marker.Register)
-private val dots = HomeStyle(KeyStyle.Round, ClockFace.Dots, BandStyle.Pill, SelectionStyle.Pill, Marker.RedDot, noticeBadge = true)
+private val dots = HomeStyle(KeyStyle.Round, ClockFace.Dots, BandStyle.Pill, SelectionStyle.Pill, Marker.RedDot,
+    noticeBadge = true, decisionAccent = DecisionAccent.Signal)
 private val instrument = HomeStyle(keys = KeyStyle.Stamped, clock = ClockFace.Instrument)
 
 internal val Palette.homeStyle: HomeStyle get() = when (this) {
@@ -85,6 +88,16 @@ internal val Palette.homeStyle: HomeStyle get() = when (this) {
 }
 
 internal val LocalHomeStyle = staticCompositionLocalOf { plain }
+
+/** A confirmed action has the same visual meaning in a key, row and action control. */
+internal data class DecisionColors(val container: Color, val content: Color)
+internal fun ColorScheme.decisionColors(style: HomeStyle): DecisionColors = when (style.decisionAccent) {
+    DecisionAccent.Primary -> DecisionColors(primary, onPrimary)
+    DecisionAccent.Signal -> DecisionColors(SignalRed, SignalOnRed)
+}
+
+@Composable
+internal fun decisionColors(): DecisionColors = MaterialTheme.colorScheme.decisionColors(LocalHomeStyle.current)
 
 internal fun ColorScheme.swatch(style: HomeStyle): List<Color> {
     val accent = when (style.marker) {
@@ -111,7 +124,8 @@ fun RinmadoTheme(
         Appearance.Dark -> true
     }
     val context = LocalContext.current
-    CompositionLocalProvider(LocalHomeStyle provides palette.homeStyle) {
+    val motion = LocalMotionEnabled.current ?: rememberMotionEnabled()
+    CompositionLocalProvider(LocalHomeStyle provides palette.homeStyle, LocalMotionEnabled provides motion) {
         MaterialTheme(
             colorScheme = paletteScheme(context, palette, dark),
             typography = RinmadoTypography,

@@ -166,7 +166,7 @@ internal fun NoticeSheet(
     pending?.let { ids ->
         val scope = filter?.second ?: "すべてのアプリ"
         SettingsConfirm("通知を消去", "$scope の選択時の通知 ${ids.size} 件を消去します。後から届いた通知は残ります。",
-            "消去", { pending = null }) {
+            "消去", { pending = null }, destructive = true) {
             val fixed = vm.state.value.filtered(chosen).filter { tokens[it]?.let(ids::contains) == true }
             if (vm.dismiss(fixed) == 0) message = warning("対象の通知がないか、消去できませんでした")
         }
@@ -177,10 +177,8 @@ internal fun NoticeSheet(
     RinmadoBottomSheet(rememberModalBottomSheetState(), onDismiss, isTwoPane = split, boardLeft = boardLeft) {
         Row(Modifier.fillMaxWidth().padding(horizontal = Space.m), verticalAlignment = Alignment.CenterVertically) {
             Text("通知　${shown.size}件", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-            TextButton(onClick = onSettings) { Text("設定") }
-            IconButton(onClick = onDismiss, modifier = Modifier.size(Size.touch)) {
-                Text("×", Modifier.semantics { contentDescription = "通知一覧を閉じる" })
-            }
+            ComponentAction("設定", onSettings)
+            ComponentIconAction("通知一覧を閉じる", onDismiss) { Text("×") }
         }
         InlineMessage(message, { message = null })
         if (packages.size > 1 || chosen != null) {
@@ -229,10 +227,8 @@ internal fun NoticeSheet(
             }
             if (targets.isNotEmpty()) item {
                 key(targets) {
-                    TextButton(onClick = { pending = targets }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (chosen == null) "すべて消去" else "このアプリの通知をすべて消去",
-                            color = MaterialTheme.colorScheme.error)
-                    }
+                    ComponentAction(if (chosen == null) "すべて消去" else "このアプリの通知をすべて消去",
+                        { pending = targets }, Modifier.fillMaxWidth(), ActionRole.Destructive)
                 }
             }
         }
@@ -267,7 +263,7 @@ internal fun NoticePage(
                 // A repost has the same package and OS key, but may target a different conversation.
                 if (item == null && state.items.any { it.identity.substringAfter(':') == state.detailId?.substringAfter(':') }) {
                     Text("通知が更新されました。ホームから選び直してください。", style = MaterialTheme.typography.bodyLarge)
-                    TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("ホームに戻る") }
+                    ComponentAction("ホームに戻る", onBack, Modifier.fillMaxWidth(), ActionRole.Primary)
                     return@Column
                 }
                 val data = item?.presentation(detail = true) ?: NoticeData("", "通知", "", "", "", "", dismissible = false)
@@ -323,7 +319,7 @@ private fun NoticeActions(activity: PaletteActivity, item: Item, afterSnooze: ()
     }
     InlineMessage(message, { message = null })
     if (item.clearable()) {
-        TextButton(onClick = { dialog = true }, modifier = Modifier.fillMaxWidth()) { Text("あとで") }
+        ComponentAction("あとで", { dialog = true }, Modifier.fillMaxWidth(), ActionRole.Secondary)
     }
     if (dialog) {
         var choice by remember { mutableStateOf(setOf("0")) }

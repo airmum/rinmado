@@ -29,19 +29,24 @@ internal fun SearchLayer(a: PaletteActivity, home: HomeState, apps: List<Entry>,
     val left = a.prefs.getBoolean("boardLeft", true)
     val insets = dockInsets()
 
+    var closing by remember { mutableStateOf(false) }
     fun close() {
+        if (closing) return
+        closing = true
         scope.launch {
             progress.animateTo(0f, motionTween(Duration.short4, Ease.emphasizedAccelerate, motion))
             a.finish()
         }
     }
-    PredictiveBackHandler(enabled = !preview && a.page == Page.Home && a.overlay == null &&
+    PredictiveBackHandler(enabled = !preview && !closing && a.page == Page.Home && a.overlay == null &&
         home.mode != AbcKeyboardMode.Fn) { events ->
         try {
             events.collect { if (motion > 0f) progress.snapTo(1f - it.progress) }
             close()
         } catch (_: CancellationException) {
-            scope.launch { progress.animateTo(1f, motionTween(Duration.short4, Ease.standard, motion)) }
+            if (!closing) scope.launch {
+                if (!closing) progress.animateTo(1f, motionTween(Duration.short4, Ease.standard, motion))
+            }
         }
     }
     Box(Modifier.fillMaxSize()) {
@@ -56,7 +61,7 @@ internal fun SearchLayer(a: PaletteActivity, home: HomeState, apps: List<Entry>,
             val companionWidth = companionPaneWidth(maxWidth)
             val resultPanel: @Composable (Modifier) -> Unit = { modifier ->
                 if (!keyboardOnly && home.value.text.isNotEmpty()) {
-                    Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    ComponentPanel(modifier.fillMaxWidth(), SurfaceRole.Floating) {
                         Results(a, home, true)
                     }
                 }
@@ -78,7 +83,9 @@ internal fun SearchLayer(a: PaletteActivity, home: HomeState, apps: List<Entry>,
                     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow,
                         shape = androidx.compose.ui.graphics.RectangleShape) {
                         Column(Modifier.windowInsetsPadding(insets.only(WindowInsetsSides.Bottom))) {
-                            if (!keyboardOnly || home.ime) Field(a, home, inputOnly = keyboardOnly)
+                            if (!keyboardOnly || home.ime) CommandBand(clear = false) {
+                                Field(a, home, inputOnly = keyboardOnly)
+                            }
                             Keys(a, home, apps, version)
                         }
                     }

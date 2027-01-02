@@ -44,6 +44,9 @@ import app.rinmado.palette.ui.components.ClockDisplay
 import app.rinmado.palette.ui.components.ClockDisplayState
 import app.rinmado.palette.ui.components.ClockStyle
 import app.rinmado.palette.ui.components.InlineMessage
+import app.rinmado.palette.ui.components.ComponentPanel
+import app.rinmado.palette.ui.components.SurfaceRole
+import app.rinmado.palette.ui.components.componentFace
 import app.rinmado.palette.ui.components.RinmadoBottomSheet
 import app.rinmado.palette.ui.theme.LocalClearWallpaper
 import app.rinmado.palette.ui.theme.overWallpaper
@@ -377,6 +380,7 @@ private fun ProviderPicker(board: WidgetBoard, onSelect: (AppWidgetProviderInfo)
                         }
                     }
                     ListItem(
+                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                         headlineContent = { Text(item.title) },
                         supportingContent = {
                             val size = with(item.info) {
@@ -387,7 +391,7 @@ private fun ProviderPicker(board: WidgetBoard, onSelect: (AppWidgetProviderInfo)
                             Text("${item.app} · $size · $mode")
                         },
                         leadingContent = {
-                            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                            ComponentPanel(role = SurfaceRole.Floating) {
                                 AndroidView(
                                     factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER } },
                                     update = { it.setImageDrawable(image) },
@@ -397,7 +401,9 @@ private fun ProviderPicker(board: WidgetBoard, onSelect: (AppWidgetProviderInfo)
                         },
                         trailingContent = { Text("追加", color = MaterialTheme.colorScheme.primary,
                             style = MaterialTheme.typography.labelLarge) },
-                        modifier = Modifier.clickable(role = Role.Button) { onSelect(item.info) },
+                        modifier = Modifier.padding(horizontal = Space.xs, vertical = Space.xxs)
+                            .componentFace(SurfaceRole.Group)
+                            .clickable(role = Role.Button) { onSelect(item.info) },
                     )
                 }
             }
@@ -450,14 +456,12 @@ internal fun BuiltinCatalog(columns: Int, onSelect: (String, BuiltinSize) -> Uni
                     "day" -> "22日 火"
                     else -> parts.getValue(kind)
                 }
-                Surface(onClick = { onSelect(kind, size) }, shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.fillMaxWidth()) {
+                ComponentPanel(Modifier.fillMaxWidth(), role = SurfaceRole.Group,
+                    onClick = { onSelect(kind, size) }) {
                     Column(Modifier.padding(Space.xs), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                        Surface(
+                        ComponentPanel(
                             modifier = Modifier.fillMaxWidth().height(if (kind == "calendar") Size.widgetPreviewTall + Space.l else Size.widgetPreviewHeight),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            shape = MaterialTheme.shapes.medium,
+                            role = SurfaceRole.Content,
                         ) {
                             Box(Modifier.fillMaxSize().padding(Space.xxs).clearAndSetSemantics {},
                                 contentAlignment = Alignment.Center) {

@@ -51,7 +51,7 @@ internal fun EntryIcon(entry: Entry) {
 
 @Composable
 internal fun LibraryButton(a: PaletteActivity) {
-    IconButton(onClick = { a.go(Page.Apps) }, modifier = Modifier.semantics { contentDescription = "アプリ一覧" }) {
+    ComponentIconAction("アプリ一覧", { a.go(Page.Apps) }) {
         LibraryGlyph()
     }
 }
@@ -194,7 +194,7 @@ internal fun Results(a: PaletteActivity, home: HomeState, layer: Boolean) {
         isTraversalGroup = true
         liveRegion = LiveRegionMode.Polite
         if (home.ready && home.catalogWarning == null) stateDescription = "端末の候補${home.hits.size}件"
-    }, state = scroll, reverseLayout = true) {
+    }, state = scroll, reverseLayout = true, verticalArrangement = Arrangement.spacedBy(Space.xxs, Alignment.Bottom)) {
         itemsIndexed(home.hits, key = { _, entry -> entry.id() }) { i, entry ->
             val alias = entry.alias().orEmpty().takeIf { it.isNotBlank() && it.contains(query, true) }
             val reading = alias ?: if (entry.icon() == null) "" else AppCatalog.key(entry).drop(1).takeUnless { it.equals(entry.title(), true) }.orEmpty()

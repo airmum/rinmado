@@ -18,12 +18,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -40,8 +36,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import app.rinmado.palette.ui.theme.Duration
@@ -117,10 +111,8 @@ fun NoticeCard(
         if (thresholdReached) Text("消去",
             Modifier.align(if (offset >= 0f) Alignment.CenterStart else Alignment.CenterEnd).padding(Space.m),
             color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelLarge)
-        Surface(
+        ComponentPanel(
             modifier = Modifier.fillMaxWidth().graphicsLayer { translationX = offset; alpha = fade },
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            shape = MaterialTheme.shapes.medium,
         ) {
             Column(Modifier.animateContentSize(motionTween(Duration.medium2, Ease.standard, scale))
                 .padding(horizontal = Space.m, vertical = Space.s),
@@ -131,10 +123,9 @@ fun NoticeCard(
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(notice.timeLabel, style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                    IconButton(onClick = { onStateChange { it.copy(expanded = !it.expanded) } },
-                        modifier = Modifier.size(Size.touch)) {
-                        Text(if (state.expanded) "⌃" else "⌄",
-                            Modifier.semantics { contentDescription = if (state.expanded) "折りたたみ" else "展開" })
+                    ComponentIconAction(if (state.expanded) "折りたたみ" else "展開",
+                        { onStateChange { it.copy(expanded = !it.expanded) } }) {
+                        Text(if (state.expanded) "⌃" else "⌄")
                     }
                 }
                 Column(Modifier.fillMaxWidth().heightIn(min = Size.touch)
@@ -152,26 +143,17 @@ fun NoticeCard(
                         maxLines = if (state.expanded) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
                 }
                 if (notice.bodyHidden && onSettings != null) {
-                    TextButton(onClick = onSettings, modifier = Modifier.align(Alignment.End)) { Text("設定") }
+                    ComponentAction("設定", onSettings, Modifier.align(Alignment.End))
                 }
                 if (state.expanded) {
-                    Button(onClick = onOpen, elevation = null,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = Size.touch)) {
-                        Text("元アプリで開く")
-                    }
+                    ComponentAction("元アプリで開く", onOpen, Modifier.fillMaxWidth(), ActionRole.Primary)
                     actions()
-                    if (notice.dismissible) TextButton(onClick = {
+                    if (notice.dismissible) ComponentAction("この通知を消す", {
                         feedback.performHapticFeedback(HapticFeedbackType.Confirm)
                         onDismiss()
-                    },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = Size.touch)) {
-                        Text("この通知を消す", color = MaterialTheme.colorScheme.error)
-                    }
+                    }, Modifier.fillMaxWidth(), ActionRole.Destructive)
                 } else {
-                    TextButton(onClick = onOpen,
-                        modifier = Modifier.align(Alignment.End).heightIn(min = Size.touch)) {
-                        Text("元アプリで開く")
-                    }
+                    ComponentAction("元アプリで開く", onOpen, Modifier.align(Alignment.End), ActionRole.Secondary)
                 }
             }
         }

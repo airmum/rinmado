@@ -174,7 +174,7 @@ private fun SettingsState.SceneForm(original: Habits.Scene, close: () -> Unit) {
             }
         }, confirmButton = { TextButton(::save) { Text("保存") } },
         dismissButton = { TextButton(close) { Text("取消") } })
-    if (deleting) SettingsConfirm("場面を削除", "この場面の固定と除外も解除されます。", "削除", { deleting = false }) {
+    if (deleting) SettingsConfirm("場面を削除", "この場面の固定と除外も解除されます。", "削除", { deleting = false }, destructive = true) {
         habits.deleteScene(id)
         a.changed()
         close()

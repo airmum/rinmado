@@ -28,8 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import app.rinmado.palette.ui.theme.LocalHomeStyle
 import app.rinmado.palette.ui.theme.SelectionStyle
-import app.rinmado.palette.ui.theme.SignalRed
-import app.rinmado.palette.ui.theme.SignalOnRed
+import app.rinmado.palette.ui.theme.decisionColors
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.Role
@@ -51,18 +50,17 @@ fun ResultRow(
     icon: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val signal = LocalHomeStyle.current.selection == SelectionStyle.Pill
+    val pill = LocalHomeStyle.current.selection == SelectionStyle.Pill
+    val shape = if (pill) androidx.compose.foundation.shape.CircleShape else MaterialTheme.shapes.medium
+    val decision = decisionColors()
     val foreground = if (state.selected) colors.onSecondaryContainer else colors.onSurface
     Row(
-        modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = Size.resultRow)
-            .then(if (signal) Modifier.padding(horizontal = Space.xs, vertical = Space.xxs)
-                .clip(androidx.compose.foundation.shape.CircleShape) else Modifier)
-            .background(if (state.selected) colors.secondaryContainer else colors.surface)
+        modifier.fillMaxWidth().padding(horizontal = Space.xxs).height(IntrinsicSize.Min).heightIn(min = Size.resultRow)
+            .componentFace(if (state.selected) SurfaceRole.Decision else SurfaceRole.Content, shape)
             .semantics(mergeDescendants = true) { selected = state.selected }
             .clickable(enabled = state.enabled, role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (!signal) Box(Modifier.width(Size.indicator).fillMaxHeight().background(if (state.selected) colors.primary else colors.surface))
         Box(Modifier.padding(start = Space.s, end = Space.m).size(Size.cardIcon), contentAlignment = Alignment.Center) { icon() }
         Column(Modifier.weight(1f).padding(vertical = Space.xs)) {
             Text(state.label, style = MaterialTheme.typography.titleMedium, color = foreground, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -77,7 +75,7 @@ fun ResultRow(
                     val end = state.matchEnd.coerceIn(start, state.reading.length)
                     if (start < end) addStyle(SpanStyle(color = if (state.selected) colors.onSecondaryContainer else colors.primary, textDecoration = TextDecoration.Underline), prefixLength + start, prefixLength + end)
                 }
-                Text(reading, style = MaterialTheme.typography.labelSmall, color = if (state.selected) foreground else colors.onSurfaceVariant)
+                    Text(reading, style = MaterialTheme.typography.labelSmall, color = if (state.selected) foreground else colors.onSurfaceVariant)
             }
             state.failureMessage?.let { message ->
                 Text(message, color = colors.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
@@ -85,10 +83,10 @@ fun ResultRow(
         }
         if (state.selected) {
             val action = Modifier.padding(horizontal = Space.xs)
-                .background(if (signal) SignalRed else colors.primary,
-                    if (signal) androidx.compose.foundation.shape.CircleShape else MaterialTheme.shapes.small)
+                .background(decision.container,
+                    if (pill) androidx.compose.foundation.shape.CircleShape else MaterialTheme.shapes.small)
                 .padding(horizontal = Space.xs, vertical = Space.xxs)
-            val ink = if (signal) SignalOnRed else colors.onPrimary
+            val ink = decision.content
             Row(action, verticalAlignment = Alignment.CenterVertically) {
                 Text(if (state.retry) "再決定" else state.actionLabel, maxLines = 1, color = ink,
                     style = MaterialTheme.typography.labelLarge)

@@ -19,22 +19,14 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Button
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,8 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import app.rinmado.palette.ui.theme.Duration
 import app.rinmado.palette.ui.theme.Ease
@@ -99,8 +89,8 @@ fun NoticeDetail(
 ) {
     val feedback = LocalHapticFeedback.current
     val scale = rememberMotionScale()
-    Surface(modifier.fillMaxWidth().animateContentSize(motionTween(Duration.medium2, Ease.standard, scale)),
-        shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+    ComponentPanel(modifier.fillMaxWidth().animateContentSize(motionTween(Duration.medium2, Ease.standard, scale)),
+        role = SurfaceRole.Floating) {
         Column(Modifier.padding(horizontal = Space.m, vertical = Space.s),
             verticalArrangement = Arrangement.spacedBy(Space.s)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
@@ -110,9 +100,7 @@ fun NoticeDetail(
                     Text(notice.timeLabel, style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                IconButton(onClick = onClose, modifier = Modifier.size(Size.touch)) {
-                    Text("×", Modifier.semantics { contentDescription = "閉じる" })
-                }
+                ComponentIconAction("閉じる", onClose) { Text("×") }
             }
             if (ended) {
                 Text("終了済み", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -121,22 +109,14 @@ fun NoticeDetail(
                 Text(notice.body, style = MaterialTheme.typography.bodyLarge,
                     color = if (notice.bodyHidden) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
                 if (notice.bodyHidden) {
-                    TextButton(onClick = onSettings, modifier = Modifier.align(Alignment.End)) { Text("設定") }
+                    ComponentAction("設定", onSettings, Modifier.align(Alignment.End))
                 }
             }
             if (!ended) {
-                Button(onClick = onOpenApp, elevation = null,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = Size.touch)) {
-                    Text("元アプリで開く")
-                }
+                ComponentAction("元アプリで開く", onOpenApp, Modifier.fillMaxWidth(), ActionRole.Primary)
                 actions()
-                OutlinedButton(onClick = { feedback.performHapticFeedback(HapticFeedbackType.Confirm); onDismiss() },
-                    enabled = notice.dismissible,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = Size.touch),
-                    border = BorderStroke(Size.outline, MaterialTheme.colorScheme.outline),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                    Text("この通知を消す")
-                }
+                ComponentAction("この通知を消す", { feedback.performHapticFeedback(HapticFeedbackType.Confirm); onDismiss() },
+                    Modifier.fillMaxWidth(), ActionRole.Destructive, enabled = notice.dismissible)
             }
         }
     }
